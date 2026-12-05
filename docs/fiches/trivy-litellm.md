@@ -35,7 +35,7 @@ flowchart LR
 
 ### À retenir
 
-L'épinglage par SHA bloque le premier vecteur. Contre le second, il faut épingler par digest et vérifier la provenance. Une étiquette flottante comme `latest` élargit l'exposition.
+L'épinglage par SHA bloque le premier vecteur. Contre le second, épingler par digest ne protège que si la version épinglée est saine, donc antérieure à l'attaque ; vérifiez aussi la provenance. Côté éditeur, le vrai remède est de protéger le pipeline de publication et ses identifiants. Une étiquette flottante comme `latest` élargit l'exposition.
 
 ## Contre-mesures (4 min)
 
@@ -74,7 +74,7 @@ Considérez le pipeline comme compromis et renouvelez tous les secrets (recomman
 
 Dans une copie de `content/exercise/no_ai/.github/workflows/ci.yml`, qui utilise `actions/checkout@v4` et `astral-sh/setup-uv@v6`, remplacez chaque étiquette par le SHA de commit correspondant, avec la version en commentaire.
 
-Pour obtenir le SHA, utilisez par exemple `git ls-remote https://github.com/actions/checkout refs/tags/v4.x.y`. Une étiquette annotée se lit avec le suffixe `^{}`.
+Pour obtenir le SHA, utilisez par exemple `git ls-remote https://github.com/actions/checkout 'refs/tags/v4*'` (guillemets simples obligatoires sous PowerShell, doubles sous cmd). Pour une étiquette annotée, la sortie contient aussi une ligne terminée par `^{}` : c'est son SHA qu'il faut retenir, celui du commit.
 
 Puis répondez à la question : « qui peut encore changer ce qui s'exécute dans ce pipeline ? »
 
@@ -82,7 +82,7 @@ Puis répondez à la question : « qui peut encore changer ce qui s'exécute dan
 <summary>Éléments de réponse</summary>
 
 - Le contenu d'un SHA ne change pas, mais l'action peut télécharger d'autres choses au moment de l'exécution.
-- Il reste l'image `python:3.14` et le `pip install uv` sans version dans `.gitlab-ci.yml`.
+- Il reste l'image `python:3.14` et le `pip install uv` sans version dans le `.gitlab-ci.yml` du même exercice.
 - Il reste le runner lui-même.
 
 </details>
@@ -96,7 +96,7 @@ Le réflexe : auditer, épingler ou écarter.
 
 ## Limite de la fiche
 
-Les sources sur octobre sont des analyses d'éditeurs de sécurité, et le décompte des étiquettes suit la NVD.
+Les sources sur octobre sont des analyses d'éditeurs de sécurité. Le nombre d'étiquettes réécrites (76 sur 77) est celui de la NVD ; d'autres sources donnent 75 sur 76.
 
 ## Sources
 
@@ -112,7 +112,7 @@ Les sources sur octobre sont des analyses d'éditeurs de sécurité, et le déco
 - [NVD, CVE-2026-40217](https://nvd.nist.gov/vuln/detail/CVE-2026-40217)
 - [Security Affairs, ajout au KEV](https://securityaffairs.com/191964/security/u-s-cisa-adds-a-flaw-in-berriai-litellm-to-its-known-exploited-vulnerabilities-catalog.html)
 - [Trivy, configuration de la base](https://trivy.dev/docs/latest/configuration/db/)
-- [Trivy, mode air-gap](https://trivy.dev/docs/v0.55/advanced/air-gap/)
+- [Trivy, mode air-gap (documentation v0.55)](https://trivy.dev/docs/v0.55/advanced/air-gap/)
 - [agentgateway (Linux Foundation)](https://github.com/agentgateway/agentgateway)
 - [WSO2, alternatives à LiteLLM](https://wso2.com/library/blogs/litellm-alternatives/)
 - [NVD, CVE-2026-41679](https://nvd.nist.gov/vuln/detail/cve-2026-41679)
