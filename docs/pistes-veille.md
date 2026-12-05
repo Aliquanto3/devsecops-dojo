@@ -12,3 +12,12 @@ Dépôts et articles dont s'inspirer, relevés par la veille sur les agents de c
 | [AGGIB/Stroq](https://github.com/AGGIB/Stroq) (Apache-2.0) | Le constat, pas l'outil : les transcriptions locales d'un agent de code (`~/.claude/projects/*.jsonl`) sont en clair et gardent tout secret que l'agent a lu. Exercice : passer gitleaks, déjà utilisé ici, sur ce dossier, puis poser une règle `deny` sur la lecture de `.env`. | Les hooks de Stroq n'ont pas été lus ; ses chiffres sont ceux de l'auteur. |
 
 Écartés pour ce projet : trufflehog (AGPL-3.0, fait double emploi avec gitleaks), nuclei (vise des services exposés), clamav (antivirus, hors sujet).
+
+## Vague du 2026-12-05
+
+Fiche pédagogique associée : [Le scanner était la porte d'entrée : Trivy, LiteLLM et l'épinglage](fiches/trivy-litellm.md).
+
+| Source | Idée à reprendre | Réserve |
+|---|---|---|
+| Capsule de veille c01 (risques SI immédiats) | **Story : épingler par SHA les actions de la CI du dépôt et des deux exercices.** Concerne `.github/workflows/ci.yml` (`actions/checkout@v4`, `astral-sh/setup-uv@v6`), `content/exercise/{llm,no_ai}/.github/workflows/ci.yml`, et, dans les `.gitlab-ci.yml` des exercices, l'image `python:3.14` (digest) et `pip install uv` (version). Les exercices épinglés servent de corrigé à l'exercice de la fiche. Dependabot ou Renovate pourraient tenir les SHA à jour. | Les tests qui comparent les gabarits d'exercice ou les explications de pipeline devront peut-être être réalignés : à vérifier au cadrage. |
+| Trivy (v0.76.2 ou plus récente) | **Story : intégrer Trivy, épinglé par SHA et somme de contrôle, avec une base en miroir figée**, sur le modèle de l'extrait OSV de pip-audit (AD-11), car le dojo est hors ligne (AD-13). | Poids de la base, mise à jour du miroir, schéma de base lié à la version. L'alternative Syft + Grype est à comparer au cadrage. |
