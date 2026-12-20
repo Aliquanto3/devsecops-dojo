@@ -372,6 +372,7 @@
 }
 
 .check-detail-link {
+  min-height: var(--hit-target-dense);
   padding: 0;
   border: 0;
   background: none;

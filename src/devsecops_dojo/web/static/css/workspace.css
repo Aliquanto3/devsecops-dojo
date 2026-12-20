@@ -234,6 +234,7 @@ main.is-workspace {
 }
 
 .chain-barrier-btn {
+  min-height: var(--hit-target-dense);
   padding: 2px var(--space-2);
   color: inherit;
   font: inherit;
@@ -486,6 +487,7 @@ main.is-workspace {
 }
 
 .element-link {
+  min-height: var(--hit-target-dense);
   padding: 0;
   background: none;
   border: 0;
@@ -1039,6 +1041,8 @@ main.is-workspace {
 .scenario-error-link {
   display: inline-block;
   margin-top: var(--space-2);
+}
+
 /* --- Correction d'une désignation (story 5.5) --------------------------------------------- */
 /* Préséance des marques : verdict > sélection > désignable > lié. Le verdict l'emporte sur les
    tirets du mode armé et sur le contour de sélection ; le sens ne repose jamais sur la couleur
