@@ -477,6 +477,10 @@ def pending_request(state: GithubState, pr: PullRequest) -> bool:
     )
 
 
+PR_TRIGGERS = frozenset({"pr_opened", "checks_green", "review_requested"})
+"""Déclencheurs joués par `_react` (événements de PR) ; les autres ont leur propre chemin."""
+
+
 def _react(
     state: GithubState,
     opened: int | None,
@@ -495,6 +499,9 @@ def _react(
     touched: set[int] = set()
     for reaction in state.reactions:
         fired = list(reaction.fired)
+        if reaction.trigger not in PR_TRIGGERS:
+            reactions.append(reaction)  # `delivery_approval_requested` : `request_approval`
+            continue
         for number, pr in pulls.items():
             if pr.state != "open" or reaction.head not in (None, pr.head):
                 continue

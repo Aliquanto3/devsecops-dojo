@@ -35,7 +35,7 @@ from devsecops_dojo import github_sim, toolrun
 from devsecops_dojo.ci import delivery
 from devsecops_dojo.config import Settings
 from devsecops_dojo.contracts import parse_element_id
-from devsecops_dojo.contracts.github import Reaction
+from devsecops_dojo.contracts.github import Check, GithubState, PullRequest, Reaction
 from devsecops_dojo.engine import (
     INTENTS,
     OperationRefused,
@@ -942,3 +942,25 @@ def test_de_bout_en_bout_roue_construite_puis_sondee_en_staging_et_en_prod(
 def test_fixture_de_scenario_valide_la_reaction_de_livraison() -> None:
     """Le scénario déclarant la réaction se charge, auteur par défaut : le responsable."""
     assert _loaded(TAGGED + APPROVAL).scenario.setup[-1].trigger == "delivery_approval_requested"
+
+
+def test_la_reaction_de_livraison_ne_joue_pas_sur_une_pr_aux_checks_verts() -> None:
+    # Une réaction `delivery_approval_requested` ne répond qu'à « Demander l'approbation » :
+    # une PR dont les checks passent au vert ne reçoit rien du responsable de livraison.
+    sha, base = "a" * 40, "b" * 40
+    check = Check(job_id="tests", head_sha=sha, base_sha=base, state="success", required=True)
+    pr = PullRequest(
+        number=1, head="feature", base="main", head_sha=sha, base_sha=base, checks=[check]
+    )
+    reaction = Reaction(
+        reaction_id=1,
+        trigger="delivery_approval_requested",
+        author=PERSONAS["release_manager"].name,
+        reviews=[{"state": "approved"}],
+    )
+    state = GithubState(pulls=[pr], reactions=[reaction])
+    reacted, touched = github_sim._react(state, opened=1, requested=1)
+    assert touched == []
+    assert reacted.pulls[0].reviews == []
+    assert reacted.reactions[0].fired == []
+    assert not github_sim.pending_request(state, pr)
