@@ -21,6 +21,10 @@ L'Epic 10 l'exige avant 10.2 à 10.5 (epics.md l. 2352) et rien n'est écrit à 
 - `EXPERIENCE.md` l. 396 et question ouverte 1 : « Le flow de la Station 4 · Livraison reste à écrire » ; parcours UJ-5 absent.
 - `ARCHITECTURE-SPINE.md`, section Deferred (l. 449) : forme de l'artefact, mécanisme de « servir » staging et prod simulée, schéma `deliveries` de `github.json`.
 
+Sujets relevés pendant le run, à trancher dans C1 :
+- `git tag -f` puis `git push -f` réécrit une version déjà publiée sans refus (revue 10.1, constats 3 et 4) : refuser avec explication, ou en faire le défaut d'un scénario de la Station 4 ?
+- Première vraie migration de `github.json` (schéma `deliveries`) : suivre la section « Pour l'Epic 10 » de la fiche 12.2 ; prévoir une copie de sauvegarde avant la première écriture migrée.
+
 C1 se fait en session supervisée avec Anaël (Opus, `bmad-ux` en mise à jour puis `bmad-architecture` en mise à jour), hors du run. Le run démarre sans l'attendre sur les stories qui n'en dépendent pas (V0, V1), puis s'arrête proprement si C1 n'est pas fait. Ligne `décision` au journal quand C1 est livré, avec les commits.
 
 ## Règles
@@ -56,7 +60,7 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : V0 en cours (10.1, 11.1). Ensuite V1 (11.2, 11.4), puis arrêt propre si C1 n'est pas fait.
+- **Intention courante** : V0 fusionnée sur main. V1 (11.2, 11.4) en cours, puis 12.3 (partie agent), puis arrêt propre si C1 n'est pas fait.
 - **Plan des vagues restantes** : V0 à V1 sans attendre ; V2 et suivantes après C1.
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** (run précédent) : instabilité Windows de `github.json` illisible dans les tests de pipeline (relancer le job, ne pas masquer) ; empreintes à régénérer sur les trois OS quand un setup change.
@@ -88,7 +92,7 @@ Notes de planification :
 
 - 6.7 `review` : recette SM-1 à SM-4 avec deux collègues, mesure d'installation sur poste réel (`docs/releases/v0.1.0.md`, cases « _à remplir_ »).
 - 9.5 `review` : v0.2.0 publiée le 2026-11-03, mais la mesure du pipeline (45 s au plus) et SM-9 ne sont pas consignées (`docs/releases/v0.2.0.md`).
-- Pistes de la veille non cadrées (`docs/pistes-veille.md`) : épinglage par SHA des actions de CI, Trivy en miroir figé. À passer en stories (Epic 12 ou nouvel epic) sur décision d'Anaël.
+- Pistes de la veille non cadrées (`docs/pistes-veille.md`) : Trivy en miroir figé (l'épinglage par SHA des actions de la CI du dépôt est fait par la PR #4 du 2026-12-20 ; reste celui des gabarits d'exercice). À passer en stories (Epic 12 ou nouvel epic) sur décision d'Anaël.
 
 ## Journal
 
@@ -99,3 +103,24 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 10:03 · 10.1 · dev · lancé (dev-story Sonnet, worktree) · —
 - 2026-12-20 10:03 · 11.1 · dev · lancé (dev-story Opus, worktree) · —
 - 2026-12-20 10:04 · 12.2 · dev · lancé (dev-story Opus, worktree) ; périmètre élargi à 12.2 et à la partie agent de 12.3 · —
+- 2026-12-20 10:08 · 10.1 · dev · fini (SemVer avec v facultatif, tag léger refusé, preuve au push ; ciblés verts) · 872353b
+- 2026-12-20 10:08 · 10.1 · second-avis · lancé (Haiku) · 872353b
+- 2026-12-20 10:09 · 11.1 · dev · fini (11 barrières, chargeur devsecops_dojo.barriers, lint croisé ; 86 ciblés verts) · c0e0166
+- 2026-12-20 10:09 · 11.1 · second-avis · lancé (Haiku) · c0e0166
+- 2026-12-20 10:11 · 11.1 · second-avis · 1 medium (clé YAML dupliquée avalée), 8 low · c0e0166
+- 2026-12-20 10:11 · 10.1 · second-avis · 0 medium, 7 low · 872353b
+- 2026-12-20 10:20 · 12.2 · dev · fini (contracts/migrations.py, fixtures v0.1.0 et v0.2.0 jouées depuis les tags, aucun changement de schema_version ; 345 rapides et 49 lents ciblés verts), rebasée sur main · 2e42e52
+- 2026-12-20 10:22 · 10.1 · CI · verte sur les trois OS (run 50605704085) · 872353b
+- 2026-12-20 10:22 · 10.1 · review · lancée (Opus, passe 1, rebase sur main) · 872353b
+- 2026-12-20 10:22 · 12.2 · second-avis · 3 medium (catalogue en 500 sur progress.json sans version ou futur, aucune migration réelle jouée), 5 low · 2e42e52
+- 2026-12-20 10:27 · 11.1 · CI · verte sur les trois OS (run 50605772462) · c0e0166
+- 2026-12-20 10:27 · 11.1 · review · lancée (Opus, passe 1, rebase sur main) · c0e0166
+- 2026-12-20 10:27 · 10.1 · review · 0 Important ; low 1 (tag homonyme d'une branche) et 7 (test --tags) corrigés, 2, 5, 6 rejetés, 3 et 4 reportés à l'Epic 10 ; empilée sur integ/pile-4 · 6fcbde0
+- 2026-12-20 10:29 · 11.1 · review · passe 1 : 1 medium corrigé (clé YAML en double refusée, read_barriers/parse_barriers stricts), low 3, 4, 5, 6, 9 corrigés, 2, 7, 8 rejetés ; passe 2 lancée sur le correctif · eb48dd9
+- 2026-12-20 10:32 · 11.1 · review · passe 2 : 0 Important, 1 low rejeté ; empilée sur integ/pile-4 (10.1 + 11.1), CI de la pile lancée · dc4a2d2
+- 2026-12-20 10:38 · 12.2 · CI · verte sur les trois OS (run 50606886611) · 2e42e52
+- 2026-12-20 10:38 · 12.2 · review · lancée (Opus, passe 1) · 2e42e52
+- 2026-12-20 10:43 · 12.2 · review · passe 1 : 1 medium corrigé (migration réelle prouvée par propriétaire sur les fixtures), 1 et 2 déclassés (erreur déjà au lancement sur main, 500 avec raison en français affichée), 4, 5, 6, 8 rejetés, 7 reporté ; passe 2 lancée (Sonnet, correctif de tests seulement) · f957891
+- 2026-12-20 10:44 · 12.2 · review · passe 2 : 0 constat ; empilée sur integ/pile-4 (10.1 + 11.1 + 12.2), CI de la pile relancée sur les trois · 5f2f657
+- 2026-12-20 11:04 · 10.1, 11.1, 12.2 · CI · verte sur les trois OS sur la pile 4 (run 50609188211) · c624b7f
+- 2026-12-20 11:04 · 10.1, 11.1, 12.2 · fusion · main avancé à c624b7f puis fusionné avec #4 (actions épinglées par SHA, poussée hors run sur main) ; main vérifié · 7111846

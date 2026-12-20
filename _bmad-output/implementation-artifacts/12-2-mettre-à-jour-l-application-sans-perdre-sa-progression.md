@@ -2,7 +2,7 @@
 story: "12.2"
 key: 12-2-mettre-à-jour-l-application-sans-perdre-sa-progression
 title: Mettre à jour l'application sans perdre sa progression
-status: review
+status: done
 branch: story/12-2-migrations
 ad: [AD-1, AD-8, AD-14, AD-20]
 ---

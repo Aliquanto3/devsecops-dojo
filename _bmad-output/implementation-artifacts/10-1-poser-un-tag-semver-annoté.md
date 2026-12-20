@@ -2,7 +2,7 @@
 story: "10.1"
 key: 10-1-poser-un-tag-semver-annoté
 title: Poser un tag SemVer annoté
-status: review
+status: done
 branch: story/10-1-tag-semver
 ad: [AD-2, AD-3, AD-4, AD-14]
 ---

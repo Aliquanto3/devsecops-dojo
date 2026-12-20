@@ -2,7 +2,7 @@
 story: "11.1"
 key: 11-1-décrire-les-barrières-leurs-risques-et-leurs-correspondances
 title: Décrire les barrières, leurs risques et leurs correspondances réglementaires
-status: review
+status: done
 branch: story/11-1-barrieres
 ad: [AD-14, AD-7, AD-2, AD-1]
 ---
