@@ -110,3 +110,32 @@ def test_tag_annote_sans_message_garde_l_explication_de_git(box: Box, git_path: 
     _op, code, events = box.run("git tag -a v1.2.0")
     assert code not in (0, None)
     assert _texts(events, "app") == 'git attend un message de commit. Ajoutez `-m "…"`.'
+
+
+def test_tags_sans_tag_annote_semver_sur_origin_ne_prouve_rien(box: Box, git_path: Path) -> None:
+    # Sur origin : un tag léger SemVer et un tag annoté hors SemVer, posés hors terminal.
+    _git(box, git_path, "tag", "v3.0.0", origin=True)
+    _git(
+        box,
+        git_path,
+        "-c",
+        "user.name=Ops",
+        "-c",
+        "user.email=ops@example.invalid",
+        "tag",
+        "-a",
+        "release",
+        "-m",
+        "ancien",
+        origin=True,
+    )
+    assert box.run("git push origin --tags")[1] == 0
+    assert _proofs(box) == []
+
+
+def test_tag_homonyme_d_une_branche_d_origin_prouve(box: Box, git_path: Path) -> None:
+    # `%(refname:short)` rendrait `tags/v1.2.0` : le nom doit rester `v1.2.0`.
+    _git(box, git_path, "branch", "v1.2.0", origin=True)
+    assert box.run('git tag -a v1.2.0 -m "version"')[1] == 0
+    assert box.run("git push origin v1.2.0")[1] == 0
+    assert _proofs(box) == [BARRIER]

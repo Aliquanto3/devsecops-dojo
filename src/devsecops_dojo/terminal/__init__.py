@@ -328,7 +328,7 @@ def _pushed_semver_tag(tool: gitio.Git, ctx: OpContext, command: GitCommand) -> 
         return False
     listed = tool.run(
         "for-each-ref",
-        "--format=%(objecttype) %(refname:short)",
+        "--format=%(objecttype) %(refname:strip=2)",
         "refs/tags",
         cwd=ctx.layout.origin,
     )
