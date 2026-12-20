@@ -75,3 +75,16 @@ Revue Opus, branche à jour de `main` (0fe52a7), run 50606886611 vert sur les tr
 - Complexité : 0 constat. `migrate` fait une copie profonde par lecture de `progress.json` (deux par requête `/api/catalogue`), en O(n) comme le décodage JSON qui la précède.
 
 Tests : `ruff check .` ; `pytest -n auto` sur `test_migrations`, `test_restart`, `test_install_ps1`, `test_progress_facts`, `test_progress_engine`, `test_report`, `test_catalogue`, `test_catalogue_parcours`, `test_reprise`, `test_local_server`, `test_github_sim`, `test_workspace_manager`, `test_summary`, `test_stations_pr`, `test_quiz`, `test_hints`, `test_designation`, `test_architecture` (lents compris) : 384 réussis.
+
+### Passe 2 (2026-12-20, SHA revu f957891, CI verte sur 2e42e52 ; correctif de la passe 1 non encore poussé)
+
+Relecture de `git diff 2e42e52..f957891` seulement. Aucun constat.
+
+- Injection du registre : `monkeypatch.setattr` sur les attributs de module (`RUN_SCHEMA_VERSION`, `MIGRATIONS`, `GITHUB_SCHEMA_VERSION`, `SCHEMA_VERSION`), restaurés à la fin de chaque test ; chaque worker `-n auto` est un processus distinct, pas de fuite. Les fonctions lisent bien ces globaux à l'appel.
+- Les tests échouent sans l'appel à `migrate` : mutation vérifiée (`return data` à la place de `migrate(...)` dans les trois propriétaires), 6 tests rouges, sources restaurées.
+- `github.json` : `load` et `canonical_digest` passent par `_read_raw` avant `GithubState.model_validate` ; pas de trou.
+- Fixtures copiées dans `tmp_path` (`_place`), jamais modifiées sur disque ; `run.json` et `github.json` comparés octet à octet.
+- Version future : le test compare le contenu exact du fichier après les deux routes.
+- Complexité : 0 constat.
+
+Tests : `ruff check .` ; `pytest -q -n auto tests/test_migrations.py tests/test_report.py`.
