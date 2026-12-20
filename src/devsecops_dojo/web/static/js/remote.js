@@ -7,10 +7,14 @@
 // (branche), `pr:<n>` (titre de la carte), `check:<n>:<job_id>:<sha>` (ligne de check) et
 // `review:<n>:<review_id>` (entrée du journal). Les raisons de `merge-blocked` ne portent pas d'`element_id`
 // propre : leur bouton porte `data-link` (l'élément en cause) et le sélectionne.
+//
+// Onglets « PR » et « Livraison » (story 10.2, AD-21) : l'onglet Livraison n'existe que si le serveur
+// le dit (`delivery_tab`). Il liste les versions taguées (`tag:<nom>`) et leur `build-artifact`
+// (`artifact:<tag>`) ; « Construire la version taguée » envoie `delivery_build{tag}`.
 import { bindAction } from "./actions.js";
 import { markCorrection } from "./correction.js";
 import { designationFor, flagByKind } from "./designation.js";
-import { el } from "./dom.js";
+import { el, richText } from "./dom.js";
 import { pipelineFocusFor } from "./pipeline-focus.js";
 import { postIntent } from "./quiz.js";
 import { selectionFor } from "./selection.js";
@@ -43,6 +47,24 @@ export const SBOM_CLEAN_TEXT = "aucune";
 export const SBOM_TITLE = (job) => `SBOM de ${job}`;
 const FINISHED = new Set(["success", "failure", "error"]);
 export const REVIEW_MARKS = { approved: "✓", changes_requested: "✗", commented: "•" };
+export const TABS_LABEL = "Distant + PR";
+export const PR_TAB_LABEL = "PR";
+export const DELIVERY_TAB_LABEL = "Livraison";
+export const NEW_MARK = " · nouveau";
+export const RELEASES_TITLE = "Versions";
+export const BUILD_LABEL = "Construire la version taguée";
+export const REBUILD_LABEL = "Relancer le build";
+export const BUILD_TOOL = "uv build";
+export const RUNNING_TEXT = "En cours";
+export const BUILDING_TEXT = "Une construction est déjà en cours.";
+export const BUILD_GLYPHS = { success: "✓", failure: "✗", error: "⚠", running: "" };
+
+/** Chronomètre d'un build en cours : « 8 s », « 1 min 05 s ». */
+export function elapsedText(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+}
 
 function text(tag, className, value) {
   const node = el(tag, className);
@@ -409,6 +431,168 @@ export function buildCard(card, busy, expanded = new Set()) {
   return article;
 }
 
+// --- onglet Livraison (story 10.2) ----------------------------------------------------------
+
+/** Carte « En cours » d'un build lancé : son état vient de la file, le chronomètre d'ici. */
+function runningArtifact(row, started) {
+  return {
+    element_id: row.element_id.replace(/^tag:/, "artifact:"), // même encodage que le serveur
+    tag: row.tag,
+    state: "running",
+    state_text: RUNNING_TEXT,
+    file_name: "",
+    commit_short: row.short_sha,
+    digest_text: "",
+    output_text: "",
+    no_artifact_text: "",
+    tool_error_text: "",
+    can_rebuild: false,
+    a11y_name_text: `Version ${row.tag}, construction en cours, commit ${row.short_sha}`,
+    started,
+  };
+}
+
+/** `build-artifact` : état du build, roue, tag, commit, empreinte abrégée, Voir la sortie. */
+export function buildArtifact(artifact, opts = { expanded: new Set(), busy: false, now: Date.now() }) {
+  const card = el("div", `build-artifact is-${artifact.state}`, { "data-artifact": artifact.tag });
+  const pick = selectable("button", `build-state is-${artifact.state}`, artifact.element_id, artifact.a11y_name_text);
+  const glyph = el("span", artifact.state === "running" ? "check-glyph pending-dot" : "check-glyph");
+  glyph.setAttribute("aria-hidden", "true");
+  glyph.textContent = BUILD_GLYPHS[artifact.state] || "";
+  pick.append(dot(), glyph, text("span", "check-state", artifact.state_text));
+  if (artifact.state === "running") {
+    const started = artifact.started ?? opts.now;
+    const clock = text("span", "build-elapsed check-duration", elapsedText(opts.now - started));
+    clock.setAttribute("data-started", String(started));
+    pick.append(clock);
+  }
+  card.append(pick);
+  if (artifact.file_name) card.append(text("code", "build-file", artifact.file_name));
+  const meta = el("p", "build-meta");
+  meta.append("tag ", text("code", "", artifact.tag), " · commit ", text("code", "", artifact.commit_short));
+  if (artifact.digest_text) meta.append(" · ", text("code", "build-digest", artifact.digest_text));
+  card.append(meta);
+  if (artifact.no_artifact_text) card.append(richText(el("p", "build-none"), artifact.no_artifact_text));
+  if (artifact.tool_error_text) card.append(text("p", "check-tool-error", artifact.tool_error_text));
+  const key = `build:${artifact.tag}`;
+  const open = Boolean(artifact.output_text) && opts.expanded.has(key);
+  if (artifact.output_text || artifact.can_rebuild) {
+    const actions = el("div", "check-actions");
+    card.append(actions);
+    if (artifact.output_text) {
+      const toggle = el("button", "btn btn-secondary btn-small", {
+        type: "button",
+        "data-action": "toggle-build-output",
+        "data-tag": artifact.tag,
+        "data-key": `build-toggle:${artifact.tag}`,
+        "aria-expanded": String(open),
+        "aria-controls": `build-out-${artifact.tag}`,
+      });
+      toggle.textContent = open ? HIDE_OUTPUT_LABEL : SHOW_OUTPUT_LABEL;
+      actions.append(toggle);
+    }
+    if (artifact.can_rebuild) {
+      const again = el("button", "btn btn-secondary btn-small", {
+        type: "button",
+        "data-action": "delivery-build",
+        "data-tag": artifact.tag,
+        "data-key": `rebuild:${artifact.tag}`,
+      });
+      again.textContent = REBUILD_LABEL;
+      actions.append(again); // dans le DOM d'abord : la raison d'un bouton inactif se place après lui
+      bindAction(again, opts.busy ? BUSY_TEXT : null);
+    }
+  }
+  if (open) {
+    const block = el("div", "tool-output build-output", {
+      role: "group",
+      tabindex: "-1",
+      "data-roving": true,
+      "aria-label": TOOL_OUTPUT_LABEL(BUILD_TOOL),
+    });
+    block.id = `build-out-${artifact.tag}`;
+    const label = text("span", "tool-output-label", BUILD_TOOL);
+    label.setAttribute("aria-hidden", "true");
+    const body = el("pre", "tool-output-text", { lang: "en" });
+    body.textContent = artifact.output_text;
+    block.append(label, body);
+    card.append(block);
+  }
+  return card;
+}
+
+/** Ligne de version : tag (forme de `graph-tag`), commit, puis la carte ou le bouton de build. */
+export function buildRelease(row, opts) {
+  const item = el("li", `release-row${row.on_origin ? "" : " is-local"}`);
+  const head = el("div", "release-head");
+  const tag = selectable("button", "release-tag graph-tag", row.element_id, row.a11y_name_text);
+  tag.append(dot(), text("code", "ref-name", row.tag));
+  head.append(tag, text("code", "graph-sha", row.short_sha));
+  if (row.origin_text) head.append(text("span", "release-origin", row.origin_text));
+  item.append(head);
+  const started = opts.pending.get(row.tag);
+  let artifact = row.artifact;
+  if (artifact && artifact.state === "running") artifact = { ...artifact, started: started?.start ?? opts.firstSeen(row.tag) };
+  else if (!artifact && started) artifact = runningArtifact(row, started.start);
+  if (artifact) {
+    item.append(buildArtifact(artifact, opts));
+    return item;
+  }
+  const build = el("button", "btn btn-primary", {
+    type: "button",
+    "data-action": "delivery-build",
+    "data-tag": row.tag,
+    "data-key": `build:${row.tag}`,
+  });
+  build.textContent = BUILD_LABEL;
+  item.append(build); // dans le DOM d'abord : la raison d'un bouton inactif se place après lui
+  const running = opts.pending.size > 0;
+  const reason = row.can_build ? (running ? BUILDING_TEXT : opts.busy ? BUSY_TEXT : null) : row.build_disabled_text;
+  bindAction(build, reason || null);
+  // La raison cite la commande à taper (« Poussez d'abord le tag : `git push origin v1.3.0`. ») : en code.
+  const why = build.nextElementSibling;
+  if (reason && why && why.classList.contains("btn-reason")) richText(why, reason);
+  return item;
+}
+
+/** Contenu de l'onglet Livraison : les versions, du plus récent au plus ancien, ou l'onglet vide. */
+export function buildDelivery(delivery, opts) {
+  const section = el("section", "delivery-view", { "aria-labelledby": "delivery-title" });
+  const heading = text("h3", "remote-title", RELEASES_TITLE);
+  heading.id = "delivery-title";
+  section.append(heading);
+  if (delivery.rows.length === 0) {
+    section.append(richText(el("p", "remote-none delivery-empty"), delivery.empty_text));
+    return section;
+  }
+  const list = el("ul", "release-rows");
+  for (const row of delivery.rows) list.append(buildRelease(row, opts));
+  section.append(list);
+  return section;
+}
+
+/** Onglets « PR » et « Livraison », dessinés comme `pipeline-tabs` ; « · nouveau » sur l'autre. */
+export function buildTabs(current, fresh) {
+  const tabs = el("div", "delivery-tabs", { role: "tablist", "aria-label": TABS_LABEL });
+  for (const [id, label] of [["pr", PR_TAB_LABEL], ["delivery", DELIVERY_TAB_LABEL]]) {
+    const on = id === current;
+    const tab = el("button", "delivery-tab", {
+      type: "button",
+      role: "tab",
+      id: `remote-tab-${id}`,
+      "data-action": "remote-tab",
+      "data-tab": id,
+      "data-key": `tab:${id}`,
+      "aria-selected": String(on),
+      "aria-controls": "remote-panel",
+    });
+    tab.append(text("span", "delivery-tab-name", label));
+    if (!on && fresh[id]) tab.append(text("span", "delivery-tab-new", NEW_MARK));
+    tabs.append(tab);
+  }
+  return tabs;
+}
+
 // --- volet -----------------------------------------------------------------------------------
 
 /** Élément qui reçoit le focus quand un bouton d'action disparaît après son action. */
@@ -431,6 +615,49 @@ export function renderRemote(body, ctx, renderEmpty) {
   let drawnBusy;
   const expanded = new Set(); // checks dont la sortie est dépliée (element_id), gardés entre deux dessins
   const seen = new Set(); // sorties déjà ouvertes : la preuve n'est envoyée qu'une fois
+  let tab = "pr"; // onglet affiché quand l'onglet Livraison existe
+  const shown = { pr: null, delivery: null }; // contenu de chaque onglet la dernière fois qu'il a été vu
+  const fresh = { pr: false, delivery: false }; // onglet caché dont le contenu a changé (« · nouveau »)
+  const pending = new Map(); // tag → { start, seenBusy } : build demandé, pas encore projeté
+  const firstSeen = new Map(); // tag → début du chronomètre d'un build déjà en cours au dessin
+  let clock = null;
+
+  function tick() {
+    const now = Date.now();
+    const clocks = [...root.querySelectorAll(".build-elapsed")];
+    for (const node of clocks) node.textContent = elapsedText(now - Number(node.getAttribute("data-started")));
+    if (clocks.length === 0 && clock !== null) {
+      globalThis.clearInterval(clock);
+      clock = null;
+    }
+  }
+
+  function startClock() {
+    if (clock === null && root.querySelector(".build-elapsed")) clock = globalThis.setInterval(tick, 1000);
+  }
+
+  /** Oublie un build demandé dès que la file l'a traité (projection finie, ou refus). */
+  function settlePending(remote, busy) {
+    const rows = new Map(((remote && remote.delivery && remote.delivery.rows) || []).map((r) => [r.tag, r]));
+    for (const [name, entry] of pending) {
+      if (busy) entry.seenBusy = true;
+      const artifact = rows.get(name)?.artifact;
+      const done = artifact && artifact.state !== "running";
+      if (done || (!busy && entry.seenBusy)) pending.delete(name);
+    }
+    for (const name of firstSeen.keys()) {
+      if (rows.get(name)?.artifact?.state !== "running") firstSeen.delete(name);
+    }
+  }
+
+  function seenAt(name) {
+    if (!firstSeen.has(name)) firstSeen.set(name, Date.now());
+    return firstSeen.get(name);
+  }
+
+  function signatures(remote) {
+    return { pr: JSON.stringify([remote.branches, remote.pulls]), delivery: JSON.stringify(remote.delivery) };
+  }
 
   function refreshSelection() {
     for (const node of root.querySelectorAll("[data-element-id], [data-link]")) {
@@ -476,17 +703,36 @@ export function renderRemote(body, ctx, renderEmpty) {
       return;
     }
     if (remote.error_text) root.append(text("p", "remote-error", remote.error_text));
-    if (remote.branches.length === 0 && remote.pulls.length === 0 && !remote.error_text) {
-      renderEmpty(root, pane.empty);
+    settlePending(remote, busy);
+    let target = root;
+    if (remote.delivery_tab) {
+      const sig = signatures(remote);
+      for (const id of ["pr", "delivery"]) {
+        if (shown[id] === null || id === tab) shown[id] = sig[id];
+        else if (shown[id] !== sig[id]) fresh[id] = true;
+      }
+      fresh[tab] = false;
+      root.append(buildTabs(tab, fresh));
+      target = el("div", "remote-panel", { role: "tabpanel", id: "remote-panel", "aria-labelledby": `remote-tab-${tab}` });
+      root.append(target);
     } else {
-      root.append(buildRefs(remote, busy));
+      tab = "pr";
+    }
+    if (tab === "delivery") {
+      const opts = { expanded, busy, pending, now: Date.now(), firstSeen: seenAt };
+      target.append(buildDelivery(remote.delivery || { rows: [], empty_text: "" }, opts));
+    } else if (remote.branches.length === 0 && remote.pulls.length === 0 && !remote.error_text) {
+      renderEmpty(target, pane.empty);
+    } else {
+      target.append(buildRefs(remote, busy));
       if (remote.pulls.length === 0) {
         const none = el("div", "remote-empty");
         renderEmpty(none, pane.empty);
-        root.append(none);
+        target.append(none);
       }
-      for (const card of remote.pulls) root.append(buildCard(card, busy, expanded));
+      for (const card of remote.pulls) target.append(buildCard(card, busy, expanded));
     }
+    startClock();
     refreshSelection();
     flagDesignation();
     // Le check survolé a pu disparaître au redessin (sans « mouseout ») : son éclairage aussi.
@@ -552,7 +798,24 @@ export function renderRemote(body, ctx, renderEmpty) {
     }
     if (target.getAttribute("aria-disabled") === "true") return;
     const action = target.getAttribute("data-action");
-    if (action === "toggle-output") {
+    if (action === "remote-tab") {
+      tab = target.getAttribute("data-tab");
+      draw(store.state, true);
+      const again = root.querySelector(`[data-key="tab:${tab}"]`);
+      if (again) again.focus();
+    } else if (action === "delivery-build") {
+      const name = target.getAttribute("data-tag");
+      pending.set(name, { start: Date.now(), seenBusy: false });
+      draw(store.state, true);
+      postIntent(store, "delivery_build", { tag: name }).then((ok) => {
+        if (!ok && pending.delete(name)) draw(store.state, true);
+      });
+    } else if (action === "toggle-build-output") {
+      const key = `build:${target.getAttribute("data-tag")}`;
+      if (expanded.has(key)) expanded.delete(key);
+      else expanded.add(key);
+      draw(store.state, true);
+    } else if (action === "toggle-output") {
       toggleOutput(target);
     } else if (action === "toggle-sbom") {
       toggleSbom(target);
