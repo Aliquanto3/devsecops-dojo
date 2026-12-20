@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from devsecops_dojo.barriers import (
     BarrierCatalogue,
     barrier_ids,
     load_barriers,
+    parse_barriers,
+    read_barriers,
 )
 from devsecops_dojo.config import Settings
 
@@ -38,6 +41,9 @@ ADDENDUM = [
 ]
 ID_KEYS = ("barrier_id", "barrier")
 """Clés YAML qui citent une barrière (`barrier` : tâches de `pipeline.yaml`)."""
+ELEMENT_REF = re.compile(r"^barrier:([a-z0-9]+(?:-[a-z0-9]+)*)$")
+"""Désignation d'une barrière (`element_id`, AD-2), quelle que soit sa clé."""
+TUTOIEMENT = re.compile(r"\b(tu|toi|ton|ta|tes|te)\b", re.IGNORECASE)
 
 
 # --- lint croisé -------------------------------------------------------------------------------
@@ -49,6 +55,8 @@ def _walk(node: object, path: str, found: dict[str, set[str]]) -> None:
             if key in ID_KEYS and isinstance(value, str) and value:
                 found.setdefault(value, set()).add(path)
             _walk(value, path, found)
+    elif isinstance(node, str) and (match := ELEMENT_REF.match(node)):
+        found.setdefault(match.group(1), set()).add(path)
     elif isinstance(node, list):
         for item in node:
             _walk(item, path, found)
@@ -96,13 +104,14 @@ def src_citations(src: Path) -> dict[str, set[str]]:
             if const.endswith("_BARRIER"):
                 found.setdefault(value, set()).add(name)
         for node in ast.walk(tree):
-            if not (isinstance(node, ast.Call) and node.args):
+            if not isinstance(node, ast.Call):
                 continue
             func = node.func
             called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-            if called != "submit_evidence":
+            named = [k.value for k in node.keywords if k.arg == "barrier_id"]
+            if called != "submit_evidence" or not (node.args or named):
                 continue
-            arg = node.args[0]
+            arg = node.args[0] if node.args else named[0]
             if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                 found.setdefault(arg.value, set()).add(name)
             elif isinstance(arg, ast.Name) and arg.id in constants:
@@ -124,7 +133,8 @@ def unknown_barriers(known: frozenset[str], *citations: dict[str, set[str]]) -> 
 
 
 def test_lint_chaque_barrier_id_cite_existe() -> None:
-    known = barrier_ids(Settings(content_dir=CONTENT))
+    # Chargement strict : un fichier invalide montre sa vraie erreur, pas « barrière inconnue ».
+    known = read_barriers(Settings(content_dir=CONTENT)).ids()
     content = content_citations(CONTENT)
     src = src_citations(SRC)
     assert unknown_barriers(known, content, src) == []
@@ -145,21 +155,26 @@ def test_lint_refuse_une_barriere_inconnue(tmp_path: Path) -> None:
     content = tmp_path / "content"
     shutil.copytree(CONTENT, content, ignore=shutil.ignore_patterns("exercise", "osv"))
     scenario = content / "scenarios" / "zz-invente.yaml"
-    scenario.write_text("blocked_by:\n  - barrier_id: inventee\n", encoding="utf-8")
+    scenario.write_text(
+        "blocked_by:\n  - barrier_id: inventee\nanswers: [barrier:designee, 'barrier: x']\n",
+        encoding="utf-8",
+    )
     src = tmp_path / "src"
     src.mkdir()
     (src / "x.py").write_text(
         'AUTRE_BARRIER = "autre"\nLOCAL = "locale"\n'
         'ctx.submit_evidence("litterale")\nctx.submit_evidence(LOCAL)\n'
-        "ctx.submit_evidence(job.barrier)\n",
+        'ctx.submit_evidence(job.barrier)\nctx.submit_evidence(barrier_id="nommee")\n',
         encoding="utf-8",
     )
     known = barrier_ids(Settings(content_dir=content))
     assert unknown_barriers(known, content_citations(content), src_citations(src)) == [
         "barrière inconnue de barriers.yaml : « autre » (x.py)",
+        "barrière inconnue de barriers.yaml : « designee » (scenarios/zz-invente.yaml)",
         "barrière inconnue de barriers.yaml : « inventee » (scenarios/zz-invente.yaml)",
         "barrière inconnue de barriers.yaml : « litterale » (x.py)",
         "barrière inconnue de barriers.yaml : « locale » (x.py)",
+        "barrière inconnue de barriers.yaml : « nommee » (x.py)",
     ]
 
 
@@ -200,7 +215,7 @@ def test_chaque_barriere_a_risque_preuve_et_correspondances() -> None:
         assert set(barrier.mappings) == set(FRAMEWORKS), barrier.id
         for text in (barrier.name_text, barrier.risk_text, barrier.evidence_text):
             assert text.strip() and "http" not in text, barrier.id
-            assert not any(w in text.lower().split() for w in ("tu", "ton", "ta", "tes")), text
+            assert not TUTOIEMENT.search(text), text
         if barrier.addendum:
             assert barrier.mappings["iso27001"], barrier.id
             assert barrier.mappings["nis2"] and barrier.mappings["dora"], barrier.id
@@ -261,7 +276,7 @@ def _first_iso(data: dict) -> dict:
         (lambda d: d["barriers"][0]["mappings"].pop("cra"), "référentiels manquants : cra"),
         (lambda d: d["barriers"][0].pop("risk_text"), "risk_text"),
         (lambda d: d["barriers"][0].update(evidence_text=""), "evidence_text"),
-        (lambda d: d["barriers"][0].update(id="tag_semver"), "id"),
+        (lambda d: d["barriers"][0].update(id="tag_semver"), r"barriers\.0\.id"),
         (lambda d: d["barriers"][0].update(couleur="rouge"), "couleur"),
         (
             lambda d: d["barriers"][0].update(
@@ -292,3 +307,18 @@ def test_fichier_absent_ou_invalide_donne_rien(
         (tmp_path / "barriers.yaml").write_text("schema_version: 1\nbarriers: []\n", "utf-8")
         assert load_barriers(settings) is None
     assert sum("Barrières ignorées (barriers.yaml)" in r.message for r in caplog.records) == 4
+
+
+def test_cle_en_double_refusee(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    # PyYAML garderait la seconde clé `cra:` et effacerait la première sans rien dire.
+    text = (CONTENT / "barriers.yaml").read_text("utf-8")
+    doubled = text.replace("      cra: []", "      cra: []\n      cra: []", 1)
+    assert doubled != text
+    with pytest.raises(yaml.YAMLError, match="clé « cra » en double"):
+        parse_barriers(doubled)
+    (tmp_path / "barriers.yaml").write_text(doubled, "utf-8")
+    with pytest.raises(yaml.YAMLError, match="en double"):
+        read_barriers(Settings(content_dir=tmp_path))
+    with caplog.at_level(logging.WARNING, logger="devsecops_dojo.barriers"):
+        assert load_barriers(Settings(content_dir=tmp_path)) is None
+    assert "en double" in caplog.text

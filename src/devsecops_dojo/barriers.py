@@ -122,11 +122,47 @@ def _matches(pattern: str, value: str) -> bool:
     return re.fullmatch(pattern, value) is not None
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """`SafeLoader` qui refuse une clé en double : PyYAML garderait la dernière sans rien dire
+    (une seconde clé `cra:` effacerait les correspondances de la première)."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        seen: set[str] = set()
+        for key_node, _ in node.value:
+            if not isinstance(key_node, yaml.ScalarNode):
+                continue
+            key = key_node.value
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"clé « {key} » en double", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+def parse_barriers(text: str) -> BarrierCatalogue:
+    """Catalogue validé depuis le texte YAML ; lève `yaml.YAMLError` (syntaxe, clé en double) ou
+    `ValidationError` (schéma). Le lint de contenu l'appelle pour montrer la vraie erreur."""
+    loader = _UniqueKeyLoader(text)
+    try:
+        data = loader.get_single_data()
+    finally:
+        loader.dispose()
+    return BarrierCatalogue.model_validate(data)
+
+
+def read_barriers(settings: Settings | None = None) -> BarrierCatalogue:
+    """Comme `load_barriers`, mais lève l'erreur (`OSError`, `UnicodeDecodeError`,
+    `yaml.YAMLError`, `ValidationError`) au lieu de la journaliser."""
+    path = (settings or get_settings()).content_path() / FILE_NAME
+    return parse_barriers(path.read_text(encoding="utf-8"))
+
+
 def load_barriers(settings: Settings | None = None) -> BarrierCatalogue | None:
     """Catalogue validé ; rien s'il manque ou est invalide (journalisé)."""
     path = (settings or get_settings()).content_path() / FILE_NAME
     try:
-        return BarrierCatalogue.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        return read_barriers(settings)
     except ValidationError as error:
         log.warning("Barrières ignorées (%s) : contenu invalide (%s)", path.name, error)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
