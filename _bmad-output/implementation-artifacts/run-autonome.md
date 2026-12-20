@@ -176,3 +176,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 12:57 · — · arrêt propre · plus rien de faisable sans Anaël ; 10.2 à 10.5, 11.3, 11.5 attendent C1 ; aucun agent actif ; worktrees gardés jusqu'à la fin du run · —
 - 2026-12-20 13:13 · main · CI · verte sur les trois OS après la fusion de 12.3 · d0717b1
 - 2026-12-20 19:44 · C1 · décision · C1 livré avec Anaël : flow UX de la Station 4 et UJ-5, AD-21 (roue uv build hors ligne, sonde, deliveries, migration 1 → 2), critères de 10.2 à 10.5 ; tranchés : tag publié refusé (10.2), sauvegarde de progress.json seulement, jeton warning clair foncé (correctif C3 ajouté en V2) ; run prêt à reprendre à V2 · 304bad7
+- 2026-12-20 19:47 · — · reprise · V2 : worktree prune fait ; fiches 10.2 ★ (`10-2-construire-la-version-taguée.md`, AD-21 prévaut sur la recette « list » de la fiche 12.2) et C3 (`c3-jeton-warning-clair.md`) écrites · —
+- 2026-12-20 19:47 · 10.2 · dev · lancé (dev-story Opus, worktree) · —
+- 2026-12-20 19:47 · C3 · dev · lancé (dev-story Sonnet, worktree) · —
