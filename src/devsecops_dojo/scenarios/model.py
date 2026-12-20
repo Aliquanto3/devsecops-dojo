@@ -107,11 +107,13 @@ class Scenario(BaseModel):
         explain_keys: set[str] | None = None,
         barriers: Mapping[str, int] | None = None,
         scenario_ids: set[str] | None = None,
+        sheet_barriers: set[str] | None = None,
     ) -> list[tuple[tuple, str]]:
         """Règles entre champs : `(chemin du champ, message)` pour chaque écart.
 
         `barriers` : barrière de la chaîne -> numéro de sa station ; `scenario_ids` : scénarios du
-        catalogue. Les deux vérifient `blocked_by` quand ils sont fournis."""
+        catalogue. Les deux vérifient `blocked_by` quand ils sont fournis. `sheet_barriers` :
+        identifiants de `content/barriers.yaml`, qui vérifient le `barrier_id` des étapes."""
         errors: list[tuple[tuple, str]] = []
         seen_barriers: set[str] = set()
         for index, blocker in enumerate(self.blocked_by):
@@ -190,6 +192,14 @@ class Scenario(BaseModel):
                             f"l'alias « @{alias} » n'est défini par aucune op du setup",
                         )
                     )
+            barrier = getattr(step, "barrier_id", None)
+            if barrier is not None and sheet_barriers is not None and barrier not in sheet_barriers:
+                errors.append(
+                    (
+                        ("steps", index, "barrier_id"),
+                        f"barrière inconnue de barriers.yaml : « {barrier} »",
+                    )
+                )
             if (
                 step.explain_ref
                 and explain_keys is not None

@@ -9,6 +9,9 @@
   lecture seule (`resolve_sha`) ; il ne consomme pas l'essai.
 - `mark_views` : la projection marque `designable` tous les éléments des types acceptés par
   l'étape courante, pas seulement les bonnes réponses.
+- Question du RSSI (story 11.2, type `rssi_question`) : la même intention porte en plus
+  `choice_id`, la case « Réponse » ; la question n'est juste que si la réponse l'est et que la
+  preuve désignée (case « Preuve ») est dans l'ensemble déclaré.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from devsecops_dojo.engine.operations import (
 )
 from devsecops_dojo.engine.runfile import load_run, save_run
 from devsecops_dojo.events import Kind
-from devsecops_dojo.events.catalog import AnswerCorrected, SlotMark
+from devsecops_dojo.events.catalog import AnswerCorrected, ChoiceMark, SlotMark
 from devsecops_dojo.scenarios import Scenario
 from devsecops_dojo.scenarios.steps.designate import ANSWER_KEY
 
@@ -45,6 +48,11 @@ ALREADY_TEXT = (
     "La correction est affichée."
 )
 UNDEFINED_TEXT = "Ce scénario ne définit pas la bonne réponse de cette question."
+MISSING_ANSWER_TEXT = "Il manque la réponse. Choisissez-la parmi les propositions."
+UNKNOWN_CHOICE_TEXT = "Cette réponse ne fait pas partie des propositions. Rechargez la page."
+NO_CHOICE_TEXT = "Cette question n'attend qu'une désignation, pas de réponse choisie."
+DESIGNATION_TYPES = frozenset({"designate", "rssi_question"})
+"""Types d'étape corrigés par `answer_submit` : désignation (5.2) et question du RSSI (11.2)."""
 _HEX = re.compile(r"^[0-9a-f]+$")
 VIEW_GROUPS = ("staged", "unstaged", "untracked", "stash")
 
@@ -52,7 +60,9 @@ VIEW_GROUPS = ("staged", "unstaged", "untracked", "stash")
 # ----------------------------------------------------------------- marques
 def accepted_types(step: Any) -> frozenset[str] | None:
     """Types d'éléments désignables de `step` ; `None` si ce n'est pas une désignation."""
-    return frozenset(step.accept) if step is not None and step.type == "designate" else None
+    if step is None or step.type not in DESIGNATION_TYPES:
+        return None
+    return frozenset(step.accept)
 
 
 def _flag(item: dict[str, Any], accept: frozenset[str] | None) -> None:
@@ -81,6 +91,8 @@ def mark_views(views: dict[str, Any], accept: frozenset[str] | None) -> dict[str
         _flag(card, accept)
         for check in card.get("checks") or []:
             _flag(check, accept)
+            # Bloc de sortie du check (`output:`), désignable comme preuve du RSSI (11.2).
+            check["output_designable"] = accept is None or "output" in accept
             for row in check.get("sbom") or []:
                 _flag(row, accept)
         for entry in (card.get("review") or {}).get("entries") or []:
@@ -121,6 +133,22 @@ def describe(element: str, state: RepoState | None) -> str:
         return f"le fichier {segments[1]}"
     if kind == "sbom":
         return f"le composant {segments[0]}"
+    if kind == "check":
+        return f"le check {segments[1]} de la PR {segments[0]}"
+    if kind == "review":
+        return f"l'entrée {segments[1]} du journal de revue de la PR {segments[0]}"
+    if kind in ("output", "outline"):
+        # `check-<n>-<job_id>-<sha>` (projections/remote.py) : le SHA est le dernier morceau,
+        # le job_id tout ce qui reste entre le numéro de PR et lui.
+        head, _, rest = segments[0].partition("-")
+        number, _, job_sha = rest.partition("-")
+        job, _, sha = job_sha.rpartition("-")
+        what = (
+            f"la sortie du check {job} de la PR {number}"
+            if head == "check" and number.isdigit() and job and sha
+            else "la sortie d'outil"
+        )
+        return f"la ligne {segments[1]} de {what}" if kind == "outline" else what
     return element
 
 
@@ -199,11 +227,62 @@ def correct(
     )
 
 
+def correct_rssi(
+    step: Any, aliases: dict[str, str], choice_id: str, chosen: list[str], state: RepoState | None
+) -> AnswerCorrected:
+    """Corrige une question du RSSI : la réponse choisie ET la preuve désignée (FR-34)."""
+    proof = correct(step, aliases, chosen, state)
+    choice = next(c for c in step.choices if c.choice_id == choice_id)
+    expected = next(c for c in step.choices if c.correct)
+    if choice.correct:
+        text = f"Réponse : c'est bien « {choice.answer_text} »."
+    else:
+        text = (
+            f"Réponse : « {choice.answer_text} » n'est pas la bonne ; "
+            f"l'attendue est « {expected.answer_text} »."
+        )
+    mark = ChoiceMark(
+        choice_id=choice.choice_id,
+        correct=choice.correct,
+        expected_choice_id=expected.choice_id,
+        label_text="Réponse",
+        choice_text=choice.answer_text,
+        expected_text=expected.answer_text,
+        text=text,
+    )
+    if choice.correct and proof.correct:
+        summary = "Question réussie : la réponse est juste et la preuve la montre."
+    elif choice.correct:
+        summary = (
+            "Question échouée : la réponse est juste, mais la preuve désignée ne la montre pas. "
+            "La correction est affichée, vous n'avez plus d'essai."
+        )
+    elif proof.correct:
+        summary = (
+            "Question échouée : la preuve est juste, mais la réponse ne l'est pas. "
+            "La correction est affichée, vous n'avez plus d'essai."
+        )
+    else:
+        summary = (
+            "Question échouée : la réponse et la preuve sont fausses. "
+            "La correction est affichée, vous n'avez plus d'essai."
+        )
+    return proof.model_copy(
+        update={
+            "correct": choice.correct and proof.correct,
+            "choice": mark,
+            "summary_text": summary,
+        }
+    )
+
+
 # ------------------------------------------------------------------- intention
 class AnswerSubmit(BaseModel):
     """Corps de `answer_submit` : un `element_id` par case, dans l'ordre des cases."""
 
     slots: list[str] = Field(min_length=1, max_length=20)
+    choice_id: str | None = Field(default=None, min_length=1, max_length=64)
+    """Case « Réponse » d'une question du RSSI (`rssi_question`) ; absente pour une désignation."""
     step_id: str = Field(min_length=1, max_length=100)
     """Étape visée, obligatoire : sans elle, un second envoi parti après la fermeture de l'étape
     serait corrigé contre la désignation suivante et y consommerait l'unique essai."""
@@ -226,12 +305,19 @@ def _verify(
     """Refus connus d'avance (409) ; rend l'étape à corriger."""
     step = _current_step(scenario, run)
     answers = run.get("answers") or {}
-    if step is None or step.type != "designate":
+    if step is None or step.type not in DESIGNATION_TYPES:
         raise OperationRefused(ALREADY_TEXT if body.step_id in answers else NOT_DESIGNATION_TEXT)
     if body.step_id != step.step_id:
         raise OperationRefused(ALREADY_TEXT if body.step_id in answers else NOT_DESIGNATION_TEXT)
     if step.step_id in answers:
         return step  # arrêt entre l'écriture de la réponse et la fermeture : on termine
+    if step.type == "rssi_question":
+        if body.choice_id is None:
+            raise OperationRefused(MISSING_ANSWER_TEXT)
+        if all(c.choice_id != body.choice_id for c in step.choices):
+            raise OperationRefused(UNKNOWN_CHOICE_TEXT)
+    elif body.choice_id is not None:
+        raise OperationRefused(NO_CHOICE_TEXT)
     if len(body.slots) != len(step.slots):
         raise OperationRefused(
             f"Cette question attend {len(step.slots)} réponse(s) : "
@@ -279,18 +365,19 @@ def build_answer_submit(engine: WorkspaceEngine, body: AnswerSubmit) -> Operatio
         answers = dict(run.get("answers") or {})
         record = answers.get(step.step_id)
         if record is None:
+            aliases = dict(run.get("aliases") or {})
+            state = state_of(ctx.last_views)
             try:
-                payload = correct(
-                    step,
-                    dict(run.get("aliases") or {}),
-                    body.slots,
-                    state_of(ctx.last_views),
-                )
+                if step.type == "rssi_question":
+                    payload = correct_rssi(step, aliases, str(body.choice_id), body.slots, state)
+                else:
+                    payload = correct(step, aliases, body.slots, state)
             except OperationRefused as refused:
                 ctx.output(refused.reason_text, "refused")
                 return EXIT_REFUSED
             answers[step.step_id] = {
                 "slots": list(body.slots),
+                **({"choice_id": body.choice_id} if body.choice_id is not None else {}),
                 "correct": payload.correct,
                 "payload": payload.model_dump(mode="json"),
             }
@@ -347,12 +434,15 @@ def resolve_sha(views: dict[str, Any] | None, prefix: str) -> tuple[int, dict[st
 
 __all__ = [
     "ALREADY_TEXT",
+    "DESIGNATION_TYPES",
     "INTENT",
+    "MISSING_ANSWER_TEXT",
     "NOT_DESIGNATION_TEXT",
     "AnswerSubmit",
     "accepted_types",
     "build_answer_submit",
     "correct",
+    "correct_rssi",
     "describe",
     "mark_views",
     "register_intents",

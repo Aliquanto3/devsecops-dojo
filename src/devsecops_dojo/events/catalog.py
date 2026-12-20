@@ -219,14 +219,32 @@ class SlotMark(_Payload):
     """Un nom en mots (écrit par le serveur) pour le choix, l'attendu et les équivalents (5.5)."""
 
 
+class ChoiceMark(_Payload):
+    """Case « Réponse » corrigée d'une question du RSSI (story 11.2) : proposition choisie et
+    proposition attendue, avec leurs textes écrits par le serveur."""
+
+    choice_id: str
+    correct: bool
+    expected_choice_id: str
+    label_text: str = ""
+    choice_text: str = ""
+    """Texte de la proposition choisie."""
+    expected_text: str = ""
+    """Texte de la proposition attendue."""
+    text: str = ""
+    """Phrase de correction de la case."""
+
+
 class AnswerCorrected(_Payload):
     """Correction d'une désignation, une seule fois par étape (AD-17)."""
 
     step_id: str
     correct: bool
-    """Toutes les cases sont justes."""
+    """Toutes les cases sont justes (réponse comprise pour une question du RSSI)."""
     slots: list[SlotMark] = []
     summary_text: str = ""
+    choice: ChoiceMark | None = None
+    """Case « Réponse » d'une question du RSSI ; `None` pour une désignation seule."""
 
 
 class HintOpened(_OpenPayload):

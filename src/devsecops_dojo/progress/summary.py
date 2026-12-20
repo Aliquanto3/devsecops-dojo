@@ -13,8 +13,9 @@ from typing import Any
 
 from devsecops_dojo.progress.facts import ScenarioProgress
 
-FIRST_ATTEMPT_STEP_TYPES = frozenset({"quiz", "designate"})
-"""Types d'étape comptés dans le score du premier coup (quiz 4.5, désignation 5.2)."""
+FIRST_ATTEMPT_STEP_TYPES = frozenset({"quiz", "designate", "rssi_question"})
+"""Types d'étape comptés dans le score du premier coup (quiz 4.5, désignation 5.2, question du
+RSSI 11.2)."""
 NO_QUIZ_TEXT = "Aucune question dans ce scénario"
 SEPARATOR = " · "
 

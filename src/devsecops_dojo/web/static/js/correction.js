@@ -167,6 +167,34 @@ function validatedSlot(slot, onSelect) {
 }
 
 /**
+ * Case « Réponse » validée d'une question du RSSI (story 11.2) : la proposition choisie avec son
+ * verdict, la phrase du serveur et, toujours, la proposition attendue marquée « ✓ Attendu ».
+ */
+function validatedChoice(choice) {
+  const box = el("div", "answer-slot is-filled is-validated", { "data-slot": "answer" });
+  const label = el("span", "answer-label");
+  label.textContent = `${choice.label_text || "Réponse"} · ${VALIDATED_SUFFIX}`;
+  const chip = el("span", "answer-chip");
+  const text = el("span", "answer-text");
+  text.textContent = choice.choice_text;
+  const mark = el("span", `verdict-mark is-${choice.correct ? "choice-right" : "choice-wrong"}`);
+  mark.textContent = choice.correct ? CHOICE_RIGHT_TEXT : CHOICE_WRONG_TEXT;
+  chip.append(text, mark);
+  const says = el("p", "correction-text");
+  richText(says, choice.text);
+  const list = el("ul", "correction-list");
+  const item = el("li", "correction-item is-expected");
+  const tag = el("span", "verdict-mark is-expected", { "data-verdict": "expected" });
+  tag.textContent = EXPECTED_TEXT;
+  const name = el("span", "answer-text");
+  name.textContent = choice.expected_text;
+  item.append(tag, name);
+  list.append(item);
+  box.append(label, chip, says, list);
+  return box;
+}
+
+/**
  * Bloc `step-explanation` (variante correction) : le résumé, chaque case validée avec l'attendu et
  * les équivalents (chacun « voir dans les vues », que la réponse soit juste ou non), puis
  * l'explication de l'étape (ordre fixe : correction puis explication, AD-1).
@@ -187,6 +215,7 @@ export function correctionBlock(step, { onSelect, onContinue } = {}) {
     richText(summary, correction.summary_text);
     block.append(summary);
   }
+  if (correction.choice) block.append(validatedChoice(correction.choice));
   for (const slot of correction.slots || []) block.append(validatedSlot(slot, onSelect));
   if (step.explanation_text) {
     const text = el("p", "step-explanation-text");

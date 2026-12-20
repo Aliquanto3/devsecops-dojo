@@ -935,6 +935,23 @@ main.is-workspace {
   font-size: var(--font-size-label);
 }
 
+/* Case « Réponse » d'une question du RSSI (story 11.2). */
+.answer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--stroke-min) solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+}
+
+.answer-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
 .answer-help {
   color: var(--color-ink-soft);
 }
