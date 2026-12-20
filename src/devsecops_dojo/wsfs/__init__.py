@@ -46,8 +46,9 @@ class SandboxPathError(AppError):
         self.path = path
 
 
-SNAPSHOT_ENTRIES = ("repo", "origin.git", "github.json", "hooks")
-"""Entrées d'un espace copiées par un instantané et remplacées par une restauration (AD-6)."""
+SNAPSHOT_ENTRIES = ("repo", "origin.git", "github.json", "hooks", "artifacts")
+"""Entrées d'un espace copiées par un instantané et remplacées par une restauration (AD-6) ;
+une entrée absente (`artifacts/` avant le premier build, AD-21) n'est pas copiée."""
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,11 @@ class Layout:
     @property
     def ci(self) -> Path:
         return self.root / "ci"
+
+    @property
+    def artifacts(self) -> Path:
+        """`artifacts/<tag>/` : roues construites, écrites par `github_sim` seul (AD-21)."""
+        return self.root / "artifacts"
 
     @property
     def cache(self) -> Path:
@@ -312,6 +318,11 @@ def canonical_json(data: Any) -> str:
 def write_json(target: Path, data: Any) -> None:
     """Écrit un fichier de données de l'espace (`run.json`…) de façon atomique."""
     _atomic_write(target, canonical_json(data).encode("utf-8"))
+
+
+def write_bytes(target: Path, data: bytes) -> None:
+    """Écrit un fichier binaire de l'espace (roue d'`artifacts/`, AD-21) de façon atomique."""
+    _atomic_write(target, data)
 
 
 def _clear_readonly(func: Any, path: str, _exc: BaseException) -> None:

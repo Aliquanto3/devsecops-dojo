@@ -3,7 +3,8 @@
 Le serveur calcule tout : textes d'état, durées, raisons de blocage liées à leur élément,
 compteurs d'approbations, disponibilité de « Merger » et d'« Ouvrir une PR ». Le front met en
 forme. `element_id` émis (et lisibles par 2.10) : `ref:refs/remotes/origin/<branche>`,
-`pr:<n>`, `check:<n>:<job_id>:<head_sha40>`, `review:<n>:<review_id>`. Ajouts seulement (AD-17).
+`pr:<n>`, `check:<n>:<job_id>:<head_sha40>`, `review:<n>:<review_id>`, et pour l'onglet Livraison
+(AD-21) `tag:<nom>` et `artifact:<tag>`. Ajouts seulement (AD-17).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ CheckState = Literal["queued", "running", "success", "failure", "error"]
 PrState = Literal["open", "merged", "closed"]
 ReviewState = Literal["approved", "changes_requested", "commented"]
 BlockKind = Literal["check", "approvals", "conflict", "head_missing"]
+BuildState = Literal["running", "success", "failure", "error"]
 
 
 class _Model(BaseModel):
@@ -208,6 +210,62 @@ class PrCard(_Model):
     """Désignable à l'étape courante (story 5.2, `engine.designation.mark_views`)."""
 
 
+class BuildArtifact(_Model):
+    """`build-artifact` (DESIGN.md > Livraison) : le build d'une version taguée."""
+
+    element_id: str
+    """`artifact:<tag>`."""
+    tag: str
+    state: BuildState
+    state_text: str
+    """« En cours », « Réussi », « Échec », « Erreur de l'outil »."""
+    file_name: str = ""
+    """`inventory-1.2.0-py3-none-any.whl` ; vide sans artefact."""
+    commit_short: str
+    digest_text: str = ""
+    """Empreinte sha256 abrégée (`sha256:1a2b3c4d5e6f`) ; vide sans artefact."""
+    sha256: str = ""
+    output_text: str = ""
+    """Sortie de l'outil, verbatim (« Voir la sortie », bloc `tool-output`)."""
+    no_artifact_text: str = ""
+    """Échec : « Aucun artefact n'a été créé. Corrigez, puis publiez… »."""
+    tool_error_text: str = ""
+    """Erreur de l'outil : « Ce n'est pas un défaut de votre code. »."""
+    can_rebuild: bool = False
+    """« Relancer le build » : seulement après une erreur de l'outil."""
+    a11y_name_text: str
+    links: list[str] = []
+    designable: bool = True
+    """Désignable à l'étape courante (`engine.designation.mark_views`)."""
+
+
+class ReleaseRow(_Model):
+    """Ligne de version : un tag annoté SemVer, sur `origin` ou seulement local."""
+
+    element_id: str
+    """`tag:<nom>`, le même que l'étiquette du graphe."""
+    tag: str
+    commit_sha: str
+    short_sha: str
+    on_origin: bool
+    origin_text: str = ""
+    """« pas encore sur origin » pour un tag seulement local."""
+    can_build: bool = False
+    """« Construire la version taguée » est actif."""
+    build_disabled_text: str = ""
+    """Pourquoi le bouton est inactif (« Poussez d'abord le tag : … »)."""
+    artifact: BuildArtifact | None = None
+    a11y_name_text: str
+
+
+class DeliveryView(_Model):
+    """Onglet « Livraison » : les lignes de version, du plus récent au plus ancien (AD-21)."""
+
+    rows: list[ReleaseRow] = []
+    empty_text: str = ""
+    """Texte de l'onglet vide (EXPERIENCE.md > Livraison)."""
+
+
 class RemoteView(_Model):
     """`views.remote` : refs de `origin` et PR du GitHub simulé."""
 
@@ -216,3 +274,6 @@ class RemoteView(_Model):
     """La PR courante d'abord, puis les autres ouvertes (récentes d'abord), puis les mergées."""
     error_text: str = ""
     """Le GitHub simulé ou `origin` n'a pas pu être lu ; la vue le dit au lieu de rester vide."""
+    delivery_tab: bool = False
+    """L'onglet « Livraison » existe : `origin` porte un tag annoté (le serveur en décide)."""
+    delivery: DeliveryView = DeliveryView()

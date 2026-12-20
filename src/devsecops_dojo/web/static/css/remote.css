@@ -394,7 +394,8 @@
 }
 
 /* tool-output dans la vue claire : fond produit, filet et étiquette encre (DESIGN.md > tool-output). */
-.remote-view .check-output {
+.remote-view .check-output,
+.remote-view .build-output {
   margin: var(--space-1) 0 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink);
@@ -404,7 +405,8 @@
   overflow: auto;
 }
 
-.remote-view .check-output .tool-output-label {
+.remote-view .check-output .tool-output-label,
+.remote-view .build-output .tool-output-label {
   display: inline-block;
   margin-bottom: var(--space-1);
   padding: 0 var(--space-2);
@@ -413,7 +415,8 @@
   border-radius: var(--radius-md);
 }
 
-.remote-view .check-output .tool-output-text {
+.remote-view .check-output .tool-output-text,
+.remote-view .build-output .tool-output-text {
   font: var(--font-weight-code) var(--font-size-code) / 1.4 var(--font-family-code);
 }
 
@@ -422,7 +425,8 @@
 }
 
 .remote-view .check-output.is-selected,
-.remote-view .check-output:focus-visible {
+.remote-view .check-output:focus-visible,
+.remote-view .build-output:focus-visible {
   outline: var(--stroke-min) solid var(--color-focus);
   outline-offset: 2px;
   background: var(--color-produced-soft);
@@ -491,4 +495,147 @@
   display: inline-flex;
   gap: var(--space-1);
   margin-right: var(--space-2);
+}
+
+/* --- Onglets « PR » | « Livraison » (delivery-tabs, story 10.2) : dessinés comme pipeline-tabs ---- */
+.delivery-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.delivery-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-target-dense);
+  padding: 0 var(--space-3);
+  font: var(--font-weight-label) var(--font-size-label) / 1 var(--font-family-label);
+  color: var(--color-ink);
+  background: var(--color-surface-raised);
+  border: var(--stroke-min) solid var(--color-line-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.delivery-tab[aria-selected="true"] {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  text-decoration: underline;
+}
+
+/* « · nouveau » : du texte, sans pastille de couleur (DESIGN.md > Livraison). */
+.delivery-tab-new {
+  font: var(--font-weight-body-sm) var(--font-size-body-sm) / 1 var(--font-family-body-sm);
+}
+
+.remote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* --- Lignes de version et build-artifact (DESIGN.md > Livraison) ----------------------------- */
+.release-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.release-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--hit-target-dense);
+  padding: 0 var(--space-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.release-origin,
+.build-meta,
+.build-none {
+  margin: 0;
+  font: var(--font-weight-body-sm) var(--font-size-body-sm) / var(--line-height-body-sm) var(--font-family-body-sm);
+}
+
+.release-origin {
+  color: var(--color-ink-soft);
+}
+
+.build-meta,
+.build-none {
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.build-artifact {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+}
+
+/* Première ligne : l'état du build, avec la forme et le fond de pr-check. */
+.build-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--graph-row-height);
+  padding: 2px var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.build-state.is-success {
+  background: var(--color-success-soft);
+}
+
+.build-state.is-failure {
+  background: var(--color-danger-soft);
+}
+
+.build-state.is-error {
+  background: var(--color-warning-soft);
+}
+
+.build-state.is-running {
+  background: var(--color-primary-soft);
+}
+
+.build-state.is-selected,
+.release-tag.is-selected {
+  box-shadow: inset 0 0 0 var(--stroke-min) var(--color-ink);
+}
+
+.build-file,
+.build-digest {
+  font: var(--font-weight-code) var(--font-size-code) / 1.3 var(--font-family-code);
+  overflow-wrap: anywhere;
 }

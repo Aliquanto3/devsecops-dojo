@@ -98,7 +98,9 @@ def prepare_workspace(
         wsfs.remove_tree(layout.root)
     git = Git.for_workspace(git_path or resolve_git(settings), layout.root, settings)
     try:
-        aliases = run_setup(scenario, layout, git, settings.content_path() / "exercise")
+        aliases = run_setup(
+            scenario, layout, git, settings.content_path() / "exercise", settings=settings
+        )
         digest = fingerprint(layout, git)
         take_snapshot(layout, git, settings, reason="setup", expected=digest)
     except BaseException:
