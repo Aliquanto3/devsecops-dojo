@@ -91,8 +91,9 @@ def test_barrieres_livrees_ont_un_scenario_les_autres_se_degradent() -> None:
     assert secrets["scenario"]["id"] == "secret-dans-un-commit"
     assert secrets["scenario"]["play_text"].startswith("La voir jouer : scénario ")
     # Barrière pas encore jouable (Epic 8) : le terme et la barrière restent, le scénario manque.
-    # (`dast` n'a pas de barrière ; `sast` attend que 8.1 renseigne son `scenario_id`.)
-    assert by_id["sast"]["barrier"]["id"] == "static-analysis" and by_id["sast"]["scenario"] is None
+    # (`dast` n'a pas de barrière.) Livrée par la story 8.1 : SAST renvoie à « code vulnérable ».
+    assert by_id["sast"]["barrier"]["id"] == "static-analysis"
+    assert by_id["sast"]["scenario"]["id"] == "code-vulnerable"
     # Livrée par la story 8.3 : SCA et SBOM renvoient au scénario « dépendance vulnérable ».
     assert by_id["sca"]["barrier"]["id"] == "dependencies"
     assert by_id["sca"]["scenario"]["id"] == "dependance-vulnerable"

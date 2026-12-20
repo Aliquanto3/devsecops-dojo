@@ -31,6 +31,7 @@ terms:
       Le SAST analyse le code source sans l'exécuter pour y repérer des constructions dangereuses.
       Il donne un retour tôt, avant tout déploiement.
     barrier_id: static-analysis
+    scenario_id: code-vulnerable
   - id: sca
     term_text: "SCA"
     definition_text: >-

@@ -163,12 +163,18 @@ class ProgressStore:
             return found
 
     def facts(self) -> list[dict[str, Any]]:
-        """Faits enregistrés (copie) ; aucun fichier : liste vide, sans rien créer."""
+        """Faits enregistrés (copie) ; aucun fichier : liste vide, sans rien créer.
+
+        `facts` qui n'est pas une liste, ou entrée qui n'est pas un objet (fichier modifié à la
+        main) : ignorés, comme `last_opened` ; les lecteurs n'ont que des `dict`."""
         with self._lock:
             path = self.data_dir / FILENAME
             if not path.exists():
                 return []
-            return list(load_progress(path).get("facts") or [])
+            raw = load_progress(path).get("facts")
+        if not isinstance(raw, list):
+            return []
+        return [dict(f) for f in raw if isinstance(f, dict)]
 
     def submit(self, facts: list[Fact]) -> list[Fact]:
         """Ajoute les faits nouveaux ; rend ceux qui ont été ajoutés (doublons ignorés).

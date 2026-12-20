@@ -34,6 +34,7 @@ from devsecops_dojo.engine import (
     pr_intents,
     restart,
 )
+from devsecops_dojo.web.barrier_sheet import install_sheet_routes
 from devsecops_dojo.web.blockers import blockers_body
 from devsecops_dojo.web.catalogue import install_catalogue_routes
 from devsecops_dojo.web.code import install_code_routes
@@ -238,6 +239,7 @@ def create_app(
     install_catalogue_routes(app, workspaces, settings)
     install_explanation_routes(app, settings)
     install_glossary_routes(app, settings, workspaces)
+    install_sheet_routes(app, settings)
     app.add_api_route(
         "/espace/{workspace_id}", shell_page, methods=["GET"], include_in_schema=False
     )
