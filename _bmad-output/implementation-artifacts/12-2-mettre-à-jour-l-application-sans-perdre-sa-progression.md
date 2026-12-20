@@ -57,3 +57,21 @@ Même recette pour `run.json` (`engine/runfile.py`, `RUN_SCHEMA_VERSION`) et `pr
 
 - `install.sh` n'a pas de fixture POSIX : les tests `test_install_sh.py` sont sautés sous Windows, et le poste n'a pas de distribution WSL. Les deux installeurs n'ont qu'un `schema_version` 1 : rien à migrer aujourd'hui. Fixture POSIX à produire sous Linux ou macOS à la première version 2 d'`install.json`.
 - v0.3.0 : ajouter son dossier de fixtures après le tag (méthode ci-dessus).
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 2e42e52, CI verte)
+
+Revue Opus, branche à jour de `main` (0fe52a7), run 50606886611 vert sur les trois OS.
+
+- Important · medium · second avis 3 · corrigé : la migration n'était jouée que sur `progress`, par monkeypatch. Ajout d'une preuve par propriétaire sur les fixtures réelles de chaque version, avec un registre de test injecté (versions de production inchangées) : `run.json` (`load_run` migre en mémoire, fichier intact, `save_run` écrit la version 2), `github.json` (chemin de lecture unique `_read_raw`, sous `load` et `canonical_digest` ; `GithubState` reste en `Literal[1]`, le test s'arrête avant le modèle) et `progress.json` par les lectures de faits (`facts`, `progress`).
+- Nit · medium (second avis) · second avis 1 · rejeté : pas de régression atteignable. Un `progress.json` sans `schema_version` empêchait déjà le lancement sur `main` (`ensure_progress` dans `cli.start_instance`) ; il ne peut apparaître qu'édité à la main pendant la session. La page ne tombe pas : `/api/catalogue` et `/api/report` rendent la cause et l'action en français (`reason_text`), que `main.js` affiche, comme pour un JSON illisible (`test_progression_illisible_dit_la_cause`, déjà en place). Lire des faits d'un fichier sans version serait l'inverse d'AD-20.
+- Nit · medium (second avis) · second avis 2 · rejeté, avec preuve ajoutée : même chemin. Une version future bloque déjà le lancement (`test_version_future_non_modifiee_et_message_clair`) ; en cours de session, le catalogue et le rapport affichent « … écrit par une version plus récente de DevSecOps Dojo ; il n'a pas été modifié. Mettez DevSecOps Dojo à jour, puis relancez-le. », et le fichier reste intact. C'est la règle d'AD-20 (erreur claire, fichier non modifié), pas une question de produit : rien dans `decisions-a-confirmer.md`. Test par les routes : `test_report.py::test_progression_d_une_version_future_dit_quoi_faire_sans_rien_modifier`.
+- Nit · low · second avis 4 · rejeté : la fixture vient d'un vrai passage (mauvais premier choix) et ne se réécrit pas sans rejouer la version. La conservation est prouvée sans dépendre du score 0 : `quiz_total == 1` après « Recommencer » et les faits du premier passage identiques en tête de liste. `content_changed` en cours de scénario est couvert par `test_reprise.py` (fiche, Décisions).
+- Nit · low · second avis 5 · rejeté : `MigrationContractError` signale une erreur de code (registre incomplet), attrapée en CI par `test_chaque_proprietaire_a_un_registre_complet` ; la traduire en message à l'apprenant masquerait le défaut.
+- Nit · low · second avis 6 · rejeté : aucune version publiée n'a écrit de `schema_version` 0 ou négatif (fixtures v0.1.0 et v0.2.0 en 1).
+- Nit · low · second avis 7 · reporté (déjà dans Reports) : fixture `install.sh` à produire sous Linux ou macOS à la première version 2 d'`install.json`.
+- Nit · low · second avis 8 · rejeté : v0.2.1 ne change que le style du rapport (`git diff v0.2.0 v0.2.1` sur `progress`, `engine/runfile.py`, `github_sim`, `contracts`, installeurs) : schémas identiques à v0.2.0.
+- Complexité : 0 constat. `migrate` fait une copie profonde par lecture de `progress.json` (deux par requête `/api/catalogue`), en O(n) comme le décodage JSON qui la précède.
+
+Tests : `ruff check .` ; `pytest -n auto` sur `test_migrations`, `test_restart`, `test_install_ps1`, `test_progress_facts`, `test_progress_engine`, `test_report`, `test_catalogue`, `test_catalogue_parcours`, `test_reprise`, `test_local_server`, `test_github_sim`, `test_workspace_manager`, `test_summary`, `test_stations_pr`, `test_quiz`, `test_hints`, `test_designation`, `test_architecture` (lents compris) : 384 réussis.

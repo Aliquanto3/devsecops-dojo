@@ -348,3 +348,63 @@ def test_une_migration_enregistree_s_applique_au_chargement(tmp_path: Path, monk
     ProgressStore(data_dir).set_last_opened("llm", "reprise", "A")
     written = json.loads(path.read_text("utf-8"))
     assert (written["schema_version"], written["badges"], len(written["facts"])) == (2, [], 4)
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_une_migration_de_run_json_s_applique_au_chargement(
+    tmp_path: Path, monkeypatch, version: str
+) -> None:
+    """Registre de test (version de production inchangée) : le `run.json` d'une version
+    publiée passe par la migration 1 → 2 à la lecture, et seulement en mémoire."""
+    _, layout = _place(tmp_path, version)
+    before = layout.run_json.read_bytes()
+    monkeypatch.setattr(runfile, "RUN_SCHEMA_VERSION", 2)
+    monkeypatch.setattr(runfile, "MIGRATIONS", {1: lambda d: {**d, "hint_count": 0}})
+
+    run = load_run(layout)
+
+    assert (run["schema_version"], run["hint_count"], run["scenario_id"]) == (2, 0, "reprise")
+    assert layout.run_json.read_bytes() == before
+    runfile.save_run(layout, run)
+    written = json.loads(layout.run_json.read_text("utf-8"))
+    assert (written["schema_version"], written["hint_count"]) == (2, 0)
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_une_migration_de_github_json_s_applique_au_chargement(
+    tmp_path: Path, monkeypatch, version: str
+) -> None:
+    """Registre de test : le `github.json` d'une version publiée passe par la migration 1 → 2
+    dans le chemin de lecture unique de `github_sim` (`_read_raw`, sous `load` et
+    `canonical_digest`), sans réécrire le fichier. `GithubState` reste en version 1 : le test
+    s'arrête avant la validation du modèle."""
+    _, layout = _place(tmp_path, version)
+    before = layout.github_json.read_bytes()
+    monkeypatch.setattr(github_sim, "GITHUB_SCHEMA_VERSION", 2)
+    monkeypatch.setattr(github_sim, "MIGRATIONS", {1: lambda d: {**d, "deliveries": []}})
+
+    data = github_sim._read_raw(layout)
+
+    assert data is not None
+    assert (data["schema_version"], data["deliveries"], len(data["pulls"])) == (2, [], 1)
+    assert layout.github_json.read_bytes() == before
+
+
+def test_progress_d_une_version_publiee_migre_via_les_lectures_de_faits(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Les lectures de faits (catalogue, rapport) passent aussi par la migration."""
+    data_dir, _ = _place(tmp_path, VERSIONS[-1])
+    monkeypatch.setattr(progress, "SCHEMA_VERSION", 2)
+    seen: list[int] = []
+
+    def to_2(data: dict[str, Any]) -> dict[str, Any]:
+        seen.append(data["schema_version"])
+        return {**data, "badges": []}
+
+    monkeypatch.setattr(progress, "MIGRATIONS", {1: to_2})
+    store = ProgressStore(data_dir)
+
+    assert len(store.facts()) == 4
+    assert store.progress("llm", "reprise", "A").quiz_total == 1
+    assert seen and set(seen) == {1}

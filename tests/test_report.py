@@ -264,3 +264,20 @@ def test_progression_illisible_dit_la_cause(tmp_path: Path, instance: cli.Instan
     (tmp_path / "data" / FILENAME).write_text("{pas du json", encoding="utf-8")
     status, _, raw = get(instance, "/api/report", cookie)
     assert status == 500 and "illisible" in json.loads(raw)["reason_text"]
+
+
+def test_progression_d_une_version_future_dit_quoi_faire_sans_rien_modifier(
+    tmp_path: Path, instance: cli.Instance, cookie: dict
+):
+    """Story 12.2 (AD-20) : `progress.json` remplacé en cours de session par une version plus
+    récente. Le catalogue et le rapport affichent la cause et l'action en français (même texte
+    qu'au lancement) ; le fichier n'est pas modifié."""
+    path = tmp_path / "data" / FILENAME
+    future = json.dumps({"schema_version": 99, "facts": []})
+    path.write_text(future, encoding="utf-8")
+    for route in ("/api/catalogue?track=no_ai", "/api/report"):
+        status, _, raw = get(instance, route, cookie)
+        reason = json.loads(raw)["reason_text"]
+        assert status == 500, route
+        assert "version plus récente" in reason and "Mettez DevSecOps Dojo à jour" in reason
+    assert path.read_text(encoding="utf-8") == future
