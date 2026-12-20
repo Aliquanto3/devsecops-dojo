@@ -212,6 +212,14 @@ def build_release(
             exit_code=result.exit_code,
             wheel=result.wheel,
         )
+    except BaseException:
+        # Exception imprévue (outil, écriture de `github.json`) : la version ne reste pas
+        # `running`, sans quoi plus rien ne la relancerait.
+        try:
+            github_sim.abandon_builds(layout, f"{INTERRUPTED_TEXT} {NOT_YOUR_CODE}")
+        except Exception:  # noqa: BLE001 - l'exception d'origine prime
+            pass
+        raise
     finally:
         discard_build(tree)
     return release, result

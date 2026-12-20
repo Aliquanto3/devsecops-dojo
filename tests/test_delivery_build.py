@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from devsecops_dojo import github_sim, hooks
+from devsecops_dojo import github_sim, gitio, hooks
 from devsecops_dojo.ci import delivery
 from devsecops_dojo.config import Settings
 from devsecops_dojo.contracts.github import (
@@ -694,3 +694,68 @@ def test_erreur_de_l_outil_se_relance(settings: Settings, git_path: Path) -> Non
     github_sim.start_build(layout, candidate)
     done = github_sim.record_build(layout, "v1.2.0", "success", output="", exit_code=0)
     assert done.build.state == "error" and done.artifact is None
+
+
+# --- Version jamais bloquée en `running` (revue, passe 1) ---------------------------------------
+
+
+def test_une_exception_pendant_le_build_ne_laisse_pas_la_version_en_cours(
+    settings: Settings, git_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout, git = _prepare(settings, git_path)
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("panne imprévue")
+
+    monkeypatch.setattr(delivery, "run_build", broken)
+    with pytest.raises(RuntimeError):
+        delivery.build_release(git, layout, settings, "v1.2.0")
+    release = github_sim.load(layout).deliveries.release("v1.2.0")
+    assert release.build.state == "error" and release.artifact is None
+    assert delivery.INTERRUPTED_TEXT in release.build.output
+    assert github_sim.build_candidate(git, layout, "v1.2.0").tag == "v1.2.0"  # relançable
+
+
+def test_une_roue_impossible_a_copier_donne_une_erreur(
+    settings: Settings, git_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout, git = _prepare(settings, git_path)
+    github_sim.start_build(layout, github_sim.build_candidate(git, layout, "v1.2.0"))
+    wheel = tmp_path / WHEEL
+    wheel.write_bytes(b"roue")
+
+    def locked(*_args: object) -> None:
+        raise PermissionError("fichier verrouillé")
+
+    monkeypatch.setattr(github_sim.wsfs, "write_bytes", locked)
+    done = github_sim.record_build(layout, "v1.2.0", "success", exit_code=0, wheel=wheel)
+    assert done.build.state == "error" and done.artifact is None
+    assert "PermissionError" in done.build.output
+
+
+def test_un_build_interrompu_par_un_arret_redevient_relancable_a_l_ouverture(
+    settings: Settings, git_path: Path
+) -> None:
+    layout, git = _prepare(settings, git_path)
+    github_sim.start_build(layout, github_sim.build_candidate(git, layout, "v1.2.0"))
+    manager = _manager(settings, git_path)  # l'application redémarre : aucun build vivant
+    try:
+        manager.get(WS)
+    finally:
+        manager.close()
+    release = github_sim.load(layout).deliveries.release("v1.2.0")
+    assert release.build.state == "error"
+    assert release.build.output == github_sim.ABANDONED_BUILD_TEXT
+    card = _remote(settings, git_path, layout)["delivery"]["rows"][0]["artifact"]
+    assert card["can_rebuild"] is True
+
+
+def test_un_tag_de_tag_mene_a_son_commit(settings: Settings, git_path: Path) -> None:
+    layout, git = _prepare(settings, git_path)
+    who = {"GIT_COMMITTER_NAME": "Apprenant", "GIT_COMMITTER_EMAIL": "apprenant@example.invalid"}
+    git.internal(
+        "tag", "-a", "-m", "Tag d'un tag", "v1.2.1", "v1.2.0", cwd=layout.repo, extra_env=who
+    )
+    commit = git.internal("rev-parse", "HEAD", cwd=layout.repo).strip()
+    nested = gitio.tags(git, layout.repo)["v1.2.1"]
+    assert nested.annotated and nested.commit_sha == commit

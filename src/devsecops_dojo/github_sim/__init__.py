@@ -970,15 +970,27 @@ def record_build(
             )
         else:
             target_dir = artifact_dir(layout, tag)
-            wsfs.remove_tree(target_dir)
-            wsfs.write_bytes(target_dir / wheel.name, data)
-            artifact = Artifact(
-                path=f"artifacts/{tag}/{wheel.name}",
-                file_name=wheel.name,
-                sha256=hashlib.sha256(data).hexdigest(),
-            )
+            try:
+                wsfs.remove_tree(target_dir)
+                wsfs.write_bytes(target_dir / wheel.name, data)
+            except OSError as exc:
+                # Fichier verrouillé (Windows), disque plein : jamais de version restée `running`.
+                state = "error"
+                output += (
+                    f"\nLa roue n'a pas pu être copiée dans `artifacts/` ({type(exc).__name__})."
+                    " Ce n'est pas un défaut de votre code."
+                )
+            else:
+                artifact = Artifact(
+                    path=f"artifacts/{tag}/{wheel.name}",
+                    file_name=wheel.name,
+                    sha256=hashlib.sha256(data).hexdigest(),
+                )
     if artifact is None:
-        wsfs.remove_tree(artifact_dir(layout, tag))
+        try:
+            wsfs.remove_tree(artifact_dir(layout, tag))
+        except OSError:
+            pass  # `artifact` nul fait foi ; un reste est remplacé au prochain build réussi
     done = release.model_copy(
         update={
             "build": Build(state=state, output=output, exit_code=exit_code),
@@ -986,6 +998,31 @@ def record_build(
         }
     )
     return _write_release(layout, current, done)
+
+
+ABANDONED_BUILD_TEXT = "Construction interrompue : DevSecOps Dojo s'est arrêté pendant le build."
+
+
+def abandon_builds(layout: Layout, output: str = ABANDONED_BUILD_TEXT) -> list[str]:
+    """Passe en `error` (relançable) toute version restée `running` sans build vivant : arrêt
+    brutal de l'application, ou exception imprévue pendant le build. Rend les tags touchés.
+
+    À n'appeler qu'hors d'un build : à l'ouverture de l'espace, ou par le build lui-même."""
+    if _read_raw(layout) is None:
+        return []
+    state = load(layout)
+    stale = [r.tag for r in state.deliveries.releases if r.build.state == "running"]
+    if not stale:
+        return []
+    releases = [
+        r.model_copy(update={"build": Build(state="error", output=output), "artifact": None})
+        if r.build.state == "running"
+        else r
+        for r in state.deliveries.releases
+    ]
+    updated = state.deliveries.model_copy(update={"releases": releases})
+    _save(layout, state.model_copy(update={"deliveries": updated}))
+    return stale
 
 
 # --- Merge ----------------------------------------------------------------------------------
@@ -1136,6 +1173,7 @@ def merge_pr(git: Git, layout: Layout, number: int) -> PullRequest:
 
 __all__ = [
     "BuildCandidate",
+    "abandon_builds",
     "build_candidate",
     "origin_tags",
     "project_version",

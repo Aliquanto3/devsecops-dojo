@@ -276,8 +276,8 @@ class TagRef:
 
 
 def tags(git: Git, repo: Path) -> dict[str, TagRef]:
-    """Tags du dépôt (`refs/tags/*`) par nom court. Un tag annoté qui ne vise pas un commit
-    est ignoré (aucune version ne s'en construit)."""
+    """Tags du dépôt (`refs/tags/*`) par nom court, pelés jusqu'au commit. Un tag annoté qui
+    ne mène à aucun commit (arbre, blob) est ignoré (aucune version ne s'en construit)."""
     fmt = "%(refname)%09%(objecttype)%09%(objectname)%09%(*objecttype)%09%(*objectname)"
     out = git.internal("for-each-ref", f"--format={fmt}", "refs/tags", cwd=repo)
     found: dict[str, TagRef] = {}
@@ -287,7 +287,12 @@ def tags(git: Git, repo: Path) -> dict[str, TagRef]:
             continue
         ref, kind, target, peeled_kind, peeled = parts
         name = ref.removeprefix("refs/tags/")
-        if kind == "tag" and peeled_kind == "commit":
+        if kind == "tag" and peeled_kind == "tag":
+            # Tag d'un tag (`git tag -a v1.3.0 v1.2.0`) : `*` ne pèle qu'un niveau.
+            commit = git.run("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=repo)
+            if commit.ok:
+                found[name] = TagRef(name, target, commit.stdout.strip(), True)
+        elif kind == "tag" and peeled_kind == "commit":
             found[name] = TagRef(name, target, peeled, True)
         elif kind == "commit":
             found[name] = TagRef(name, target, target, False)
