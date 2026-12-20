@@ -2,7 +2,7 @@
 story: "11.4"
 key: 11-4-exporter-la-fiche-barrière-risque-preuve
 title: Exporter la fiche barrière → risque → preuve
-status: review
+status: done
 branch: story/11-4-fiche-barrieres
 ad: [AD-14, AD-13, AD-1, AD-2]
 ---

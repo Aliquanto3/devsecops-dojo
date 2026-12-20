@@ -60,10 +60,10 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : V0 fusionnée sur main. V1 (11.2, 11.4) en cours, puis 12.3 (partie agent), puis arrêt propre si C1 n'est pas fait.
+- **Intention courante** : V0, V1 et C2 fusionnées sur main (d75dcb0). 12.3 (partie agent) en cours, puis arrêt propre : la suite attend C1.
 - **Plan des vagues restantes** : V0 à V1 sans attendre ; V2 et suivantes après C1.
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
-- **Pièges rencontrés** (run précédent) : instabilité Windows de `github.json` illisible dans les tests de pipeline (relancer le job, ne pas masquer) ; empreintes à régénérer sur les trois OS quand un setup change.
+- **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
 
 ## Sprint 3 — v0.3 (Epics 10 et 11)
 
@@ -73,6 +73,7 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 |---|---|---|---|
 | V0 | 10.1 · 11.1 ★ · 12.2 ★ | — | 10.1 `content/terminal-allowlist.yaml`, `terminal/`, `gitio/`, graphe (`web/static/js`), `evidence_seen` ; 11.1 `content/barriers.yaml`, lint de contenu (`scenarios/`) ; 12.2 mécanisme de migration (`engine/runfile.py`, `progress/`, lecture de `github.json`), fixtures v0.1 et v0.2 |
 | V1 | 11.2 ★ · 11.4 | 11.2 ← 11.1 ; 11.4 ← 11.1 | 11.2 type d'étape `rssi_question`, `engine/designation.py`, panneau de scénario (`web/static/js`) ; 11.4 `progress/` (exports Jinja2), page Fiche, lien d'en-tête (`web/shell.py`) |
+| V1 (correctif) | C2 | — | lecture et écriture des fichiers d'état robustes sous Windows (`wsfs`, `engine/runfile.py`, `github_sim/`, `progress/`) |
 | V2 | 10.2 ★ | 10.2 ← C1, 10.1 | `github_sim/` (schéma `deliveries`), `toolrun/` (build), onglet Livraison de la vue Distant + PR |
 | V3 | 10.3 | 10.3 ← 10.2 | `github_sim/` (environnements, approbation), `env-card`, `promotion-gate`, instantanés (AD-6), op `approve_delivery` |
 | V4 | 10.4 · 11.3 | 10.4 ← 10.3 ; 11.3 ← 11.2, 10.3 | 10.4 rollback (`env-card`, `button-danger`), scénario « version défaillante » ; 11.3 scénario « Entretien RSSI », section « Savoir en parler » du catalogue, ops `tag` / `approve_delivery` réutilisées |
@@ -124,3 +125,30 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 10:44 · 12.2 · review · passe 2 : 0 constat ; empilée sur integ/pile-4 (10.1 + 11.1 + 12.2), CI de la pile relancée sur les trois · 5f2f657
 - 2026-12-20 11:04 · 10.1, 11.1, 12.2 · CI · verte sur les trois OS sur la pile 4 (run 50609188211) · c624b7f
 - 2026-12-20 11:04 · 10.1, 11.1, 12.2 · fusion · main avancé à c624b7f puis fusionné avec #4 (actions épinglées par SHA, poussée hors run sur main) ; main vérifié · 7111846
+- 2026-12-20 11:05 · 11.2 · dev · lancé (dev-story Opus, worktree) · —
+- 2026-12-20 11:05 · 11.4 · dev · lancé (dev-story Sonnet, worktree) · —
+- 2026-12-20 11:10 · 11.4 · dev · fini (page /fiche masquée en v0.2, exports HTML et CSV, scénario cité par le vocabulaire puis blocked_by ; 158 + 91 ciblés verts) · 0f9dee6
+- 2026-12-20 11:10 · 11.4 · second-avis · lancé (Haiku) · 0f9dee6
+- 2026-12-20 11:13 · 11.4 · second-avis · 0 medium, 7 low · 0f9dee6
+- 2026-12-20 11:16 · 11.2 · dev · fini (type rssi_question, choice_id dans answer_submit, case Preuve par la désignation 5.x ; 20 tests de la story et voisins verts) · 6ede809
+- 2026-12-20 11:16 · 11.2 · second-avis · lancé (Haiku) · 6ede809
+- 2026-12-20 11:20 · 11.2 · second-avis · 0 medium, 3 low · 6ede809
+- 2026-12-20 11:28 · main · CI · rouge (test_stations_pr::test_check_en_echec_bloque_le_merge_puis_se_corrige[llm], RunFileError run.json illisible, windows) ; instabilité connue du run précédent ([no_ai]) ; job relancé · 2ff433f
+- 2026-12-20 11:28 · C2 · dev · lancé (dev-story Sonnet) : lecture de run.json sans réessai sous Windows pendant un os.replace concurrent (github.json l'a déjà) · —
+- 2026-12-20 11:30 · 11.4 · CI · verte sur les trois OS (run 50611665791) · 0f9dee6
+- 2026-12-20 11:30 · 11.4 · review · lancée (Opus, passe 1) ; en-têtes courts du critère décidés par l'orchestrateur · 0f9dee6
+- 2026-12-20 11:31 · C2 · dev · fini (wsfs.read_bytes_retrying pour run.json, github.json, progress.json ; cause probable, non reproduite ; 104 ciblés verts) · 89d86b5
+- 2026-12-20 11:31 · C2 · second-avis · lancé (Haiku) · 89d86b5
+- 2026-12-20 11:33 · C2 · second-avis · 3 medium (wsfs.read_bytes sans réessai pour les fichiers de l'espace, os.replace nu de progress.json, stat avant lecture), 2 low · 89d86b5
+- 2026-12-20 11:35 · 11.2 · CI · rouge (test_stations_pr::test_pr_sans_revue_checks_verts_mais_merge_bloque_jusqu_a_la_revue[llm], RunFileError, windows) ; instabilité connue, traitée par C2 · 6ede809
+- 2026-12-20 11:35 · 11.2 · review · lancée (Opus, passe 1) · 6ede809
+- 2026-12-20 11:35 · 11.4 · review · passe 1 : 0 medium ; low 2, 3, 4, 6, 7, 8 corrigés (en-têtes courts, facts() robuste, scénario cité calculé dans progress, SAST → code-vulnerable), 1 et 5 rejetés ; pas de passe 2 (aucun medium) · 360a7af
+- 2026-12-20 11:37 · 11.2 · review · passe 1 : 0 Important ; low 2 (describe robuste) et 3 (test rapide des 4 cas) corrigés, 1 rejeté, reports pour 11.3 consignés · d319a35
+- 2026-12-20 11:44 · main · CI · verte sur les trois OS après relance du job Windows (run 50611131884) · 2ff433f
+- 2026-12-20 11:45 · C2 · CI · verte sur les trois OS (run 50613760184) · 89d86b5
+- 2026-12-20 11:45 · C2 · review · lancée (Opus, passe 1) · 89d86b5
+- 2026-12-20 11:45 · 11.2, 11.4 · pile · empilées sur integ/pile-5, en attente de C2 · edc152c
+- 2026-12-20 11:52 · C2 · review · passe 1 : 2 medium corrigés (wsfs.read_bytes réessaie, écriture de progress.json par replace_retrying), low 4 et 5 corrigés (READ_ATTEMPTS = 6), 3 rejeté ; passe 2 lancée · 2a1d3b9
+- 2026-12-20 11:54 · C2 · review · passe 2 : 0 Important, (a) rejeté ; fiche seule réalignée · 92528a8
+- 2026-12-20 12:07 · 11.2, 11.4, C2 · CI · verte sur les trois OS sur la pile 5, Windows compris (run 50615780636) · a98b9f5
+- 2026-12-20 12:07 · 11.2, 11.4, C2 · fusion · main avancé à la pile 5 ; main vérifié · d75dcb0

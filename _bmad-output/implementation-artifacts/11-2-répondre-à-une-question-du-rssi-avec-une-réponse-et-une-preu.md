@@ -2,7 +2,7 @@
 story: "11.2"
 key: 11-2-répondre-à-une-question-du-rssi-avec-une-réponse-et-une-preu
 title: Répondre à une question du RSSI avec une réponse et une preuve
-status: review
+status: done
 branch: story/11-2-question-rssi
 ad: [AD-2, AD-7, AD-14, AD-17]
 ---

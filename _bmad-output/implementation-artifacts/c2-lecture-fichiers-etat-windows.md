@@ -2,7 +2,7 @@
 story: "C2"
 key: c2-lecture-fichiers-etat-windows
 title: Lecture des fichiers d'état robuste au remplacement atomique sous Windows
-status: review
+status: done
 branch: fix/c2-lecture-windows
 ad: [AD-1, AD-3]
 ---
