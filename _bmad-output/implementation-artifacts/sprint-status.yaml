@@ -129,7 +129,7 @@ development_status:
   epic-10: in-progress
   10-1-poser-un-tag-semver-annoté: done
   10-2-construire-la-version-taguée: done
-  10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio: in-progress
+  10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio: done
   10-4-revenir-à-la-version-précédente-par-un-rollback: backlog
   10-5-les-scénarios-de-la-station-4-livraison-dans-les-deux-parcou: backlog
   epic-10-retrospective: optional

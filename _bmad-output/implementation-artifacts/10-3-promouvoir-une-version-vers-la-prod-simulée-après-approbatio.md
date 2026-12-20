@@ -2,7 +2,7 @@
 story: "10.3"
 key: 10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio
 title: Promouvoir une version vers la prod simulée, après approbation
-status: in-progress
+status: done
 branch: story/10-3-promotion
 ad: [AD-1, AD-2, AD-6, AD-8, AD-14, AD-17, AD-21]
 ---
@@ -38,7 +38,19 @@ Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichie
 
 ## Livré
 
-_(à remplir par dev-story : commits, écarts déclarés)_
+Commits f812679 (story, 161d875 avant rebase) et 0fa9588 (correctif de revue) ; pile 8.
+
+- Sonde (`ci/delivery.py` : `run_probe`, `serve_release`) par `toolrun.spawn_python` (ajouté), Python de `cache/venv/` (créé par `sync_environment` s'il manque, comme `llmrun`), roue sur `PYTHONPATH`, `INVENTORY_ENV` ; réglage `Settings.delivery_probe_timeout_s` (30 s). Code 0 `success`, non nul `failure`, outil absent, délai ou exception `error`.
+- `github_sim` : `deploy`, `promote`, `record_probe`, `request_approval`, `approve`, `promotion()` calculée comme `mergeable`, raisons `{text, element_id}` et `refusal_text`.
+- Intentions `delivery_deploy`, `delivery_promote`, `delivery_request_approval` (409 avant la file, `delivery_updated`) ; aucune intention n'approuve.
+- Réaction `delivery_approval_requested` (`ReactionTrigger`), déclarable par `colleague_reaction` ; persona « Alix Morel » (`release_manager`) ; `commented`, `head`, `when_files`, `otherwise` refusés pour ce déclencheur ; déclenchement dans `Firing` (commit du tag), sans changement de schéma.
+- Preuve `delivery-approval` : à l'approbation par réaction, ou à la première promotion réussie si l'approbation vient du setup.
+- Ops `deploy_release{tag, env, action, expect}` et `approve_delivery{tag, author, body}` (apprenant exclu) ; étape `delivery_state` (`built`, `serving`, `probe`, `approved`).
+- Projection `remote.delivery` (`staging`, `prod`, `promotion_gate`, `review_log`, `can_deploy`) ; annonces par l'`announce_text` global ; `approval:<tag>:<n>` dans `ELEMENT_FORMS` et `views.js`.
+- Front : `env-card`, `promotion-gate` (bloqué `aria-disabled` focalisable, raisons en liens), `review-log`, « Demander l'approbation », « Déployer en staging » ; côte à côte à 560 px par `@container`, flèche « → ».
+- Tests : `test_delivery_promote.py` (38, dont un `slow` de bout en bout réel), 4 DOM dans `test_delivery_dom.py`, `test_element_id.py` réaligné ; nouveau fichier dans l'étape `unshare -n` de la CI.
+
+Écarts déclarés (acceptés en revue) : refus du gate bloqué annoncé côté front par `refusal_text` du serveur (le 409 de l'intention reste testé) ; refus combiné « … ; … » quand deux raisons ; deux raisons ajoutées (sonde absente ou en erreur, « La prod simulée sert déjà … ») ; redéploiement refusé quand staging sert déjà le tag avec un verdict ; `colleague_reaction.author` par défaut `None`, résolu dans `apply`.
 
 ## Décisions
 
@@ -46,4 +58,22 @@ _(à remplir par dev-story : commits, écarts déclarés)_
 
 ## Reports
 
+- 10.4 : affichage de l'historique de l'`env-card` (ligne de coupe 1), rollback et version défaillante.
+- 10.5 : scénarios de la Station 4 qui utilisent `deploy_release`, `approve_delivery`, la réaction `delivery_approval_requested` et `delivery_state`.
+- Chemin `sync_environment` de la sonde (venv absent) exercé seulement en CI.
+
 ## Revue
+
+### Passe 1 (2026-12-20, SHA revu f812679, CI verte)
+
+- Important · high · revue · corrigé (0fa9588) · `_react` traitait tout déclencheur hors `pr_opened` et `review_requested` comme `checks_green` : une réaction `delivery_approval_requested` publiait l'approbation du responsable de livraison sur toute PR aux checks verts ; `_react` ne joue plus que `PR_TRIGGERS`, test qui échouait avant.
+- medium · second avis 1 · rejeté · deux tags sur un commit : impossible pour deux versions construites (concordance `project.version` == tag), et une seule demande d'approbation par tag.
+- medium · second avis 2 · rejeté · `sync_environment` hors du délai de sonde : préparation de l'environnement, commune au pipeline, à `llmrun` et au terminal, interruptible ; le délai vise la sonde.
+- low · second avis 3 · rejeté · opération en code 1 quand la sonde prod échoue après promotion : verdict de l'outil comme `delivery_build` ; texte et projection disent « promue, sonde en échec ».
+- low · second avis 4 · rejeté · refus du gate côté front : texte du serveur, 409 de `delivery_promote` testé.
+- Nit · second avis 5 · rejeté · `Firing.number` : seules les réactions de PR le lisent.
+- Écarts déclarés : tous acceptés. Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu 0fa9588, CI verte, Sonnet)
+
+- 0 constat : `pending_request` filtre `review_requested`, `request_approval` ne lit que `delivery_approval_requested` ; test prouvé non vide ; 50 ciblés verts. CI verte sur les trois OS (run 50685476573).
