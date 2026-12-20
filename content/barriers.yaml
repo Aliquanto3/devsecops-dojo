@@ -1,0 +1,264 @@
+# Barrières de la chaîne (story 11.1, AD-14, FR-35) : risque, preuve attendue, correspondances.
+# Seule source de ces descriptions : l'entretien RSSI (11.2), la fiche (11.4) et le vocabulaire la
+# lisent (`devsecops_dojo.barriers.load_barriers`). `chain.yaml` reste la seule source « station
+# livrée » et ne fait que citer des `id` d'ici ; le lint de contenu (`tests/test_barriers.py`)
+# refuse tout `barrier_id` cité ailleurs (scénarios, vocabulaire, explications, pipeline, liste
+# blanche, constantes de `src/`) qui manque ici.
+#
+# `addendum: true` : une des neuf barrières de la fiche (addendum du PRD, « Correspondances
+# réglementaires »). `lint` et `tests` sont des barrières de la chaîne hors fiche.
+# `mention` : « explicite » (le texte le dit) ou « interprétation » (lecture raisonnable, à
+# défendre). Les contrôles ISO sont cités par leur numéro et un intitulé court, jamais par le texte
+# de la norme. « IR » : règlement d'exécution NIS2 2024/2690 ; « RTS » : règlement délégué DORA
+# 2024/1774 ; « P.I » et « P.II » : parties I et II de l'annexe I du CRA.
+#
+# À RELIRE (story 12.5) : correspondances reprises de l'addendum, numéros ISO non vérifiés en ligne
+# (norme payante), intitulés courts rédigés ici. L'addendum marque « S/I » la revue obligatoire en
+# ISO : 8.28 y est lu « explicite », 5.3 et 8.32 « interprétation ». Les correspondances de `lint`
+# et `tests` ne viennent pas de l'addendum : toutes « interprétation ».
+schema_version: 1
+
+frameworks:
+  iso27001: "ISO 27001:2022, annexe A"
+  nis2: "NIS2, art. 21§2 et IR 2024/2690"
+  dora: "DORA et RTS 2024/1774"
+  cra: "CRA, annexe I"
+
+barriers:
+  - id: secret-scan
+    name_text: "Détection de secrets (gitleaks)"
+    addendum: true
+    risk_text: >-
+      Un secret (clé d'API, mot de passe, jeton) commité reste dans l'historique git et part avec
+      chaque copie du dépôt : le supprimer du code ne l'efface pas, il faut le révoquer.
+    evidence_text: >-
+      La sortie de gitleaks qui refuse le commit (hook pre-commit) ou le check de la PR, avec le
+      fichier et la ligne du secret.
+    mappings:
+      iso27001:
+        - {ref: "5.17", title: "Informations d'authentification", mention: interprétation}
+        - {ref: "8.28", title: "Codage sécurisé", mention: interprétation}
+        - {ref: "8.24", title: "Utilisation de la cryptographie", mention: interprétation}
+      nis2:
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: interprétation}
+        - {ref: "art. 21§2 (h)", title: "Cryptographie et chiffrement", mention: interprétation}
+      dora:
+        - {ref: "RTS 6", title: "Chiffrement et contrôles cryptographiques", mention: interprétation}
+        - {ref: "RTS 7", title: "Gestion des clés cryptographiques", mention: interprétation}
+        - {ref: "RTS 16(3)", title: "Revue et tests du code", mention: interprétation}
+      cra:
+        - {ref: "P.I 2(d)", title: "Protection contre l'accès non autorisé", mention: interprétation}
+        - {ref: "P.I 2(e)", title: "Confidentialité des données", mention: interprétation}
+
+  - id: static-analysis
+    name_text: "Analyse statique de sécurité (bandit, SAST)"
+    addendum: true
+    risk_text: >-
+      Une faiblesse connue du code (injection, désérialisation non sûre, appel système avec
+      `shell=True`) part en production sans que personne ne l'ait vue.
+    evidence_text: >-
+      Le check d'analyse de sécurité de la PR en échec et la ligne de sortie de bandit qui nomme
+      la règle, le fichier et la ligne.
+    mappings:
+      iso27001:
+        - {ref: "8.25", title: "Cycle de développement sécurisé", mention: explicite}
+        - {ref: "8.28", title: "Codage sécurisé", mention: explicite}
+        - {ref: "8.29", title: "Tests de sécurité en développement et recette", mention: explicite}
+      nis2:
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: explicite}
+        - {ref: "IR 6.2", title: "Cycle de développement sécurisé", mention: explicite}
+        - {ref: "IR 6.5", title: "Tests de sécurité", mention: explicite}
+      dora:
+        - {ref: "RTS 16(3)", title: "Revue et tests du code", mention: explicite}
+      cra:
+        - {ref: "P.I 2(a)", title: "Aucune vulnérabilité exploitable connue", mention: explicite}
+        - {ref: "P.II 3", title: "Tests et revues de sécurité réguliers", mention: explicite}
+
+  - id: dependencies
+    name_text: "Audit des dépendances et SBOM (pip-audit)"
+    addendum: true
+    risk_text: >-
+      Une dépendance porte une vulnérabilité publiée (CVE) : le code est vulnérable sans qu'une
+      ligne en ait été écrite, et sans inventaire personne ne sait quels produits sont touchés.
+    evidence_text: >-
+      Le check d'audit des dépendances en échec, la ligne de pip-audit qui nomme le paquet, sa
+      version et la CVE, et la ligne correspondante du SBOM.
+    mappings:
+      iso27001:
+        - {ref: "8.8", title: "Gestion des vulnérabilités techniques", mention: explicite}
+        - {ref: "5.21", title: "Sécurité de la chaîne d'approvisionnement TIC", mention: explicite}
+      nis2:
+        - {ref: "art. 21§2 (d)", title: "Sécurité de la chaîne d'approvisionnement", mention: explicite}
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: explicite}
+        - {ref: "IR 6.6", title: "Gestion des correctifs de sécurité", mention: explicite}
+        - {ref: "IR 6.10", title: "Traitement et divulgation des vulnérabilités", mention: explicite}
+      dora:
+        - {ref: "RTS 10(2)(d)(i)", title: "Suivi des vulnérabilités des composants tiers", mention: explicite}
+        - {ref: "RTS 16(8)", title: "Composants logiciels de tiers", mention: explicite}
+      cra:
+        - {ref: "P.II 1", title: "Inventaire des composants (SBOM)", mention: explicite}
+        - {ref: "P.I 2(a)", title: "Aucune vulnérabilité exploitable connue", mention: explicite}
+        - {ref: "P.II 2", title: "Correction rapide des vulnérabilités", mention: explicite}
+
+  - id: coverage
+    name_text: "Quality gate (couverture du nouveau code)"
+    addendum: true
+    risk_text: >-
+      Du code nouveau part sans test : une régression ou une faille qu'un test aurait montrée
+      n'est vue qu'en production.
+    evidence_text: >-
+      Le check de couverture du diff en échec, avec le taux mesuré, le seuil et les lignes non
+      couvertes.
+    mappings:
+      iso27001:
+        - {ref: "8.29", title: "Tests de sécurité en développement et recette", mention: interprétation}
+      nis2:
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: interprétation}
+        - {ref: "art. 21§2 (f)", title: "Évaluation de l'efficacité des mesures", mention: interprétation}
+        - {ref: "IR 6.5", title: "Tests de sécurité", mention: interprétation}
+      dora:
+        - {ref: "RTS 16", title: "Acquisition, développement et maintenance des TIC", mention: interprétation}
+      cra:
+        - {ref: "P.II 3", title: "Tests et revues de sécurité réguliers", mention: interprétation}
+
+  - id: review
+    name_text: "Revue obligatoire (quatre yeux)"
+    addendum: true
+    risk_text: >-
+      Une seule personne écrit et fusionne un changement : une erreur ou un code malveillant
+      passe sans second regard.
+    evidence_text: >-
+      L'entrée du journal de revue de la PR : qui a approuvé, quand, et la règle qui exige
+      l'approbation avant la fusion.
+    mappings:
+      iso27001:
+        - {ref: "8.28", title: "Codage sécurisé", mention: explicite}
+        - {ref: "8.32", title: "Gestion des changements", mention: interprétation}
+        - {ref: "5.3", title: "Séparation des tâches", mention: interprétation}
+      nis2:
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: interprétation}
+        - {ref: "IR 6.4", title: "Gestion des changements", mention: interprétation}
+      dora:
+        - {ref: "RTS 16(3)", title: "Revue et tests du code", mention: explicite}
+      cra:
+        - {ref: "P.II 3", title: "Tests et revues de sécurité réguliers", mention: interprétation}
+
+  - id: protection
+    name_text: "Protection de branche"
+    addendum: true
+    risk_text: >-
+      Un push direct sur la branche principale contourne la PR, ses checks et sa revue : toutes
+      les autres barrières tombent d'un coup.
+    evidence_text: >-
+      Le refus du push direct par le serveur (hook pre-receive), avec le nom de la branche
+      protégée.
+    mappings:
+      iso27001:
+        - {ref: "8.4", title: "Accès au code source", mention: explicite}
+        - {ref: "5.15", title: "Contrôle d'accès", mention: explicite}
+        - {ref: "8.2", title: "Droits d'accès à privilèges", mention: explicite}
+        - {ref: "8.32", title: "Gestion des changements", mention: explicite}
+      nis2:
+        - {ref: "art. 21§2 (i)", title: "Contrôle d'accès et gestion des actifs", mention: interprétation}
+        - {ref: "IR 11.2", title: "Gestion des droits d'accès", mention: interprétation}
+        - {ref: "IR 11.3", title: "Comptes à privilèges", mention: interprétation}
+      dora:
+        - {ref: "art. 9(4)(c)", title: "Accès limité au strict nécessaire", mention: interprétation}
+        - {ref: "RTS 21", title: "Contrôle d'accès", mention: interprétation}
+      cra:
+        - {ref: "P.I 2(f)", title: "Intégrité des données et du code", mention: interprétation}
+
+  - id: tag-semver
+    name_text: "Version étiquetée (tag SemVer)"
+    addendum: true
+    risk_text: >-
+      Sans étiquette de version, personne ne sait quel code tourne en production, ni à quoi le
+      comparer ou revenir après un incident.
+    evidence_text: >-
+      Le tag annoté `vX.Y.Z` posé sur le commit livré, visible dans le graphe et dans la liste
+      des tags.
+    mappings:
+      iso27001:
+        - {ref: "8.32", title: "Gestion des changements", mention: interprétation}
+        - {ref: "8.9", title: "Gestion de la configuration", mention: interprétation}
+      nis2:
+        - {ref: "IR 6.3", title: "Gestion de la configuration", mention: interprétation}
+        - {ref: "IR 6.4", title: "Gestion des changements", mention: interprétation}
+      dora:
+        - {ref: "art. 9(4)(e)", title: "Politique de gestion des changements", mention: interprétation}
+        - {ref: "RTS 17", title: "Gestion des changements TIC", mention: interprétation}
+      cra:
+        - {ref: "P.II 2", title: "Correction rapide des vulnérabilités", mention: interprétation}
+
+  - id: delivery-approval
+    name_text: "Approbation de livraison"
+    addendum: true
+    risk_text: >-
+      Une livraison part sans la décision d'une personne habilitée : un changement que personne
+      n'a accepté arrive en production.
+    evidence_text: >-
+      L'approbation enregistrée avant le déploiement : qui l'a donnée, quand, et pour quelle
+      version.
+    mappings:
+      iso27001:
+        - {ref: "8.32", title: "Gestion des changements", mention: explicite}
+        - {ref: "5.3", title: "Séparation des tâches", mention: explicite}
+        - {ref: "8.31", title: "Séparation des environnements", mention: explicite}
+      nis2:
+        - {ref: "IR 6.4", title: "Gestion des changements", mention: interprétation}
+      dora:
+        - {ref: "RTS 17(1)(b)", title: "Approbation des changements", mention: explicite}
+      cra: []
+
+  - id: rollback
+    name_text: "Retour arrière (rollback)"
+    addendum: true
+    risk_text: >-
+      Sans moyen éprouvé de revenir à la version précédente, une livraison défectueuse prolonge
+      l'incident le temps d'écrire et de livrer un correctif.
+    evidence_text: >-
+      Le retour à la version étiquetée précédente et la trace de l'opération dans l'historique.
+    mappings:
+      iso27001:
+        - {ref: "8.32", title: "Gestion des changements", mention: interprétation}
+        - {ref: "8.13", title: "Sauvegarde des informations", mention: interprétation}
+        - {ref: "5.30", title: "Préparation des TIC à la continuité d'activité", mention: interprétation}
+      nis2:
+        - {ref: "art. 21§2 (c)", title: "Continuité d'activité et reprise", mention: interprétation}
+        - {ref: "IR 6.4", title: "Gestion des changements", mention: interprétation}
+      dora:
+        - {ref: "RTS 17(1)(e)", title: "Procédure de repli", mention: explicite}
+      cra:
+        - {ref: "P.I 2(h)", title: "Disponibilité des fonctions essentielles", mention: interprétation}
+
+  - id: lint
+    name_text: "Lint (ruff)"
+    addendum: false
+    risk_text: >-
+      Du code mal formé ou des erreurs évidentes (variable inutilisée, import manquant) arrivent
+      en revue et noient ce qui compte.
+    evidence_text: >-
+      La sortie de ruff qui refuse le commit (hook pre-commit) ou le check de lint de la PR, avec
+      la règle, le fichier et la ligne.
+    mappings:
+      iso27001:
+        - {ref: "8.28", title: "Codage sécurisé", mention: interprétation}
+      nis2: []
+      dora: []
+      cra: []
+
+  - id: tests
+    name_text: "Tests automatisés (pytest)"
+    addendum: false
+    risk_text: >-
+      Un changement casse un comportement attendu et personne ne s'en aperçoit avant la
+      production.
+    evidence_text: >-
+      Le check de tests de la PR en échec et la sortie de pytest qui nomme le test et l'assertion
+      en cause.
+    mappings:
+      iso27001:
+        - {ref: "8.29", title: "Tests de sécurité en développement et recette", mention: interprétation}
+      nis2: []
+      dora: []
+      cra: []
