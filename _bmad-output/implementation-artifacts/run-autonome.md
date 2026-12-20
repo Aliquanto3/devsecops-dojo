@@ -187,3 +187,4 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 20:10 · C3 · review · lancée (Opus, passe 1, rebase sur main) · b92ab72
 - 2026-12-20 20:21 · 10.2 · dev · fini (schéma v2 et migration, delivery_build hors ligne par uv build, ops tag et build_release, pre-receive tag publié, onglet Livraison et build-artifact ; 31 tests neufs et voisins verts ; empreintes régénérées) · f2bf272
 - 2026-12-20 20:22 · 10.2 · second-avis · lancé (Haiku) ; CI de branche en cours (run 50668961175) · f2bf272
+- 2026-12-20 20:30 · 10.2 · second-avis · 1 medium (build resté running après une exception imprévue : reconstruction refusée à jamais), 3 low (message de refus en double au terminal, build réel absent de l'étape sans réseau de la CI, tag annoté vers un non-commit mal expliqué) · f2bf272
