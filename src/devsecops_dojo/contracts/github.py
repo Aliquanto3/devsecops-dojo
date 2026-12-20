@@ -26,9 +26,12 @@ CheckState = Literal["queued", "running", "success", "failure", "error"]
 PrState = Literal["open", "merged", "closed"]
 ReviewState = Literal["approved", "changes_requested", "commented"]
 BlockKind = Literal["check", "approvals", "conflict", "head_missing"]
-ReactionTrigger = Literal["pr_opened", "checks_green", "review_requested"]
-"""Événements de PR qui déclenchent une réaction du collègue simulé (AD-8) : l'ouverture
-de la PR, et le passage au vert de tous ses checks obligatoires."""
+ReactionTrigger = Literal[
+    "pr_opened", "checks_green", "review_requested", "delivery_approval_requested"
+]
+"""Événements qui déclenchent une réaction du collègue simulé (AD-8, AD-21) : l'ouverture
+de la PR, le passage au vert de tous ses checks obligatoires, la demande de revue, et la
+demande d'approbation d'une livraison (`delivery_approval_requested`, une fois par tag)."""
 
 
 _NUM = r"(?:0|[1-9][0-9]*)"
@@ -304,6 +307,19 @@ class Release(_Model):
     def element(self) -> str:
         return element_id("artifact", self.tag)
 
+    def approvals(self) -> int:
+        """Auteurs distincts dont la dernière décision est une approbation (une demande ne
+        décide rien) : une approbation vaut pour ce tag seulement."""
+        last: dict[str, str] = {}
+        for review in sorted(self.reviews, key=lambda r: r.n):
+            if review.action != "requested":
+                last[review.author] = review.action
+        return sum(1 for action in last.values() if action == "approved")
+
+    def approval_requested(self) -> bool:
+        """L'apprenant a déjà demandé l'approbation de cette version."""
+        return any(r.action == "requested" for r in self.reviews)
+
 
 class EnvHistoryEntry(_Model):
     """Une version servie par un environnement (la plus récente en dernier)."""
@@ -348,6 +364,38 @@ class Deliveries(_Model):
 
     def release(self, tag: str) -> Release | None:
         return next((r for r in self.releases if r.tag == tag), None)
+
+    def environment(self, name: EnvName) -> DeliveryEnvironment:
+        return self.environments.staging if name == "staging" else self.environments.prod
+
+
+class PromotionReason(_Model):
+    """Raison pour laquelle la promotion est bloquée (comme `BlockReason`, AD-8)."""
+
+    text: str
+    """Texte affiché : « Approbation de livraison : 0 sur 1. »."""
+    element_id: str
+    """L'élément en cause : `env:staging`, `env:prod` ou `artifact:<tag>`."""
+    refusal_text: str
+    """Fin de la phrase de refus : « approbation de livraison 0 sur 1. »."""
+
+
+class Promotion(_Model):
+    """Promotion de la version de staging vers la prod simulée, calculée par `github_sim`
+    (jamais écrite : elle se déduit des versions, des approbations et des sondes)."""
+
+    tag: str | None = None
+    """Version que staging sert ; `None` : staging ne sert rien."""
+    mergeable: bool = False
+    reasons: list[PromotionReason] = Field(default_factory=list)
+    approvals: int = Field(default=0, ge=0)
+    required: int = Field(default=1, ge=0)
+
+    @property
+    def refusal(self) -> str:
+        """Refus de la promotion, annoncé tel quel par l'intention."""
+        causes = " ; ".join(r.refusal_text.removesuffix(".") for r in self.reasons)
+        return f"Promotion refusée par le GitHub simulé : {causes}."
 
 
 class GithubState(_Model):

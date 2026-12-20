@@ -47,7 +47,7 @@ registerPane({
   id: "remote",
   title: "Distant + PR",
   subtitle: "Refs de origin et PR du GitHub simulé",
-  elementTypes: ["ref", "pr", "check", "review", "sbom", "tag", "artifact"],
+  elementTypes: ["ref", "pr", "check", "review", "sbom", "tag", "artifact", "env", "approval"],
   // Vue `remote` de state_projected : branches de origin, cartes de PR, checks, SBOM et revues.
   projection: {
     remote: (remote) => [
@@ -62,6 +62,11 @@ registerPane({
         row.element_id,
         ...(row.artifact ? [row.artifact.element_id] : []),
       ]),
+      // Environnements et journal d'approbation de la livraison (10.3) : `env:` et `approval:`.
+      ...[(remote.delivery || {}).staging, (remote.delivery || {}).prod]
+        .filter(Boolean)
+        .map((card) => card.element_id),
+      ...(((remote.delivery || {}).review_log || {}).entries || []).map((e) => e.element_id),
     ],
   },
   row: 1,

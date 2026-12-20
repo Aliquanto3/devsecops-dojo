@@ -296,3 +296,310 @@ done({ failed, errored, vide, notabs: $$('[role="tab"]').length, prShown: Boolea
     )
     assert out["vide"]["code"] == ['git tag -a v1.2.0 -m "…"', "git push origin v1.2.0"]
     assert out["notabs"] == 0 and out["prShown"]
+
+
+# --- Story 10.3 : env-card, promotion-gate, review-log de la livraison -----------------------------
+
+
+def _delivered(root: Path, git_path: Path, name: str, extra: str, act) -> dict:  # noqa: ANN001
+    """Vues d'un espace dont v1.2.0 est construite (roue de test), puis `act(layout)`."""
+    from test_delivery_promote import _wheel
+
+    settings = Settings(data_dir=root / name)
+    prepared = prepare_workspace(_loaded(extra), "no_ai", settings=settings, git_path=git_path)
+    layout = prepared.layout
+    git = Git.for_workspace(git_path, layout.root, settings)
+    github_sim.start_build(layout, github_sim.build_candidate(git, layout, "v1.2.0"))
+    github_sim.record_build(
+        layout, "v1.2.0", "success", exit_code=0, wheel=_wheel(root / f"{name}-dist")
+    )
+    before = project(git, layout).views.model_dump(mode="json")
+    act(layout)
+    return project(git, layout, before).views.model_dump(mode="json")
+
+
+def _stage(layout, state: str = "success") -> None:  # noqa: ANN001
+    github_sim.deploy(layout, "v1.2.0")
+    github_sim.record_probe(
+        layout, "staging", "v1.2.0", state, output=f"sonde {state}\n", duration_ms=420
+    )
+
+
+def _prod(layout, state: str = "success") -> None:  # noqa: ANN001
+    github_sim.promote(layout, "v1.2.0")
+    github_sim.record_probe(
+        layout, "prod", "v1.2.0", state, output=f"sonde prod {state}\n", duration_ms=380
+    )
+
+
+@pytest.fixture(scope="module")
+def delivered(tmp_path_factory: pytest.TempPathFactory, git_path: Path) -> dict[str, dict]:
+    from test_delivery_promote import APPROVAL
+
+    root = tmp_path_factory.mktemp("promotion")
+
+    def approve(layout) -> None:  # noqa: ANN001
+        github_sim.request_approval(layout, "v1.2.0", "Camille Durand")
+
+    return {
+        "built": _delivered(root, git_path, "built", TAGGED, lambda layout: None),
+        "staged": _delivered(root, git_path, "staged", TAGGED + APPROVAL, _stage),
+        "failed": _delivered(
+            root, git_path, "failed", TAGGED, lambda layout: _stage(layout, "failure")
+        ),
+        "open": _delivered(
+            root,
+            git_path,
+            "open",
+            TAGGED + APPROVAL,
+            lambda layout: (_stage(layout), approve(layout)),
+        ),
+        "promoted": _delivered(
+            root,
+            git_path,
+            "promoted",
+            TAGGED + APPROVAL,
+            lambda layout: (_stage(layout), approve(layout), _prod(layout)),
+        ),
+    }
+
+
+def test_projection_de_la_livraison_et_annonces(delivered: dict) -> None:
+    staged = delivered["staged"]
+    assert "Staging sert v1.2.0. Sonde : répond." in staged["announce_text"]
+    assert "La prod simulée sert v1.2.0. Sonde : répond." in delivered["promoted"]["announce_text"]
+    assert "Sonde : en échec." in delivered["failed"]["announce_text"]
+    gate = delivered["open"]["remote"]["delivery"]["promotion_gate"]
+    assert (
+        gate["mergeable"] is True and gate["open_text"] == "✓ Approuvée · sonde de staging : répond"
+    )
+    assert delivered["staged"]["remote"]["delivery"]["review_log"]["can_request"] is True
+
+
+@pytest.mark.slow
+def test_env_cards_gate_bloque_et_deploiement(tmp_path: Path, delivered: dict) -> None:
+    out = _js(
+        tmp_path,
+        delivered,
+        """
+load("built");
+click(tab("delivery"));
+const deploy = $$('[data-action="delivery-deploy"]');
+click(deploy[0]);
+const cards = $$(".env-card");
+const gate = $(".promotion-gate");
+const button = gate.querySelector('[data-action="delivery-promote"]');
+click(button);
+const alerts = [$(".scenario-error").textContent, $(".scenario-error").getAttribute("role")];
+const posts1 = posts.map((p) => [p.url, p.body]);
+const reason = gate.querySelector(".merge-reason-link");
+click(reason);
+done({
+  problems: store.state.problems,
+  deployLabels: deploy.map((b) => b.textContent),
+  deployClasses: deploy.map((b) => b.className),
+  titles: cards.map((c) => c.querySelector(".env-name").textContent),
+  names: cards.map((c) => c.getAttribute("aria-labelledby")),
+  none: texts(".env-none"),
+  serving: $$(".env-serving").length,
+  probes: $$(".env-probe").length,
+  ids: cards.map((c) => c.querySelector(".env-pick").getAttribute("data-element-id")),
+  gateClass: gate.className,
+  label: button.textContent,
+  ariaDisabled: button.getAttribute("aria-disabled"),
+  disabled: button.hasAttribute("disabled"),
+  describedBy: button.getAttribute("aria-describedby"),
+  reasonsId: gate.querySelector(".merge-reasons").id,
+  reasons: texts(".merge-reason .reason-text", gate),
+  links: $$(".merge-reason-link", gate).map((b) => b.getAttribute("data-link")),
+  selected: reason.getAttribute("aria-pressed"),
+  arrow: [gate.querySelector(".gate-arrow").textContent, gate.querySelector(".gate-arrow").getAttribute("aria-hidden")],
+  alerts,
+  posts1,
+  postsAfterReason: posts.length,
+  log: texts(".delivery-log .review-title"),
+  counter: texts(".delivery-log .review-counter .number"),
+  request: texts('.delivery-log [data-action="delivery-request-approval"]'),
+  none_log: texts(".delivery-log .review-none"),
+  rollback: $$("button").filter((b) => /Rollback/.test(b.textContent)).length,
+  danger: $$(".btn-danger").length,
+  tabsFocusable: button.getAttribute("tabindex"),
+});
+""",
+    )
+    assert out["problems"] == []
+    assert out["deployLabels"] == ["Déployer en staging"]
+    assert out["deployClasses"] == ["btn btn-secondary btn-small"]
+    assert out["titles"] == ["Staging", "Prod simulée"]
+    assert out["names"] == ["env-title-staging", "env-title-prod"]
+    assert out["none"] == ["Aucune version servie", "Aucune version servie"]
+    assert out["serving"] == 0 and out["probes"] == 0
+    assert out["ids"] == ["env:staging", "env:prod"]
+    assert "merge-blocked" in out["gateClass"] and "is-open" not in out["gateClass"]
+    assert out["label"] == "Promouvoir vers la prod simulée"
+    # Bloqué : focalisable (aria-disabled, jamais disabled), décrit par la liste des raisons.
+    assert out["ariaDisabled"] == "true" and out["disabled"] is False
+    assert out["describedBy"] == out["reasonsId"]
+    assert out["reasons"] == ["Staging ne sert aucune version : déployez d'abord un artefact."]
+    assert out["links"] == ["env:staging"]
+    assert out["arrow"] == ["→", "true"]
+    assert out["alerts"] == [
+        "Promotion refusée par le GitHub simulé : staging ne sert aucune version.",
+        "alert",
+    ]
+    assert out["posts1"] == [
+        ["/api/ws/w/delivery_deploy", {"tag": "v1.2.0"}]
+    ]  # le gate n'envoie rien
+    assert out["postsAfterReason"] == 1 and out["selected"] == "true"
+    assert out["log"] == ["Approbation de livraison"]
+    assert out["rollback"] == 0 and out["danger"] == 0  # ni historique ni Rollback (10.4)
+
+
+@pytest.mark.slow
+def test_env_card_staging_sonde_sortie_et_gate_sans_approbation(
+    tmp_path: Path, delivered: dict
+) -> None:
+    out = _js(
+        tmp_path,
+        delivered,
+        """
+load("staged");
+click(tab("delivery"));
+const card = $('.env-card[data-env="staging"]');
+const before = {
+  serving: card.querySelector(".env-serving").tagName + ":" + card.querySelector(".env-serving").textContent,
+  probe: card.querySelector(".env-probe").textContent,
+  probeClass: card.querySelector(".env-probe").className,
+  glyph: card.querySelector(".check-glyph").getAttribute("aria-hidden"),
+  duration: card.querySelector(".check-duration").textContent,
+  open: $$(".env-output").length,
+  deploy: $$('[data-action="delivery-deploy"]').length,
+};
+const toggle = card.querySelector('[data-action="toggle-env-output"]');
+const label0 = toggle.textContent;
+click(toggle);
+const block = $('.env-card[data-env="staging"] .env-output');
+const gate = $(".promotion-gate");
+done({
+  before,
+  label0,
+  label1: $('.env-card[data-env="staging"] [data-action="toggle-env-output"]').textContent,
+  output: block.querySelector("pre").textContent,
+  outputLabel: block.getAttribute("aria-label"),
+  gateReasons: texts(".merge-reason .reason-text", gate),
+  gateLinks: $$(".merge-reason-link", gate).map((b) => b.getAttribute("data-link")),
+  counter: texts(".delivery-log .review-counter .number"),
+  request: $$('.delivery-log [data-action="delivery-request-approval"]').map((b) => [b.textContent, b.className]),
+  prod: $('.env-card[data-env="prod"] .env-none').textContent,
+});
+""",
+    )
+    before = out["before"]
+    assert before["serving"] == "CODE:v1.2.0"
+    assert before["probe"] == "Sonde ✓ Répond0,4 s"
+    assert before["probeClass"] == "env-probe is-success" and before["glyph"] == "true"
+    assert before["duration"] == "0,4 s" and before["open"] == 0 and before["deploy"] == 0
+    assert (out["label0"], out["label1"]) == ("Voir la sortie", "Masquer la sortie")
+    assert out["output"] == "sonde success\n"
+    assert out["outputLabel"] == "Sortie de inventory.health"
+    assert out["gateReasons"] == ["Approbation de livraison : 0 sur 1."]
+    assert out["gateLinks"] == ["artifact:v1.2.0"]
+    assert out["counter"] == ["Approbations : 0 sur 1"]
+    assert out["request"] == [["Demander l'approbation", "btn btn-secondary"]]
+    assert out["prod"] == "Aucune version servie"
+
+
+@pytest.mark.slow
+def test_sonde_en_echec_et_gate_lie_a_l_env_card(tmp_path: Path, delivered: dict) -> None:
+    out = _js(
+        tmp_path,
+        delivered,
+        """
+load("failed");
+click(tab("delivery"));
+const probe = $('.env-card[data-env="staging"] .env-probe');
+const gate = $(".promotion-gate");
+click(gate.querySelector('[data-action="delivery-promote"]'));
+done({
+  probe: probe.textContent,
+  cls: probe.className,
+  reasons: texts(".merge-reason .reason-text", gate),
+  links: $$(".merge-reason-link", gate).map((b) => b.getAttribute("data-link")),
+  alert: [$(".scenario-error").textContent, $(".scenario-error").getAttribute("role")],
+});
+""",
+    )
+    assert out["probe"] == "Sonde ✗ En échec0,4 s" and out["cls"] == "env-probe is-failure"
+    assert out["reasons"] == [
+        "Approbation de livraison : 0 sur 1.",
+        "La sonde de staging est en échec pour v1.2.0.",
+    ]
+    assert out["links"] == ["artifact:v1.2.0", "env:staging"]
+    assert out["alert"] == [
+        "Promotion refusée par le GitHub simulé : approbation de livraison 0 sur 1 ; "
+        "la sonde de staging est en échec pour v1.2.0.",
+        "alert",
+    ]
+
+
+@pytest.mark.slow
+def test_gate_ouvert_demande_d_approbation_et_promotion(tmp_path: Path, delivered: dict) -> None:
+    out = _js(
+        tmp_path,
+        delivered,
+        """
+load("staged");
+click(tab("delivery"));
+click($('[data-action="delivery-request-approval"]'));
+const asked = posts.map((p) => [p.url, p.body]);
+load("open");
+const gate = $(".promotion-gate");
+const button = gate.querySelector('[data-action="delivery-promote"]');
+const open = {
+  cls: gate.className,
+  text: gate.querySelector(".gate-open").textContent,
+  aria: button.getAttribute("aria-disabled"),
+  btn: button.className,
+  reasons: $$(".merge-reasons", gate).length,
+  entries: texts(".delivery-log .review-entry .review-author"),
+  actions: texts(".delivery-log .review-entry .review-action"),
+  marks: texts(".delivery-log .review-mark"),
+  body: texts(".delivery-log .review-body"),
+  ids: $$(".delivery-log .review-pick").map((b) => b.getAttribute("data-element-id")),
+  counter: texts(".delivery-log .review-counter .number"),
+  request: $$('.delivery-log [data-action="delivery-request-approval"]').length,
+};
+click(button);
+const promoted = posts.map((p) => [p.url, p.body]);
+load("promoted");
+done({
+  asked,
+  open,
+  promoted,
+  prod: $('.env-card[data-env="prod"] .env-serving').textContent,
+  prodProbe: $('.env-card[data-env="prod"] .env-probe').textContent,
+  stagingProbe: $('.env-card[data-env="staging"] .env-probe').textContent,
+  gate: $(".promotion-gate").className,
+  gateReasons: texts(".promotion-gate .merge-reason .reason-text"),
+  problems: store.state.problems,
+});
+""",
+    )
+    assert out["asked"] == [["/api/ws/w/delivery_request_approval", {"tag": "v1.2.0"}]]
+    opened = out["open"]
+    assert "is-open" in opened["cls"] and "merge-blocked" not in opened["cls"]
+    assert opened["text"] == "✓ Approuvée · sonde de staging : répond"
+    assert opened["aria"] is None and opened["btn"] == "btn btn-primary"
+    assert opened["reasons"] == 0
+    assert opened["entries"][0] == "Camille Durand" and len(opened["entries"]) == 2
+    assert opened["actions"] == ["a demandé l'approbation", "a approuvé"]
+    assert opened["marks"] == ["•", "✓"]
+    assert opened["body"] == ["Accord pour la livraison."]
+    assert opened["ids"] == ["approval:v1.2.0:1", "approval:v1.2.0:2"]
+    assert opened["counter"] == ["Approbations : 1 sur 1"] and opened["request"] == 0
+    assert out["promoted"][-1] == ["/api/ws/w/delivery_promote", {"tag": "v1.2.0"}]
+    assert out["prod"] == "v1.2.0" and out["prodProbe"] == "Sonde ✓ Répond0,4 s"
+    assert out["stagingProbe"] == "Sonde ✓ Répond0,4 s"
+    assert "merge-blocked" in out["gate"]  # la prod sert déjà la version : plus rien à promouvoir
+    assert out["gateReasons"] == ["La prod simulée sert déjà v1.2.0."]
+    assert out["problems"] == []

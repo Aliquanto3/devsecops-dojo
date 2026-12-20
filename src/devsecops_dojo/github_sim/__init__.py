@@ -42,10 +42,20 @@ from devsecops_dojo.contracts.github import (
     Check,
     CheckState,
     Deliveries,
+    DeliveryAction,
+    DeliveryEnvironment,
+    DeliveryReview,
+    EnvAction,
+    EnvHistoryEntry,
+    EnvName,
     Finding,
     Firing,
     GithubState,
     HeadFile,
+    Probe,
+    ProbeState,
+    Promotion,
+    PromotionReason,
     PullRequest,
     Reaction,
     ReactionReview,
@@ -1023,6 +1033,262 @@ def abandon_builds(layout: Layout, output: str = ABANDONED_BUILD_TEXT) -> list[s
     updated = state.deliveries.model_copy(update={"releases": releases})
     _save(layout, state.model_copy(update={"deliveries": updated}))
     return stale
+
+
+# --- Déploiement, promotion, approbation (AD-21, 10.3) ---------------------------------------
+
+
+def _built(state: GithubState, tag: str) -> Release:
+    """La version `tag` construite avec succès, ou `GithubSimError`."""
+    release = state.deliveries.release(tag)
+    if release is None or release.build.state != "success" or release.artifact is None:
+        raise GithubSimError(
+            f"La version `{tag}` n'a pas d'artefact construit.",
+            "Construisez d'abord la version taguée dans l'onglet Livraison.",
+        )
+    return release
+
+
+PROBE_WORDS: dict[str, str] = {
+    "success": "répond",
+    "failure": "en échec",
+    "error": "erreur de l'outil",
+}
+"""Verdict d'une sonde, en mots (annonces et terminal)."""
+
+
+def served_text(env: EnvName, tag: str, state: ProbeState) -> str:
+    """Annonce d'un déploiement ou d'une promotion une fois la sonde faite (EXPERIENCE.md)."""
+    who = "Staging sert" if env == "staging" else "La prod simulée sert"
+    return f"{who} {tag}. Sonde : {PROBE_WORDS[state]}."
+
+
+def deploy_candidate(layout: Layout, tag: str) -> Release:
+    """Vérifie qu'un déploiement de `tag` en staging est acceptable, sans rien écrire.
+
+    Refus (`GithubSimError`) : version sans artefact construit ; version déjà servie par staging
+    avec une sonde qui a répondu (`success`) ou échoué (`failure`) : rien ne changerait."""
+    state = load(layout)
+    release = _built(state, tag)
+    staging = state.deliveries.environments.staging
+    probe = staging.probe
+    if staging.serving == tag and probe is not None and probe.tag == tag:
+        if probe.state in ("success", "failure"):
+            raise GithubSimError(
+                f"Staging sert déjà `{tag}` : sa sonde a donné son verdict.",
+                "Une version défaillante ne se corrige pas par un nouveau déploiement : "
+                "publiez une nouvelle version.",
+            )
+    return release
+
+
+def _serve(
+    layout: Layout, state: GithubState, env: EnvName, tag: str, action: EnvAction
+) -> DeliveryEnvironment:
+    current = state.deliveries.environment(env)
+    entry = EnvHistoryEntry(tag=tag, action=action, at=now_iso())
+    served = current.model_copy(
+        update={"serving": tag, "history": [*current.history, entry], "probe": None}
+    )
+    environments = state.deliveries.environments.model_copy(update={env: served})
+    deliveries = state.deliveries.model_copy(update={"environments": environments})
+    _save(layout, state.model_copy(update={"deliveries": deliveries}))
+    return served
+
+
+def deploy(layout: Layout, tag: str) -> DeliveryEnvironment:
+    """Staging sert `tag` (entrée `deploy` de l'historique) ; sa sonde est à refaire."""
+    deploy_candidate(layout, tag)
+    return _serve(layout, load(layout), "staging", tag, "deploy")
+
+
+def _reason(text: str, element: str) -> PromotionReason:
+    """Raison dont la phrase de refus reprend le texte, sans majuscule initiale."""
+    return PromotionReason(text=text, element_id=element, refusal_text=text[0].lower() + text[1:])
+
+
+def promotion(state: GithubState) -> Promotion:
+    """Calcule la promotion de la version de staging vers la prod simulée (comme `mergeable`).
+
+    Raisons dans l'ordre, une par condition manquante : staging ne sert rien ; approbations
+    insuffisantes (`artifact:<tag>`) ; sonde de staging sans réponse ou en échec
+    (`env:staging`) ; la prod sert déjà la version (`env:prod`)."""
+    deliveries = state.deliveries
+    required = deliveries.approvals_required
+    tag = deliveries.environments.staging.serving
+    if tag is None:
+        return Promotion(
+            required=required,
+            reasons=[
+                PromotionReason(
+                    text="Staging ne sert aucune version : déployez d'abord un artefact.",
+                    element_id=element_id("env", "staging"),
+                    refusal_text="staging ne sert aucune version.",
+                )
+            ],
+        )
+    release = deliveries.release(tag)
+    approvals = release.approvals() if release is not None else 0
+    reasons: list[PromotionReason] = []
+    if approvals < required:
+        reasons.append(
+            PromotionReason(
+                text=f"Approbation de livraison : {approvals} sur {required}.",
+                element_id=element_id("artifact", tag),
+                refusal_text=f"approbation de livraison {approvals} sur {required}.",
+            )
+        )
+    probe = deliveries.environments.staging.probe
+    if probe is None or probe.tag != tag:
+        text = f"La sonde de staging n'a pas encore répondu pour {tag}."
+        reasons.append(_reason(text, element_id("env", "staging")))
+    elif probe.state != "success":
+        text = (
+            f"La sonde de staging est en échec pour {tag}."
+            if probe.state == "failure"
+            else f"La sonde de staging n'a pas pu s'exécuter pour {tag}."
+        )
+        reasons.append(_reason(text, element_id("env", "staging")))
+    if deliveries.environments.prod.serving == tag:
+        text = f"La prod simulée sert déjà {tag}."
+        reasons.append(_reason(text, element_id("env", "prod")))
+    return Promotion(
+        tag=tag, mergeable=not reasons, reasons=reasons, approvals=approvals, required=required
+    )
+
+
+def promote_candidate(layout: Layout, tag: str) -> Promotion:
+    """Vérifie qu'une promotion de `tag` est acceptable, sans rien écrire.
+
+    Refus (`GithubSimError`, texte du GitHub simulé) : `tag` n'est pas celui que staging sert,
+    ou une condition manque (`promotion`)."""
+    gate = promotion(load(layout))
+    if gate.tag is not None and gate.tag != tag:
+        raise GithubSimError(
+            f"Promotion refusée par le GitHub simulé : staging sert {gate.tag}, pas {tag}.",
+            "On ne promeut que la version que staging sert.",
+        )
+    if not gate.mergeable:
+        raise GithubSimError(gate.refusal, "Levez ces blocages, puis réessayez.")
+    return gate
+
+
+def promote(layout: Layout, tag: str) -> DeliveryEnvironment:
+    """La prod simulée sert `tag`, celui de staging (entrée `promote`) ; sa sonde est à faire."""
+    promote_candidate(layout, tag)
+    return _serve(layout, load(layout), "prod", tag, "promote")
+
+
+def record_probe(
+    layout: Layout,
+    env: EnvName,
+    tag: str,
+    state: ProbeState,
+    *,
+    output: str = "",
+    duration_ms: int | None = None,
+) -> Probe:
+    """Écrit la sonde de l'environnement `env` pour `tag`, sortie verbatim et durée.
+
+    Refus (`GithubSimError`) : `env` ne sert plus `tag` (une autre version l'a remplacé)."""
+    current = load(layout)
+    environment = current.deliveries.environment(env)
+    if environment.serving != tag:
+        raise GithubSimError(
+            f"L'environnement {env} ne sert plus `{tag}` : sa sonde n'est pas enregistrée.",
+            "Relancez le déploiement.",
+        )
+    probe = Probe(tag=tag, state=state, output=output, duration_ms=duration_ms)
+    environments = current.deliveries.environments.model_copy(
+        update={env: environment.model_copy(update={"probe": probe})}
+    )
+    deliveries = current.deliveries.model_copy(update={"environments": environments})
+    _save(layout, current.model_copy(update={"deliveries": deliveries}))
+    return probe
+
+
+def _replace_release(state: GithubState, release: Release) -> GithubState:
+    releases = [release if r.tag == release.tag else r for r in state.deliveries.releases]
+    return state.model_copy(
+        update={"deliveries": state.deliveries.model_copy(update={"releases": releases})}
+    )
+
+
+def _journal(
+    release: Release, author: str, action: DeliveryAction, body: str = ""
+) -> tuple[Release, DeliveryReview]:
+    entry = DeliveryReview(
+        n=max((r.n for r in release.reviews), default=0) + 1,
+        author=author,
+        action=action,
+        body=body,
+        at=now_iso(),
+    )
+    return release.model_copy(update={"reviews": [*release.reviews, entry]}), entry
+
+
+def approval_request_candidate(layout: Layout, tag: str) -> Release:
+    """Vérifie que l'approbation de `tag` peut être demandée, sans rien écrire.
+
+    Refus (`GithubSimError`) : version sans artefact construit ; demande déjà faite (une par
+    version) ; version déjà approuvée."""
+    release = _built(load(layout), tag)
+    if release.approval_requested():
+        raise GithubSimError(
+            f"L'approbation de `{tag}` a déjà été demandée.",
+            "Le responsable de livraison a répondu : lisez le journal de la livraison.",
+        )
+    required = load(layout).deliveries.approvals_required
+    if release.approvals() >= required:
+        raise GithubSimError(
+            f"La version `{tag}` est déjà approuvée.", "Promouvez-la vers la prod simulée."
+        )
+    return release
+
+
+def request_approval(layout: Layout, tag: str, author: str) -> list[DeliveryReview]:
+    """« Demander l'approbation » : écrit l'entrée `requested` de `author` (l'apprenant), puis
+    joue, une fois pour ce tag, les réactions `delivery_approval_requested` du scénario dans
+    l'ordre de déclaration. Rend les entrées écrites (la demande d'abord)."""
+    approval_request_candidate(layout, tag)
+    state = load(layout)
+    release = _built(state, tag)
+    release, asked = _journal(release, author, "requested")
+    written = [asked]
+    reactions = []
+    for reaction in state.reactions:
+        fired = list(reaction.fired)
+        if reaction.trigger == "delivery_approval_requested" and not any(
+            f.head_sha == release.commit_sha for f in fired
+        ):
+            for published in reaction.reviews:
+                if published.state == "commented":
+                    continue  # le journal ne connaît que approuvé et modifications demandées
+                release, entry = _journal(
+                    release, reaction.author, published.state, published.body_text
+                )
+                written.append(entry)
+            fired.append(Firing(number=asked.n, head_sha=release.commit_sha))
+        reactions.append(reaction.model_copy(update={"fired": fired}))
+    state = _replace_release(state, release).model_copy(update={"reactions": reactions})
+    _save(layout, state)
+    return written
+
+
+def approve(layout: Layout, tag: str, author: str, body: str = "") -> DeliveryReview:
+    """Écrit une approbation de `author` dans le journal de `tag` (op `approve_delivery`)."""
+    state = load(layout)
+    release = _built(state, tag)
+    release, entry = _journal(release, author, "approved", body)
+    _save(layout, _replace_release(state, release))
+    return entry
+
+
+def approval_came_from_setup(release: Release) -> bool:
+    """Vrai si une approbation est au journal sans demande de l'apprenant : l'op de setup
+    `approve_delivery` l'a déclarée d'avance (la preuve `delivery-approval` attend alors la
+    première promotion)."""
+    return release.approvals() > 0 and not release.approval_requested()
 
 
 # --- Merge ----------------------------------------------------------------------------------
