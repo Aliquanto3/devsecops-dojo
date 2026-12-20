@@ -27,7 +27,11 @@ SHEETS = [p for p in sorted(CSS.glob("*.css")) if p.name != "tokens.css"]
 
 def _rules(path: Path) -> list[tuple[str, str, dict[str, str]]]:
     """(média englobant, sélecteur, déclarations) de chaque règle, `@media` compris."""
-    text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+    return _parse(path.read_text(encoding="utf-8"))
+
+
+def _parse(text: str) -> list[tuple[str, str, dict[str, str]]]:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     out: list[tuple[str, str, dict[str, str]]] = []
     stack: list[str] = []
     buf = ""
@@ -99,6 +103,38 @@ def test_aucune_regle_imbriquee_hors_media() -> None:
                 buf += ch
 
 
+def _same_selector_twice(text: str) -> list[str]:
+    """Sélecteurs complets définis deux fois dans le même contexte `@media` d'une feuille.
+
+    Deux définitions d'un même sélecteur se cachent l'une l'autre : la seconde écrase la première
+    propriété par propriété, et l'intention d'une story se perd (cas de `.sha-preview`, 12.3).
+    Les sélecteurs groupés (`.a, .b`) suivis d'un complément propre restent permis.
+    """
+    seen: set[tuple[str, str]] = set()
+    twice = []
+    for media, selector, _ in _parse(text):
+        if (media, selector) in seen:
+            twice.append(f"{media} {selector}".strip())
+        seen.add((media, selector))
+    return twice
+
+
+@pytest.mark.parametrize("path", SHEETS, ids=lambda p: p.name)
+def test_une_seule_definition_par_selecteur(path: Path) -> None:
+    assert _same_selector_twice(path.read_text(encoding="utf-8")) == []
+
+
+def test_le_controle_des_doublons_releve_un_selecteur_redefini() -> None:
+    text = """
+.a, .b { margin: 0; }
+.b { padding: 0; }
+.c { margin: 0; }
+.c { padding: 0; }
+@media (max-width: 640px) { .c { margin: 1px; } }
+"""
+    assert _same_selector_twice(text) == [".c"]
+
+
 # --- contrastes : paires réellement employées ------------------------------------------------
 
 # Aplats vifs : le texte posé dessus porte sa propre couleur `on-*` (ou il n'y a pas de texte).
@@ -134,6 +170,48 @@ def test_inventaire_des_couleurs_employees(rules: list) -> None:
     assert {"ink", "ink-soft", "primary", "primary-deep", "danger", "on-button", "on-ink"} <= texts
     assert {"surface", "surface-raised", "primary-soft", "danger-soft"} <= backgrounds
     assert "muted" not in texts  # `muted` n'est jamais un texte (A-17)
+
+
+COLOR_PROPS = re.compile(r"^(color|background(-color)?|border.*|outline.*|box-shadow|fill|stroke)$")
+# Ce que les contrôles de contraste ne savent pas lire : refusé plutôt qu'ignoré en silence.
+UNREADABLE = re.compile(
+    r"#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|light-dark)\("
+    r"|var\(--color-[a-z0-9-]+\s*,|var\(--(?!color-|shadow|stroke|focus-ring|space-|radius)"
+    r"|\b(white|black|red|green|blue|gray|grey|yellow|orange|purple|silver)\b",
+    re.I,
+)
+
+
+def _unreadable_colors(rules: list) -> list[str]:
+    return sorted(
+        f"{name}: {selector} {prop}: {value}"
+        for name, _, selector, decls in rules
+        for prop, value in decls.items()
+        if COLOR_PROPS.match(prop) and UNREADABLE.search(value)
+    )
+
+
+def test_toute_couleur_passe_par_un_jeton(rules: list) -> None:
+    """Une couleur en dur, un repli ou une fonction de couleur échapperait aux contrastes."""
+    assert _unreadable_colors(rules) == []
+
+
+def test_une_couleur_illisible_est_refusee() -> None:
+    probes = [
+        ("x.css", "", ".a", {"color": "#fff"}),
+        ("x.css", "", ".b", {"background": "var(--color-surface, #000)"}),
+        ("x.css", "", ".c", {"border": "1px solid rgb(0 0 0)"}),
+        ("x.css", "", ".d", {"outline": "2px solid white"}),
+        ("x.css", "", ".e", {"color": "var(--brand-ink)"}),
+        ("x.css", "", ".ok", {"color": "var(--color-ink)", "border": "var(--stroke-min) solid"}),
+    ]
+    assert [line.split(":")[1].split()[0] for line in _unreadable_colors(probes)] == [
+        ".a",
+        ".b",
+        ".c",
+        ".d",
+        ".e",
+    ]
 
 
 @pytest.mark.parametrize("theme", ["clair", "sombre"])
@@ -185,28 +263,85 @@ def test_tout_aplat_vif_porte_sa_couleur_de_texte(rules: list) -> None:
 MARK_PROPS = ("outline", "outline-color", "box-shadow", "border", "border-color", "border-bottom")
 
 
-@pytest.mark.parametrize("theme", ["clair", "sombre"])
-def test_anneaux_et_marques_a_3_pour_1(rules: list, palettes: dict, theme: str) -> None:
-    palette = palettes[theme]
+BORDER_PROPS = tuple(p for p in MARK_PROPS if p.startswith("border")) + (
+    "border-top",
+    "border-left",
+    "border-right",
+    "border-left-color",
+    "border-inline",
+)
+# Filets de séparation : décor, jamais seul porteur d'un sens (1.4.11 ne les vise pas).
+DECORATIVE_BORDER_TOKENS = {"line"}
+# Bordures d'un encart dont le sens est dit par son titre : 1.4.11
+# ne vise pas la bordure d'un conteneur non interactif (couleur `warning` à 2,45:1 en clair).
+DECORATIVE_BORDERS = {
+    ".quiz-banner": "bandeau « quiz altéré » : le titre dit l'état",
+    ".quiz-explanation": "filet de l'explication du quiz, sous son titre",
+    ".notice-card.notice-warning": "carte d'avertissement : son titre (h3) porte le sens",
+}
+# Fond des volets et des cartes : là où sont posés les champs et boutons bordés sans fond propre.
+PAGE_GROUNDS = {"surface", "surface-raised"}
+TERMINAL_GROUNDS = {"terminal-bg", "ink-fill"}
+
+
+def _low_marks(rules: list, palette: dict[str, str]) -> list[str]:
+    """Marques non textuelles sous 3:1 sur leur fond.
+
+    Une bordure délimite l'élément sur ce qui l'entoure : elle se mesure sur le fond des volets
+    (ou du terminal), pas sur l'aplat qu'elle entoure.
+    """
     _, backgrounds, _ = _text_usage(rules)
     soft = {b for b in backgrounds if b not in VIVID and not b.startswith("terminal-")}
     low = set()
     for name, _, selector, decls in rules:
         terminal = name == "terminal.css" or "terminal" in selector or "on-ink" in selector
-        for prop in ("outline", "outline-color", "box-shadow"):
+        own = _first(decls.get("background", "") + decls.get("background-color", ""))
+        for prop in ("outline", "outline-color", "box-shadow", *BORDER_PROPS):
             mark = _first(decls.get(prop, ""))
             if not mark or mark.startswith("shadow"):
                 continue
-            grounds = (
-                {"terminal-bg", "ink-fill"}
-                if terminal or mark in {"focus-on-ink", "terminal-lit-ring"}
-                else soft
-            )
+            border = prop.startswith("border")
+            if border and (mark in DECORATIVE_BORDER_TOKENS or selector in DECORATIVE_BORDERS):
+                continue
+            if border and mark == own:
+                continue  # bordure fondue dans l'aplat : c'est l'aplat qui marque, pas elle
+            if terminal or mark in {"focus-on-ink", "terminal-lit-ring"}:
+                grounds = TERMINAL_GROUNDS
+            else:
+                grounds = PAGE_GROUNDS if border else soft
             for bg in grounds:
                 ratio = _ratio(palette[mark], palette[bg])
                 if ratio < 3:
-                    low.add(f"{selector} {mark}/{bg} {ratio:.2f}")
-    assert sorted(low) == []
+                    low.add(f"{selector} {prop} {mark}/{bg} {ratio:.2f}")
+    return sorted(low)
+
+
+@pytest.mark.parametrize("theme", ["clair", "sombre"])
+def test_anneaux_et_marques_a_3_pour_1(rules: list, palettes: dict, theme: str) -> None:
+    assert _low_marks(rules, palettes[theme]) == []
+
+
+def test_une_marque_en_bordure_sous_3_pour_1_est_relevee(palettes: dict) -> None:
+    probes = [
+        ("x.css", "", ".probe", {"border": "1px solid var(--color-warning)"}),
+        ("x.css", "", ".probe-2", {"border-left-color": "var(--color-terminal-accent)"}),
+        (
+            "x.css",
+            "",
+            ".probe-3",
+            {"border": "1px solid var(--color-line)", "background": "var(--color-surface)"},
+        ),
+        ("x.css", "", ".probe-4", {"outline": "2px solid var(--color-line)"}),
+        (
+            "x.css",
+            "",
+            ".probe-5",
+            {"border": "2px solid var(--color-button)", "background": "var(--color-button)"},
+        ),
+        ("x.css", "", ".probe-6", {"border": "1px solid var(--color-line-strong)"}),
+    ]
+    low = _low_marks(probes, palettes["clair"])
+    assert {line.split()[0] for line in low} == {".probe", ".probe-2", ".probe-4"}
 
 
 def test_anneau_de_focus_partout() -> None:
@@ -246,27 +381,78 @@ def test_toute_animation_est_coupee_par_le_mouvement_reduit() -> None:
 # --- réflexion à 400 % : 320 px CSS ----------------------------------------------------------
 
 COLUMN_PX = 296  # 320 px moins les marges de `main` à 640 px (12 px de chaque côté)
-NARROW = re.compile(r"@media \(max-width: (\d+)px\)")
+VIEWPORT_PX = 320
 # Boîtes qui défilent d'elles-mêmes (UX A-16 : graphe, diff, terminal, code) : largeur libre.
 SCROLL_BOXES = {
     ".code-main": "vue Code : 40 caractères au moins, défile dans son volet",
 }
+WIDTH_PROPS = ("width", "min-width", "flex-basis", "flex", "grid-template-columns")
 
 
-def _px(value: str, tokens: dict[str, str]) -> float:
-    """Plus grande longueur fixe de `value`, en px (0 si bornée par la fenêtre ou relative)."""
-    if re.search(r"\b(min|clamp)\(|%|vw|max-content|auto", value):
-        return 0.0
+def _split(value: str, sep: str) -> list[str]:
+    """Découpe `value` sur `sep` (espace ou virgule) hors des parenthèses."""
+    parts, depth, buf = [], 0, ""
+    for ch in value:
+        depth += (ch == "(") - (ch == ")")
+        if depth == 0 and (ch.isspace() if sep == " " else ch == sep):
+            parts.append(buf)
+            buf = ""
+        else:
+            buf += ch
+    parts.append(buf)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _floor_px(value: str) -> float:
+    """Largeur minimale imposée par une valeur, en px ; 0 si elle suit la place disponible."""
+    value = value.strip()
+    call = re.fullmatch(r"([a-z-]+)\((.*)\)", value, flags=re.S)
+    if call:
+        fn, args = call.group(1), _split(call.group(2), ",")
+        if fn == "min":
+            return min(_floor_px(a) for a in args)
+        if fn == "max":
+            return max(_floor_px(a) for a in args)
+        if fn in {"clamp", "minmax"}:
+            return _floor_px(args[0])  # plancher
+        if fn == "repeat":
+            count = int(args[0]) if args[0].isdigit() else 1  # auto-fill : une piste au moins
+            return count * sum(_floor_px(t) for t in _split(args[1], " "))
+        if fn == "calc":
+            inner = call.group(2)
+            if re.search(r"%|vw|vi\b|fr\b", inner):
+                return 0.0
+            return max((_floor_px(t) for t in re.findall(r"[\d.]+[a-z]+", inner)), default=0.0)
+        return 0.0  # fit-content(), etc. : suit le contenu, borné par le conteneur
+    unit = re.fullmatch(r"(\d+(?:\.\d+)?)(px|ch|r?em)", value)
+    if unit:
+        return float(unit.group(1)) * {"px": 1, "ch": 9.6, "em": 16, "rem": 16}[unit.group(2)]
+    return 0.0  # %, vw, fr, auto, nombres sans unité (flex-grow), mots-clés
+
+
+def _px(value: str, tokens: dict[str, str], prop: str = "width") -> float:
+    """Largeur minimale imposée par `prop: value` (pistes d'une grille additionnées)."""
 
     def resolve(match: re.Match[str]) -> str:
         return tokens.get(match.group(1), match.group(2) or "0")
 
     for _ in range(3):
         value = re.sub(r"var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)", resolve, value)
-    sizes = [float(n) for n in re.findall(r"(\d+(?:\.\d+)?)px", value)]
-    sizes += [float(n) * 9.6 for n in re.findall(r"(\d+(?:\.\d+)?)ch", value)]
-    sizes += [float(n) * 16 for n in re.findall(r"(\d+(?:\.\d+)?)r?em", value)]
-    return max(sizes, default=0.0)
+    value = re.sub(r"\[[^\]]*\]", " ", value)  # noms de lignes d'une grille
+    parts = _split(value, " ")
+    if prop == "grid-template-columns":
+        return sum(_floor_px(p) for p in parts)
+    return max((_floor_px(p) for p in parts), default=0.0)
+
+
+def _applies_at(media: str, width: int) -> bool:
+    """Le contexte `@media` s'applique-t-il à une fenêtre de `width` px ?"""
+    if re.search(r"\bprint\b", media):
+        return False
+    for bound, n in re.findall(r"\((max|min)-width:\s*(\d+)px\)", media):
+        if (bound == "max" and width > int(n)) or (bound == "min" and width < int(n)):
+            return False
+    return True
 
 
 def _tokens() -> dict[str, str]:
@@ -274,25 +460,68 @@ def _tokens() -> dict[str, str]:
     return dict(re.findall(r"--([a-z0-9-]+):\s*([^;]+);", root))
 
 
-def test_rien_ne_depasse_une_colonne_de_320_px(rules: list) -> None:
-    tokens = _tokens()
-    narrow = {
-        (s, prop)
-        for _, media, s, d in rules
-        if (m := NARROW.search(media)) and int(m.group(1)) >= 320
-        for prop in d
-    }
+def _too_wide(rules: list, tokens: dict[str, str]) -> list[str]:
+    """Largeurs imposées au-delà de la colonne à 320 px, après les remplacements applicables."""
+    live = [(i, r) for i, r in enumerate(rules) if _applies_at(r[1], VIEWPORT_PX)]
     too_wide = []
-    for name, media, selector, decls in rules:
-        if NARROW.search(media):
+    for i, (name, _, selector, decls) in live:
+        if selector in SCROLL_BOXES:
             continue
-        for prop in ("width", "min-width", "flex-basis", "flex", "grid-template-columns"):
-            if prop not in decls or _px(decls[prop], tokens) <= COLUMN_PX:
+        for prop in WIDTH_PROPS:
+            if prop not in decls or _px(decls[prop], tokens, prop) <= COLUMN_PX:
                 continue
-            if (selector, prop) in narrow or selector in SCROLL_BOXES:
+            # Le dernier mot revient à une règle plus loin de la même feuille, même sélecteur.
+            later = [
+                d[prop]
+                for j, (n, _, s, d) in live
+                if j > i and n == name and s == selector and prop in d
+            ]
+            if later and _px(later[-1], tokens, prop) <= COLUMN_PX:
                 continue
             too_wide.append(f"{name}: {selector} {prop}: {decls[prop]}")
-    assert too_wide == []
+    return too_wide
+
+
+def test_rien_ne_depasse_une_colonne_de_320_px(rules: list) -> None:
+    assert _too_wide(rules, _tokens()) == []
+
+
+def test_le_controle_de_largeur_releve_chaque_ecart() -> None:
+    tokens = {"wide": "400px"}
+    narrow = "@media (max-width: 640px)"
+    probes = [
+        ("x.css", "", ".grid-auto", {"grid-template-columns": "360px auto"}),
+        ("x.css", "", ".grid-repeat", {"grid-template-columns": "repeat(2, minmax(160px, 1fr))"}),
+        (
+            "x.css",
+            "",
+            ".grid-ok",
+            {"grid-template-columns": "repeat(auto-fill, minmax(200px, 1fr))"},
+        ),
+        ("x.css", "", ".min-ok", {"width": "min(360px, 100%)"}),
+        ("x.css", "", ".max", {"width": "max(360px, 50%)"}),
+        ("x.css", "", ".clamp", {"width": "clamp(320px, 50vw, 600px)"}),
+        ("x.css", "", ".token", {"min-width": "var(--wide)"}),
+        ("x.css", "", ".flex", {"flex": "0 0 300px"}),
+        ("x.css", "@media (max-width: 1279px)", ".wide-media", {"width": "400px"}),
+        ("x.css", "@media (min-width: 1280px)", ".desktop", {"width": "900px"}),
+        ("x.css", "", ".fixed", {"width": "400px"}),
+        ("x.css", narrow, ".fixed", {"width": "auto"}),
+        ("x.css", "", ".still", {"width": "400px"}),
+        ("x.css", narrow, ".still", {"width": "380px"}),
+    ]
+    found = [line.split()[1] for line in _too_wide(probes, tokens)]
+    assert found == [
+        ".grid-auto",
+        ".grid-repeat",
+        ".max",
+        ".clamp",
+        ".token",
+        ".flex",
+        ".wide-media",
+        ".still",
+        ".still",
+    ]
 
 
 # `nowrap` et `pre` : étiquettes courtes ou boîtes qui défilent ; le reste se replie.
@@ -339,28 +568,95 @@ INLINE_TARGETS = {
 FILLS_PARENT = {"chain-station-open": "hauteur du bandeau de la chaîne (44 px)"}
 
 
-def _button_classes() -> set[str]:
-    classes: set[str] = set()
-    for path in JS.glob("*.js"):
-        for found in re.findall(r'el\("button", "([^"]*)"', path.read_text(encoding="utf-8")):
-            classes.add(found.split()[0])
-    return classes
+TARGET_PX = 24
+# Où le front nomme les classes d'un bouton : `el("button", <expression>, …)`, l'option
+# `className: "…"` d'une fabrique (catalogue) et `button(libellé, "classe", …)` (vue Code).
+BUTTON_CALL = re.compile(r'el\("button",\s*')
+CLASS_OPTION = re.compile(r'className:\s*"([^"]+)"')
+CODE_BUTTON = re.compile(r'\bbutton\([^,()]+,\s*"([^"]+)"')
+
+
+def _class_argument(source: str, start: int) -> str:
+    """Expression du deuxième argument de `el("button", …)`, jusqu'à la virgule ou `)` finale."""
+    depth, quote, out = 0, "", ""
+    for ch in source[start:]:
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'`":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            break
+        out += ch
+    return out
+
+
+def _button_class_sets(source: str) -> set[frozenset[str]]:
+    """Chaque jeu de classes qu'un bouton peut porter (une branche de l'expression chacun)."""
+    literals = [
+        re.sub(r"\$\{[^}]*\}", " ", lit)
+        for m in BUTTON_CALL.finditer(source)
+        for groups in re.findall(
+            r'"([^"]*)"|\'([^\']*)\'|`([^`]*)`', _class_argument(source, m.end())
+        )
+        for lit in groups
+        if lit
+    ]
+    literals += CLASS_OPTION.findall(source) + CODE_BUTTON.findall(source)
+    # `is-${kind}` : fragment de classe incomplet, écarté ; la classe de base reste.
+    sets = (frozenset(c for c in lit.split() if not c.endswith("-")) for lit in literals)
+    return {s for s in sets if s}
+
+
+def _height_px(value: str, tokens: dict[str, str]) -> float:
+    for _ in range(3):
+        value = re.sub(r"var\(--([a-z0-9-]+)\)", lambda m: tokens.get(m.group(1), "0"), value)
+    return max((float(n) for n in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?)px", value)), default=0.0)
+
+
+def _small_targets(class_sets: set[frozenset[str]], rules: list, tokens: dict) -> list[str]:
+    def sized(cls: str) -> bool:
+        if cls in INLINE_TARGETS or cls in FILLS_PARENT:
+            return True
+        pattern = re.compile(r"\." + re.escape(cls) + r"(?![\w-])")
+        return any(
+            _height_px(d.get(prop, ""), tokens) >= TARGET_PX
+            for _, _, s, d in rules
+            if pattern.search(s)
+            for prop in ("min-height", "height")
+        )
+
+    return sorted(" ".join(sorted(s)) for s in class_sets if not any(sized(c) for c in s))
 
 
 def test_chaque_bouton_a_une_cible_de_24_px(rules: list) -> None:
-    sized_by = re.compile(
-        r"var\(--hit-target-(?:min|dense)\)|var\(--[a-z-]*height\)|\b(2[4-9]|[3-9]\d)px"
+    sets = set().union(
+        *(_button_class_sets(p.read_text(encoding="utf-8")) for p in JS.glob("*.js"))
     )
-    missing = []
-    for cls in sorted(_button_classes()):
-        if cls in INLINE_TARGETS or cls in FILLS_PARENT:
-            continue
-        pattern = re.compile(r"\." + re.escape(cls) + r"(?![\w-])")
-        heights = [
-            d.get("min-height", "") + d.get("height", "")
-            for _, _, s, d in rules
-            if pattern.search(s)
-        ]
-        if not any(sized_by.search(h) for h in heights):
-            missing.append(cls)
-    assert missing == []
+    assert frozenset({"btn", "btn-secondary"}) in sets  # repli de `catalogue.js` lu aussi
+    assert _small_targets(sets, rules, _tokens()) == []
+
+
+def test_le_controle_des_cibles_releve_un_bouton_trop_petit() -> None:
+    js = """
+el("button", flag ? "probe-a" : `probe-b${x ? " is-on" : ""}`, { type: "button" });
+el("button", extra.className || "probe-c", {});
+make({ className: "probe-d" });
+button("Libellé", "probe-e", () => go());
+"""
+    sets = _button_class_sets(js)
+    # État ajouté dans un gabarit (`${x ? " is-on" : ""}`) : la classe de base suffit.
+    assert sets == {frozenset({c}) for c in ("probe-a", "probe-b", "probe-c", "probe-d", "probe-e")}
+    tokens = {"badge-height": "22px", "hit-target-dense": "24px"}
+    rules = [
+        ("x.css", "", ".probe-a", {"min-height": "var(--hit-target-dense)"}),
+        ("x.css", "", ".probe-b", {"min-height": "var(--badge-height)"}),
+        ("x.css", "", ".probe-c", {"height": "20px"}),
+        ("x.css", "", ".probe-d", {"min-height": "28px"}),
+    ]
+    assert _small_targets(sets, rules, tokens) == ["probe-b", "probe-c", "probe-e"]

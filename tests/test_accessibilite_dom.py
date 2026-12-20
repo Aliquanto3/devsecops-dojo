@@ -173,6 +173,7 @@ PAGES = [
 ]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(("path", "title"), PAGES)
 def test_pages_annexes_sans_ecart_aria(tmp_path: Path, server: dict, path: str, title: str) -> None:
     out = _page(
@@ -193,6 +194,7 @@ report.current = $$("#surfaces a").filter((a) => a.getAttribute("aria-current") 
     assert out["current"] == [out["title"]]
 
 
+@pytest.mark.slow
 def test_espace_de_travail_sans_ecart_aria(tmp_path: Path, server: dict) -> None:
     out = _page(
         tmp_path,
@@ -215,6 +217,7 @@ report.live = $$('[role="status"], [role="alert"], [role="log"], [aria-live]').m
     assert order[-1] == "Commande git"
 
 
+@pytest.mark.slow
 def test_etats_ouverts_sans_ecart_aria(tmp_path: Path, server: dict) -> None:
     """Menu Affichage ouvert, aperçu du rapport ouvert : les surfaces dépliées passent aussi."""
     out = _page(

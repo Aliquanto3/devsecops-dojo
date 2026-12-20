@@ -69,6 +69,7 @@ main.is-workspace {
   grid-column: 1 / -1;
   display: flex;
   align-items: stretch;
+  position: relative;
   min-height: var(--chain-band-height);
   background: var(--color-surface-raised);
   border-radius: var(--radius-sm);
@@ -118,10 +119,6 @@ main.is-workspace {
 }
 
 /* Carte de la chaîne (Story 9.2) : posée par-dessus les vues, sous le bandeau, sans les déplacer. */
-.chain-band {
-  position: relative;
-}
-
 .chain-station-open,
 .chain-map-toggle {
   display: inline-flex;
@@ -1190,19 +1187,19 @@ main.is-workspace {
   font-weight: 600;
 }
 
-.designate-list-empty,
-.sha-preview {
+.designate-list-empty {
   margin: 0;
   padding: var(--space-2) var(--space-3);
 }
 
-.sha-preview:empty {
-  display: none;
-}
-
 .sha-preview {
+  margin: 0;
   padding: 0;
   font-family: var(--font-family-code);
+}
+
+.sha-preview:empty {
+  display: none;
 }
 
 /* --- « Ce qui l'aurait bloqué » : encart de fin de scénario B (Story 5.9) --- */
