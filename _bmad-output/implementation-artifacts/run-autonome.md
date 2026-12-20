@@ -17,16 +17,21 @@ Plafond global : 5 agents actifs à la fois sous Windows (développement, revue 
 
 ## Préalable C1 (humaine) : UX et architecture de la Station 4
 
-L'Epic 10 l'exige avant 10.2 à 10.5 (epics.md l. 2352) et rien n'est écrit à ce jour :
-- `EXPERIENCE.md` l. 396 et question ouverte 1 : « Le flow de la Station 4 · Livraison reste à écrire » ; parcours UJ-5 absent.
-- `ARCHITECTURE-SPINE.md`, section Deferred (l. 449) : forme de l'artefact, mécanisme de « servir » staging et prod simulée, schéma `deliveries` de `github.json`.
+**Livré le 2026-12-20** en session supervisée avec Anaël (commit `304bad7`) :
+- UX : `EXPERIENCE.md` > Livraison réécrite, Flow 6 (UJ-5), question ouverte 1 fermée ; `DESIGN.md` > Livraison (onglets, `build-artifact`, `env-card`, `promotion-gate`, confirmation du rollback), jeton `warning-rule`.
+- Spine : **AD-21** (artefact, sonde, schéma `deliveries`, migration 1 → 2, tag publié immuable), amendements d'AD-2, AD-5 à AD-9, AD-17 et AD-20 ; Deferred levé.
+- `epics.md` : critères de 10.2 à 10.5 précisés (barrières en kebab-case, `success-soft` au lieu d'`accent-soft` pour le gate approuvé, conforme à DESIGN.md).
 
-Sujets relevés pendant le run, à trancher dans C1 :
-- Bordures `warning` du thème clair à 2,45:1 (`.quiz-banner`, `.quiz-explanation`, `.notice-card.notice-warning`), exemptées comme décoratives par 12.3 : garder ou foncer le jeton (audit manuel).
-- `git tag -f` puis `git push -f` réécrit une version déjà publiée sans refus (revue 10.1, constats 3 et 4) : refuser avec explication, ou en faire le défaut d'un scénario de la Station 4 ?
-- Première vraie migration de `github.json` (schéma `deliveries`) : suivre la section « Pour l'Epic 10 » de la fiche 12.2 ; prévoir une copie de sauvegarde avant la première écriture migrée.
+Décisions de produit d'Anaël (les quatre premières en UX, les trois dernières sur les sujets relevés pendant le run) :
+1. « Servir » = **sonde de santé réelle** : après chaque déploiement, promotion ou rollback, la version servie est exécutée (`python -P -m inventory.health`, roue sur `PYTHONPATH`, `INVENTORY_ENV`) ; aucun serveur ni port.
+2. **Concordance** de la version du projet (`pyproject.toml`) et du tag : sinon le build est refusé, avec son explication.
+3. **Promotion à deux conditions** : approbation de livraison (1, quatre yeux) et sonde de staging qui répond. La version défaillante du scénario rollback passe staging et casse en prod.
+4. **Un seul rollback**, puis bouton inactif avec sa raison ; la version quittée est « retirée ».
+5. **Tag publié immuable** : `pre-receive` refuse la réécriture (`git push -f`) ou la suppression d'un tag déjà sur `origin`, avec explication (dans 10.2).
+6. **Sauvegarde avant migration** : seulement pour `progress.json`, à sa première migration (rien en v0.3) ; `github.json` se reconstruit par « Recommencer ».
+7. **Jeton `warning` du thème clair foncé** à `#B45F06` (3,95:1) : il ne sert qu'aux trois bordures ; l'exemption de 12.3 tombe (correctif C3).
 
-C1 se fait en session supervisée avec Anaël (Opus, `bmad-ux` en mise à jour puis `bmad-architecture` en mise à jour), hors du run. Le run démarre sans l'attendre sur les stories qui n'en dépendent pas (V0, V1), puis s'arrête proprement si C1 n'est pas fait. Ligne `décision` au journal quand C1 est livré, avec les commits.
+Choix techniques (décision de l'orchestrateur de C1, consignés dans AD-21) : artefact = roue `uv build --wheel --offline` (backend `uv_build` intégré à uv, reproductible, rien à télécharger, vérifié le 2026-12-20 avec uv 0.12.23 et un cache vide) ; `[build-system]` ajouté aux deux gabarits sans changer leur `uv.lock` (vérifié), donc empreintes de référence à régénérer sur les trois OS dans 10.2 ; une montée de version d'un scénario réécrit aussi la version d'`inventory` dans `uv.lock`.
 
 ## Règles
 
@@ -56,7 +61,8 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 - `barrier_id` en kebab-case, comme ceux de `content/chain.yaml` et des scénarios (`secret-scan`, `lint`, `tests`, `coverage`, `review`, `protection`, `static-analysis`, `dependencies`) : la Station 4 prend `tag-semver`, `delivery-approval`, `rollback` (epics.md écrit `tag_semver` et `delivery_approval` : décision technique de l'orchestrateur du 2026-12-20, pour garder une seule convention). `content/barriers.yaml` décrit les 11 : les neuf de l'addendum plus `lint` et `tests`, déjà cités.
 - `content/barriers.yaml` (11.1) décrit les barrières (risque, preuve, correspondances) ; `content/chain.yaml` reste la seule source « station livrée » et n'y fait que référencer des `barrier_id`. Aucune description en double.
 - `element_id` : `tag:<nom>`, `env:<staging|prod>`, `barrier:<id>` (AD-2).
-- Ops de setup `tag` et `approve_delivery` : créées par la première story qui en a besoin (10.3 pour `approve_delivery`, 11.3 pour `tag` : 10.1 ne l'a pas créée), réutilisées ensuite.
+- Ops de setup de livraison (AD-21, révisé par C1) : `tag` et `build_release` créées par 10.2, `deploy_release` et `approve_delivery` par 10.3 ; 10.4 et 11.3 les réutilisent. Type d'étape `delivery_state` créé par 10.3.
+- Livraison (AD-21) : intentions `delivery_build`, `delivery_deploy`, `delivery_promote`, `delivery_request_approval`, `delivery_rollback{env}` ; `kind` `delivery_updated` ; `element_id` `artifact:<tag>`, `approval:<tag>:<n>` ; `content/delivery.yaml` (argv du build et de la sonde) ; `github.json` en `schema_version` 2 (clé `deliveries`), migration `_migrate_1_to_2` dans 10.2 ; `artifacts/<tag>/` écrit par `github_sim` seul.
 - Étape `rssi_question` (11.2) : `choice_id` dans `answer_submit{slots, step_id}`, case `proof` de désignation ; schéma YAML dans la fiche 11.2, section « Pour 11.3 ».
 - Chargeur des barrières (11.1) : `devsecops_dojo.barriers` (`read_barriers` strict, `load_barriers` tolérant, `barrier_ids`). Fiche (11.4) : page `/fiche` (v0.3), `/api/fiche`, `/api/fiche/export?format=html|csv`.
 - Migrations (12.2) : `contracts/migrations.py` (`migrate`, `check_registry`), registre `MIGRATIONS` par propriétaire ; lecture et écriture des fichiers d'état par `wsfs.read_bytes_retrying` / `replace_retrying` (C2).
@@ -64,8 +70,8 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : run en pause propre (2026-12-20). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, reste en `review` pour l'audit manuel). Plus rien de faisable sans Anaël : la suite (10.2 à 10.5, 11.3, 11.5) attend C1.
-- **Plan des vagues restantes** : après C1, V2 (10.2) → V3 (10.3) → V4 (10.4 · 11.3) → V5 (10.5) → V7 (11.5, release v0.3.0 avec accord d'Anaël). À la reprise : `git worktree prune`, relire « Sujets relevés pendant le run » (C1) et les reports des fiches 10.1, 11.2 (alias de checks pour 11.3), 12.2 (« Pour l'Epic 10 »).
+- **Intention courante** : C1 livré le 2026-12-20 (`304bad7`) ; run prêt à reprendre à V2. Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, reste en `review` pour l'audit manuel).
+- **Plan des vagues restantes** : V2 (10.2 · C3) → V3 (10.3) → V4 (10.4 · 11.3) → V5 (10.5) → V7 (11.5, release v0.3.0 avec accord d'Anaël). À la reprise : `git worktree prune`, relire la section « Préalable C1 » (décisions), AD-21 du spine et les reports des fiches 10.1, 11.2 (alias de checks pour 11.3), 12.2 (« Pour l'Epic 10 »). C3 se fait avant l'audit manuel de 12.3 (Anaël y verra les bordures foncées).
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
 
@@ -78,7 +84,7 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 | V0 | 10.1 · 11.1 ★ · 12.2 ★ | — | 10.1 `content/terminal-allowlist.yaml`, `terminal/`, `gitio/`, graphe (`web/static/js`), `evidence_seen` ; 11.1 `content/barriers.yaml`, lint de contenu (`scenarios/`) ; 12.2 mécanisme de migration (`engine/runfile.py`, `progress/`, lecture de `github.json`), fixtures v0.1 et v0.2 |
 | V1 | 11.2 ★ · 11.4 | 11.2 ← 11.1 ; 11.4 ← 11.1 | 11.2 type d'étape `rssi_question`, `engine/designation.py`, panneau de scénario (`web/static/js`) ; 11.4 `progress/` (exports Jinja2), page Fiche, lien d'en-tête (`web/shell.py`) |
 | V1 (correctif) | C2 | — | lecture et écriture des fichiers d'état robustes sous Windows (`wsfs`, `engine/runfile.py`, `github_sim/`, `progress/`) |
-| V2 | 10.2 ★ | 10.2 ← C1, 10.1 | `github_sim/` (schéma `deliveries`), `toolrun/` (build), onglet Livraison de la vue Distant + PR |
+| V2 | 10.2 ★ · C3 | 10.2 ← C1, 10.1 ; C3 ← C1 | 10.2 `contracts/github.py` (v2), `github_sim/` (`deliveries`, migration), `ci/` et `toolrun/` (build), `hooks/` (tag publié), gabarits (`[build-system]`), `content/delivery.yaml`, empreintes, onglet Livraison de la vue Distant + PR ; C3 `web/static/css/tokens.css` (`--color-warning` clair à `#B45F06`, deux endroits) et retrait de l'exemption des bordures warning dans le contrôle d'accessibilité de 12.3 |
 | V3 | 10.3 | 10.3 ← 10.2 | `github_sim/` (environnements, approbation), `env-card`, `promotion-gate`, instantanés (AD-6), op `approve_delivery` |
 | V4 | 10.4 · 11.3 | 10.4 ← 10.3 ; 11.3 ← 11.2, 10.3 | 10.4 rollback (`env-card`, `button-danger`), scénario « version défaillante » ; 11.3 scénario « Entretien RSSI », section « Savoir en parler » du catalogue, ops `tag` / `approve_delivery` réutilisées |
 | V5 | 10.5 | 10.5 ← 10.4, 11.3 | scénarios Station 4 dans les deux parcours, `content/chain.yaml`, bandeau, carte, catalogue, empreintes |
@@ -169,3 +175,4 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 12:57 · 12.3 (mixte) · fusion · main vérifié ; story en review, attente humaine (audit manuel NVDA et navigateur, section « Audit manuel d'Anaël » de la fiche) · 4f05cea
 - 2026-12-20 12:57 · — · arrêt propre · plus rien de faisable sans Anaël ; 10.2 à 10.5, 11.3, 11.5 attendent C1 ; aucun agent actif ; worktrees gardés jusqu'à la fin du run · —
 - 2026-12-20 13:13 · main · CI · verte sur les trois OS après la fusion de 12.3 · d0717b1
+- 2026-12-20 19:44 · C1 · décision · C1 livré avec Anaël : flow UX de la Station 4 et UJ-5, AD-21 (roue uv build hors ligne, sonde, deliveries, migration 1 → 2), critères de 10.2 à 10.5 ; tranchés : tag publié refusé (10.2), sauvegarde de progress.json seulement, jeton warning clair foncé (correctif C3 ajouté en V2) ; run prêt à reprendre à V2 · 304bad7
