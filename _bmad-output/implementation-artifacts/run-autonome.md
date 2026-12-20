@@ -179,3 +179,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 19:47 · — · reprise · V2 : worktree prune fait ; fiches 10.2 ★ (`10-2-construire-la-version-taguée.md`, AD-21 prévaut sur la recette « list » de la fiche 12.2) et C3 (`c3-jeton-warning-clair.md`) écrites · —
 - 2026-12-20 19:47 · 10.2 · dev · lancé (dev-story Opus, worktree) · —
 - 2026-12-20 19:47 · C3 · dev · lancé (dev-story Sonnet, worktree) · —
+- 2026-12-20 19:52 · C3 · dev · fini (warning clair #B45F06 : 4,31 sur surface, 4,58 sur surface-raised, 3,95 sur warning-soft ; DECORATIVE_BORDERS retiré ; seul usage : 3 bordures) · 56b82ee
+- 2026-12-20 19:53 · C3 · décision · paire on-vivid/warning (4,5) de test_shell_ui.py devenue sans objet (jeton plus jamais en fond), remplacée par 3 paires de bordure à 3:1 (orchestrateur, technique) ; 71 ciblés verts · b92ab72
+- 2026-12-20 19:53 · C3 · second-avis · lancé (Haiku) · b92ab72
