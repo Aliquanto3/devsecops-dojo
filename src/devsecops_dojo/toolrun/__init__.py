@@ -632,6 +632,24 @@ def spawn_module(
     return procs.spawn([python, "-m", module, *args], env=env, cwd=cwd, timeout=timeout)
 
 
+def spawn_python(
+    venv: Path,
+    args: Sequence[str],
+    *,
+    env: Mapping[str, str],
+    cwd: Path | None = None,
+    timeout: float = 60.0,
+    platform: str = sys.platform,
+) -> procs.Handle:
+    """Lance `python <args>` avec l'interpréteur de `venv`, sans attendre (sonde de livraison,
+    AD-21) : sortie au fil de l'eau, délai, arrêt d'arbre. `env` est explicite. Lève `OSError`
+    si l'environnement manque ou si le processus ne démarre pas."""
+    python = venv_python(venv, platform)
+    if python is None:
+        raise FileNotFoundError(f"l'environnement d'exercice est absent ({venv})")
+    return procs.spawn([python, *args], env=env, cwd=cwd, timeout=timeout)
+
+
 def open_in_default_editor(path: Path) -> None:
     """Ouvre un fichier de l'espace dans l'éditeur par défaut du système (AD-17 `open_external`)."""
     procs.open_path(path)

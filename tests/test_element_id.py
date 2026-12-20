@@ -31,6 +31,8 @@ FORMS: list[tuple[str, tuple[str, ...]]] = [
     ("env", ("staging",)),
     ("env", ("prod",)),
     ("artifact", ("v1.2.0",)),
+    ("approval", ("v1.2.0", "1")),
+    ("approval", ("v1.2.0-rc.1+b5", "12")),
 ]
 
 
@@ -60,6 +62,8 @@ def test_aller_retour_exact(kind: str, segments: tuple[str, ...]) -> None:
         ("pr", ("0",)),
         ("check", ("1", "job", "abc")),
         ("env", ("dev",)),
+        ("approval", ("v1.2.0", "0")),
+        ("approval", ("v1.2.0",)),
         ("inconnu", ("x",)),
     ],
 )

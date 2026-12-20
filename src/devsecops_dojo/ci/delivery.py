@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,12 @@ from devsecops_dojo import github_sim, toolrun, wsfs
 from devsecops_dojo.ci import NOT_YOUR_CODE, _tokens_in, bound_output, discard_tree, expand
 from devsecops_dojo.config import Settings
 from devsecops_dojo.contracts import AppError
-from devsecops_dojo.contracts.github import BuildState, Release
+from devsecops_dojo.contracts.github import (
+    BuildState,
+    EnvName,
+    ProbeState,
+    Release,
+)
 from devsecops_dojo.gitio import Git, GitError
 from devsecops_dojo.wsfs import Layout
 
@@ -225,7 +231,144 @@ def build_release(
     return release, result
 
 
+# --- Sonde (10.3) ---------------------------------------------------------------------------
+
+PROBE_TOOL = "python"
+ENV_VARIABLE = "INVENTORY_ENV"
+"""Variable que lit la sonde de l'application d'exercice : `staging` ou `prod`."""
+
+
+@dataclass
+class ProbeResult:
+    """Résultat d'une sonde : état, sortie verbatim, durée."""
+
+    state: ProbeState
+    output: str = ""
+    duration_ms: int = 0
+    exit_code: int | None = None
+    interrupted: bool = False
+
+
+def probe_environment(settings: Settings, wheel: Path, env: EnvName) -> dict[str, str]:
+    """Environnement de la sonde : celui d'AD-12 (hors ligne), `PYTHONPATH` sur la roue servie
+    (importée depuis le zip) et `INVENTORY_ENV`."""
+    environment = toolrun.offline_environment(settings)
+    environment["PYTHONPATH"] = str(wheel)
+    environment[ENV_VARIABLE] = env
+    environment["NO_COLOR"] = "1"
+    return environment
+
+
+def run_probe(
+    layout: Layout,
+    settings: Settings,
+    spec: Delivery,
+    env: EnvName,
+    wheel: Path,
+    *,
+    on_start: Callable[[Any], None] | None = None,
+) -> ProbeResult:
+    """Lance l'argv de sonde avec le Python de `cache/venv/` : code 0 `success`, autre code
+    `failure` ; outil absent, délai dépassé ou interruption `error`. Rien ne reste lancé : le
+    processus est attendu, et son arbre arrêté au délai (`procs`)."""
+    started = time.monotonic()
+
+    def elapsed() -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    venv = toolrun.venv_dir(layout.root)
+    try:
+        if toolrun.venv_python(venv) is None:
+            synced = toolrun.sync_environment(layout.repo, venv, settings, on_start=on_start)
+            if not synced.ok:
+                why = synced.error or synced.stderr.strip()[-300:] or "uv sync a échoué"
+                return ProbeResult(
+                    "error",
+                    f"L'environnement d'exercice n'a pas pu être créé ({why}). {NOT_YOUR_CODE}",
+                    elapsed(),
+                )
+        handle = toolrun.spawn_python(
+            venv,
+            spec.probe.argv,
+            env=probe_environment(settings, wheel, env),
+            cwd=wheel.parent,
+            timeout=settings.delivery_probe_timeout_s,
+        )
+    except OSError as exc:
+        why = f"n'a pas démarré ({type(exc).__name__})"
+        return ProbeResult("error", f"{PROBE_TOOL} {why}. {NOT_YOUR_CODE}", elapsed())
+    if on_start is not None:
+        on_start(handle)
+    result = toolrun.collect(handle)
+    output = bound_output(result.stdout + result.stderr)
+    if handle.interrupted:
+        return ProbeResult(
+            "error", f"{output}\nSonde interrompue.".strip(), elapsed(), interrupted=True
+        )
+    if result.timed_out or result.returncode is None:
+        delay = f"{settings.delivery_probe_timeout_s:g}"
+        text = f"La sonde n'a pas fini en {delay} s et a été arrêtée. {NOT_YOUR_CODE}"
+        return ProbeResult("error", f"{output}\n{text}".strip(), elapsed())
+    state: ProbeState = "success" if result.returncode == 0 else "failure"
+    return ProbeResult(state, output, elapsed(), result.returncode)
+
+
+def serve_release(
+    layout: Layout,
+    settings: Settings,
+    tag: str,
+    action: Literal["deploy", "promote"],
+    *,
+    on_start: Callable[[Any], None] | None = None,
+    on_served: Callable[[EnvName], None] | None = None,
+) -> tuple[EnvName, ProbeResult]:
+    """Déploie `tag` en staging (`deploy`) ou le promeut vers la prod simulée (`promote`), puis
+    lance la sonde (intentions `delivery_deploy` et `delivery_promote`, op `deploy_release`).
+
+    `github_sim` refuse d'abord (`GithubSimError`, rien n'est écrit) ; sinon il écrit la version
+    servie (`on_served`), la sonde tourne, et `github_sim` écrit son résultat."""
+    env: EnvName = "staging" if action == "deploy" else "prod"
+    if action == "deploy":
+        github_sim.deploy(layout, tag)
+    else:
+        github_sim.promote(layout, tag)
+    if on_served is not None:
+        on_served(env)
+    try:
+        release = github_sim.load(layout).deliveries.release(tag)
+        artifact = release.artifact if release is not None else None
+        try:
+            spec = load_delivery(settings)
+        except DeliveryError as error:
+            result = ProbeResult("error", f"{error.cause_text} {NOT_YOUR_CODE}")
+        else:
+            if artifact is None:
+                result = ProbeResult("error", f"Aucune roue à servir pour {tag}. {NOT_YOUR_CODE}")
+            else:
+                wheel = layout.root / artifact.path
+                result = run_probe(layout, settings, spec, env, wheel, on_start=on_start)
+        github_sim.record_probe(
+            layout,
+            env,
+            tag,
+            result.state,
+            output=result.output,
+            duration_ms=result.duration_ms,
+        )
+    except BaseException:
+        # Exception imprévue : la version servie ne reste pas sans verdict de sonde.
+        try:
+            github_sim.record_probe(
+                layout, env, tag, "error", output=f"Sonde interrompue. {NOT_YOUR_CODE}"
+            )
+        except Exception:  # noqa: BLE001 - l'exception d'origine prime
+            pass
+        raise
+    return env, result
+
+
 __all__ = [
+    "ProbeResult",
     "BuildResult",
     "BuildSpec",
     "Delivery",
@@ -237,5 +380,8 @@ __all__ = [
     "discard_build",
     "load_delivery",
     "prepare_build_tree",
+    "probe_environment",
     "run_build",
+    "run_probe",
+    "serve_release",
 ]

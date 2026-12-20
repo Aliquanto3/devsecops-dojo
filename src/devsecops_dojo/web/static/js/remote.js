@@ -11,6 +11,12 @@
 // Onglets « PR » et « Livraison » (story 10.2, AD-21) : l'onglet Livraison n'existe que si le serveur
 // le dit (`delivery_tab`). Il liste les versions taguées (`tag:<nom>`) et leur `build-artifact`
 // (`artifact:<tag>`) ; « Construire la version taguée » envoie `delivery_build{tag}`.
+//
+// Story 10.3 : sous les lignes de version, `env-card` Staging (`env:staging`), `promotion-gate` et
+// `review-log` de la livraison (`approval:<tag>:<n>`), `env-card` Prod simulée (`env:prod`). Le front
+// ne calcule rien : la promotion, ses raisons et le refus annoncé viennent de `remote.delivery`.
+// « Déployer en staging » envoie `delivery_deploy`, le gate `delivery_promote`, « Demander
+// l'approbation » `delivery_request_approval` ; aucun bouton n'approuve.
 import { bindAction } from "./actions.js";
 import { markCorrection } from "./correction.js";
 import { designationFor, flagByKind } from "./designation.js";
@@ -58,6 +64,15 @@ export const BUILD_TOOL = "uv build";
 export const RUNNING_TEXT = "En cours";
 export const BUILDING_TEXT = "Une construction est déjà en cours.";
 export const BUILD_GLYPHS = { success: "✓", failure: "✗", error: "⚠", running: "" };
+export const DEPLOY_LABEL = "Déployer en staging";
+export const REQUEST_APPROVAL_LABEL = "Demander l'approbation";
+export const PROBE_LABEL = "Sonde";
+export const PROBE_TOOL = "inventory.health";
+export const GATE_TITLE = "Promotion vers la prod simulée";
+export const GATE_BLOCKED_TITLE = "Pourquoi la promotion est bloquée";
+export const DELIVERY_REVIEW_TITLE = "Approbation de livraison";
+export const NO_APPROVAL_TEXT = "Aucune approbation pour l'instant.";
+export const ARROW = "→";
 
 /** Chronomètre d'un build en cours : « 8 s », « 1 min 05 s ». */
 export function elapsedText(ms) {
@@ -476,7 +491,7 @@ export function buildArtifact(artifact, opts = { expanded: new Set(), busy: fals
   if (artifact.tool_error_text) card.append(text("p", "check-tool-error", artifact.tool_error_text));
   const key = `build:${artifact.tag}`;
   const open = Boolean(artifact.output_text) && opts.expanded.has(key);
-  if (artifact.output_text || artifact.can_rebuild) {
+  if (artifact.output_text || artifact.can_rebuild || artifact.can_deploy) {
     const actions = el("div", "check-actions");
     card.append(actions);
     if (artifact.output_text) {
@@ -490,6 +505,17 @@ export function buildArtifact(artifact, opts = { expanded: new Set(), busy: fals
       });
       toggle.textContent = open ? HIDE_OUTPUT_LABEL : SHOW_OUTPUT_LABEL;
       actions.append(toggle);
+    }
+    if (artifact.can_deploy) {
+      const deploy = el("button", "btn btn-secondary btn-small", {
+        type: "button",
+        "data-action": "delivery-deploy",
+        "data-tag": artifact.tag,
+        "data-key": `deploy:${artifact.tag}`,
+      });
+      deploy.textContent = DEPLOY_LABEL;
+      actions.append(deploy); // dans le DOM d'abord : la raison d'un bouton inactif se place après lui
+      bindAction(deploy, opts.busy ? BUSY_TEXT : null);
     }
     if (artifact.can_rebuild) {
       const again = el("button", "btn btn-secondary btn-small", {
@@ -555,6 +581,165 @@ export function buildRelease(row, opts) {
   return item;
 }
 
+// --- env-card, promotion-gate, review-log de la livraison (story 10.3) ---------------------------
+
+/** Bloc de sortie de la sonde (`tool-output`), déplié par « Voir la sortie ». */
+function buildProbeOutput(card, probe) {
+  const block = el("div", "tool-output env-output", {
+    role: "group",
+    tabindex: "-1",
+    "data-roving": true,
+    "aria-label": TOOL_OUTPUT_LABEL(PROBE_TOOL),
+  });
+  block.id = `env-out-${card.env}`;
+  const label = text("span", "tool-output-label", PROBE_TOOL);
+  label.setAttribute("aria-hidden", "true");
+  const body = el("pre", "tool-output-text", { lang: "en" });
+  body.textContent = probe.output_text || NO_OUTPUT_TEXT;
+  block.append(label, body);
+  return block;
+}
+
+/** `env-card` : titre, version servie en code (ou « Aucune version servie »), ligne de sonde. */
+export function buildEnvCard(card, opts) {
+  const section = el("section", `env-card is-${card.env}`, {
+    "aria-labelledby": `env-title-${card.env}`,
+    "data-env": card.env,
+  });
+  const title = el("h4", "env-title");
+  title.id = `env-title-${card.env}`;
+  const pick = selectable("button", "env-pick", card.element_id, card.a11y_name_text);
+  pick.append(dot(), text("span", "env-name", card.title_text));
+  title.append(pick);
+  section.append(title);
+  if (card.serving) section.append(text("code", "env-serving", card.serving));
+  else section.append(text("p", "env-none", card.serving_text));
+  const probe = card.probe;
+  if (!probe) return section;
+  const row = el("div", `env-probe is-${probe.state}`, { "data-probe": card.env });
+  const glyph = el("span", "check-glyph");
+  glyph.setAttribute("aria-hidden", "true");
+  glyph.textContent = BUILD_GLYPHS[probe.state] || "";
+  const words = text("span", "env-probe-words");
+  words.append(text("span", "env-probe-label", PROBE_LABEL), " ", glyph, " ", text("span", "check-state", probe.state_text));
+  row.append(words);
+  if (probe.duration_text) row.append(text("span", "check-duration", probe.duration_text));
+  section.append(row);
+  const key = `env:${card.env}`;
+  const open = opts.expanded.has(key);
+  const actions = el("div", "check-actions");
+  const toggle = el("button", "btn btn-secondary btn-small", {
+    type: "button",
+    "data-action": "toggle-env-output",
+    "data-env": card.env,
+    "data-key": `env-toggle:${card.env}`,
+    "aria-expanded": String(open),
+    "aria-controls": `env-out-${card.env}`,
+  });
+  toggle.textContent = open ? HIDE_OUTPUT_LABEL : SHOW_OUTPUT_LABEL;
+  actions.append(toggle);
+  section.append(actions);
+  if (open) section.append(buildProbeOutput(card, probe));
+  return section;
+}
+
+/** `promotion-gate` : le bouton de promotion, ses raisons (liens) ou l'approbation acquise. */
+export function buildGate(gate, busy) {
+  const blocked = !gate.mergeable;
+  const section = el("section", `promotion-gate${blocked ? " merge-blocked" : " is-open"}`, {
+    "aria-label": GATE_TITLE,
+    "data-gate": gate.tag || "none",
+  });
+  const arrow = text("span", "gate-arrow", ARROW);
+  arrow.setAttribute("aria-hidden", "true");
+  section.append(arrow);
+  if (!blocked) section.append(text("p", "gate-open", gate.open_text));
+  const button = el("button", "btn btn-primary", {
+    type: "button",
+    "data-action": "delivery-promote",
+    "data-tag": gate.tag,
+    "data-key": "promote",
+  });
+  button.textContent = gate.label_text;
+  section.append(button); // dans le DOM d'abord : la raison d'un bouton inactif se place après lui
+  if (!blocked) {
+    bindAction(button, busy ? BUSY_TEXT : null);
+    return section;
+  }
+  // Bloqué : le bouton reste focalisable (aria-disabled, pas disabled) ; son clic annonce le refus.
+  button.setAttribute("aria-disabled", "true");
+  button.setAttribute("data-refusal", gate.refusal_text);
+  const list = el("ul", "merge-reasons", { "aria-label": GATE_BLOCKED_TITLE });
+  list.id = "gate-reasons";
+  button.setAttribute("aria-describedby", list.id);
+  for (const reason of gate.reasons) {
+    const item = el("li", "merge-reason");
+    const pick = el("button", "merge-reason-link", {
+      type: "button",
+      "data-link": reason.element_id,
+      "data-key": `gate-reason:${reason.element_id}`,
+      "aria-pressed": "false",
+    });
+    pick.append(dot(), text("span", "reason-text", reason.text));
+    item.append(pick);
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+/** `review-log` de la livraison : compteur, « Demander l'approbation », une entrée par événement. */
+export function buildDeliveryReview(log, busy) {
+  const section = el("section", "review-log delivery-log", { "aria-label": DELIVERY_REVIEW_TITLE });
+  const head = el("div", "review-head");
+  head.append(text("h4", "review-title", DELIVERY_REVIEW_TITLE));
+  if (log.counter_text) {
+    const counter = el("p", "review-counter");
+    counter.append(text("span", "number", log.counter_text), " ", text("span", "review-required", log.required_text));
+    head.append(counter);
+  }
+  if (log.can_request) {
+    const ask = el("button", "btn btn-secondary", {
+      type: "button",
+      "data-action": "delivery-request-approval",
+      "data-tag": log.tag,
+      "data-key": `request-approval:${log.tag}`,
+    });
+    ask.textContent = REQUEST_APPROVAL_LABEL;
+    head.append(ask);
+    bindAction(ask, busy ? BUSY_TEXT : null);
+  }
+  section.append(head);
+  if (log.entries.length === 0) {
+    section.append(text("p", "review-none", NO_APPROVAL_TEXT));
+    return section;
+  }
+  const list = el("ol", "review-entries");
+  for (const entry of log.entries) {
+    const item = el("li", `review-entry is-${entry.state}`);
+    const pick = selectable("button", "review-pick", entry.element_id, entry.a11y_name_text);
+    const mark = text("span", "review-mark", REVIEW_MARKS[entry.state] || "•");
+    mark.setAttribute("aria-hidden", "true");
+    pick.append(dot(), mark, text("span", "review-author", entry.author), text("span", "review-action", entry.action_text));
+    if (entry.time_text) pick.append(text("span", "review-time", entry.time_text));
+    if (entry.body_text) pick.append(text("span", "review-body", entry.body_text));
+    item.append(pick);
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+/** Staging, le gate (avec le journal), puis la prod simulée : côte à côte à 560 px, sinon en pile. */
+function buildFlow(delivery, opts) {
+  const flow = el("div", "delivery-flow");
+  const middle = el("div", "delivery-gate-col");
+  middle.append(buildGate(delivery.promotion_gate, opts.busy));
+  if (delivery.review_log) middle.append(buildDeliveryReview(delivery.review_log, opts.busy));
+  flow.append(buildEnvCard(delivery.staging, opts), middle, buildEnvCard(delivery.prod, opts));
+  return flow;
+}
+
 /** Contenu de l'onglet Livraison : les versions, du plus récent au plus ancien, ou l'onglet vide. */
 export function buildDelivery(delivery, opts) {
   const section = el("section", "delivery-view", { "aria-labelledby": "delivery-title" });
@@ -568,6 +753,7 @@ export function buildDelivery(delivery, opts) {
   const list = el("ul", "release-rows");
   for (const row of delivery.rows) list.append(buildRelease(row, opts));
   section.append(list);
+  if (delivery.staging && delivery.prod && delivery.promotion_gate) section.append(buildFlow(delivery, opts));
   return section;
 }
 
@@ -796,8 +982,12 @@ export function renderRemote(body, ctx, renderEmpty) {
       }
       return;
     }
-    if (target.getAttribute("aria-disabled") === "true") return;
     const action = target.getAttribute("data-action");
+    if (target.getAttribute("aria-disabled") === "true") {
+      // Le gate bloqué reste focalisable : son clic ne promeut rien et annonce le refus (role="alert").
+      if (action === "delivery-promote") store.fail(target.getAttribute("data-refusal"));
+      return;
+    }
     if (action === "remote-tab") {
       tab = target.getAttribute("data-tab");
       draw(store.state, true);
@@ -810,6 +1000,17 @@ export function renderRemote(body, ctx, renderEmpty) {
       postIntent(store, "delivery_build", { tag: name }).then((ok) => {
         if (!ok && pending.delete(name)) draw(store.state, true);
       });
+    } else if (action === "delivery-deploy") {
+      postIntent(store, "delivery_deploy", { tag: target.getAttribute("data-tag") });
+    } else if (action === "delivery-promote") {
+      postIntent(store, "delivery_promote", { tag: target.getAttribute("data-tag") });
+    } else if (action === "delivery-request-approval") {
+      postIntent(store, "delivery_request_approval", { tag: target.getAttribute("data-tag") });
+    } else if (action === "toggle-env-output") {
+      const key = `env:${target.getAttribute("data-env")}`;
+      if (expanded.has(key)) expanded.delete(key);
+      else expanded.add(key);
+      draw(store.state, true);
     } else if (action === "toggle-build-output") {
       const key = `build:${target.getAttribute("data-tag")}`;
       if (expanded.has(key)) expanded.delete(key);

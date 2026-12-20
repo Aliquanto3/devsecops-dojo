@@ -395,7 +395,8 @@
 
 /* tool-output dans la vue claire : fond produit, filet et étiquette encre (DESIGN.md > tool-output). */
 .remote-view .check-output,
-.remote-view .build-output {
+.remote-view .build-output,
+.remote-view .env-output {
   margin: var(--space-1) 0 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink);
@@ -406,7 +407,8 @@
 }
 
 .remote-view .check-output .tool-output-label,
-.remote-view .build-output .tool-output-label {
+.remote-view .build-output .tool-output-label,
+.remote-view .env-output .tool-output-label {
   display: inline-block;
   margin-bottom: var(--space-1);
   padding: 0 var(--space-2);
@@ -416,7 +418,8 @@
 }
 
 .remote-view .check-output .tool-output-text,
-.remote-view .build-output .tool-output-text {
+.remote-view .build-output .tool-output-text,
+.remote-view .env-output .tool-output-text {
   font: var(--font-weight-code) var(--font-size-code) / 1.4 var(--font-family-code);
 }
 
@@ -426,7 +429,8 @@
 
 .remote-view .check-output.is-selected,
 .remote-view .check-output:focus-visible,
-.remote-view .build-output:focus-visible {
+.remote-view .build-output:focus-visible,
+.remote-view .env-output:focus-visible {
   outline: var(--stroke-min) solid var(--color-focus);
   outline-offset: 2px;
   background: var(--color-produced-soft);
@@ -638,4 +642,132 @@
 .build-digest {
   font: var(--font-weight-code) var(--font-size-code) / 1.3 var(--font-family-code);
   overflow-wrap: anywhere;
+}
+
+/* --- env-card, promotion-gate, review-log de la livraison (DESIGN.md > Livraison, story 10.3) ----- */
+.delivery-flow {
+  container: delivery-flow / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+@container delivery-flow (min-width: 560px) {
+  .delivery-flow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.delivery-gate-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.env-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-discipline-harness);
+  border-radius: var(--radius-md);
+}
+
+.env-title {
+  margin: 0;
+  font: var(--font-weight-heading) var(--font-size-heading) / 1.2 var(--font-family-heading);
+}
+
+.env-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--hit-target-dense);
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.env-pick.is-selected {
+  box-shadow: inset 0 0 0 var(--stroke-min) var(--color-ink);
+}
+
+.env-serving {
+  font: var(--font-weight-code) var(--font-size-heading) / 1.2 var(--font-family-code);
+  overflow-wrap: anywhere;
+}
+
+.env-none {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+/* Ligne de sonde : la forme et les fonds de pr-check. */
+.env-probe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--graph-row-height);
+  padding: 2px var(--space-3);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.env-probe.is-success {
+  background: var(--color-success-soft);
+}
+
+.env-probe.is-failure {
+  background: var(--color-danger-soft);
+}
+
+.env-probe.is-error {
+  background: var(--color-warning-soft);
+}
+
+.env-probe-label {
+  font-weight: var(--font-weight-label);
+}
+
+/* promotion-gate : bloqué, la présentation de merge-blocked ; ouvert, success-soft. */
+.promotion-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.promotion-gate.merge-blocked {
+  color: var(--color-ink-soft);
+  background: var(--color-discipline-neutral-soft);
+}
+
+.promotion-gate.is-open {
+  color: var(--color-ink);
+  background: var(--color-success-soft);
+}
+
+.gate-arrow {
+  color: var(--color-ink-soft);
+  font: var(--font-weight-heading) var(--font-size-heading) / 1 var(--font-family-heading);
+}
+
+.gate-open {
+  margin: 0;
+  font: var(--font-weight-label) var(--font-size-label) / 1.2 var(--font-family-label);
+}
+
+.delivery-log .review-entry.is-requested .review-mark {
+  background: var(--color-surface);
 }

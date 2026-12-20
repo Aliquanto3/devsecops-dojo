@@ -31,9 +31,11 @@ PERSONAS: dict[str, Identity] = {
     "colleague": Identity("Sacha Martin", "sacha.martin@exemple.test"),
     "agent": Identity("Agent B", "agent-b@exemple.test"),
     "reviewer": Identity("Noé Lefèvre", "noe.lefevre@exemple.test"),
+    "release_manager": Identity("Alix Morel", "alix.morel@exemple.test"),
 }
 """Identités fixes des auteurs du setup (l'apprenant, le collègue simulé, l'agent B) et du
-second relecteur humain (`reviewer`, story 8.5), qui ne fait que des revues."""
+second relecteur humain (`reviewer`, story 8.5), qui ne fait que des revues, et du responsable de
+livraison (`release_manager`, story 10.3), qui approuve ou refuse une livraison."""
 
 SETUP_EPOCH = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
 """Date du premier commit d'un setup ; les suivants avancent de `COMMIT_STEP`."""

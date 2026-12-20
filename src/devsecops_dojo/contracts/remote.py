@@ -20,6 +20,8 @@ PrState = Literal["open", "merged", "closed"]
 ReviewState = Literal["approved", "changes_requested", "commented"]
 BlockKind = Literal["check", "approvals", "conflict", "head_missing"]
 BuildState = Literal["running", "success", "failure", "error"]
+ProbeState = Literal["success", "failure", "error"]
+DeliveryEntryState = Literal["requested", "approved", "changes_requested"]
 
 
 class _Model(BaseModel):
@@ -233,6 +235,9 @@ class BuildArtifact(_Model):
     """Erreur de l'outil : « Ce n'est pas un défaut de votre code. »."""
     can_rebuild: bool = False
     """« Relancer le build » : seulement après une erreur de l'outil."""
+    can_deploy: bool = False
+    """« Déployer en staging » est proposé : le build a réussi et staging n'a pas encore le
+    verdict de sonde de cette version (10.3)."""
     a11y_name_text: str
     links: list[str] = []
     designable: bool = True
@@ -258,12 +263,109 @@ class ReleaseRow(_Model):
     a11y_name_text: str
 
 
+class EnvProbe(_Model):
+    """Ligne de sonde d'une `env-card`, à la forme d'un `pr-check` (10.3)."""
+
+    state: ProbeState
+    state_text: str
+    """« Répond », « En échec », « Erreur de l'outil »."""
+    duration_text: str = ""
+    """« 0,4 s » ; vide si la durée n'est pas connue."""
+    output_text: str = ""
+    """Sortie de la sonde, verbatim (« Voir la sortie », bloc `tool-output`)."""
+    a11y_name_text: str
+
+
+class EnvCard(_Model):
+    """`env-card` : un environnement simulé, sa version servie et sa dernière sonde."""
+
+    element_id: str
+    """`env:staging` ou `env:prod`."""
+    env: Literal["staging", "prod"]
+    title_text: str
+    """« Staging », « Prod simulée »."""
+    serving: str = ""
+    """Version servie ; vide : aucune."""
+    serving_text: str
+    """La version servie, ou « Aucune version servie »."""
+    probe: EnvProbe | None = None
+    """Sonde de la version servie ; `None` : pas encore de sonde."""
+    a11y_name_text: str
+    designable: bool = True
+    """Désignable à l'étape courante (`engine.designation.mark_views`)."""
+
+
+class GateReason(_Model):
+    """Raison de blocage de `promotion-gate`, liée à l'élément en cause."""
+
+    text: str
+    element_id: str
+    """`env:staging`, `env:prod` ou `artifact:<tag>`."""
+
+
+class PromotionGate(_Model):
+    """`promotion-gate` : la promotion de la version de staging, calculée par `github_sim`."""
+
+    tag: str = ""
+    """Version que staging sert ; vide : aucune."""
+    label_text: str
+    """« Promouvoir v1.2.0 vers la prod simulée »."""
+    mergeable: bool = False
+    reasons: list[GateReason] = []
+    disabled_text: str = ""
+    """Raisons du blocage, d'une seule phrase (description du bouton inactif)."""
+    refusal_text: str = ""
+    """Refus annoncé au clic d'un gate bloqué : « Promotion refusée par le GitHub simulé : … »."""
+    open_text: str = ""
+    """« ✓ Approuvée · sonde de staging : répond » quand la promotion est possible."""
+    approvals: int = 0
+    required: int = 1
+
+
+class DeliveryEntry(_Model):
+    """Entrée du `review-log` de la livraison : demande, approbation ou modifications demandées."""
+
+    element_id: str
+    """`approval:<tag>:<n>`."""
+    author: str
+    state: DeliveryEntryState
+    action_text: str
+    """« a demandé l'approbation », « a approuvé », « a demandé des modifications »."""
+    body_text: str = ""
+    time_text: str = ""
+    a11y_name_text: str
+    links: list[str] = []
+    designable: bool = True
+
+
+class DeliveryReviewLog(_Model):
+    """`review-log` de la livraison du tag que staging sert."""
+
+    tag: str = ""
+    entries: list[DeliveryEntry] = []
+    approvals: int = 0
+    required: int = 1
+    counter_text: str = ""
+    """« Approbations : 0 sur 1 »."""
+    required_text: str = ""
+    """« 1 approbation requise »."""
+    can_request: bool = False
+    """« Demander l'approbation » est proposé et actif (jamais demandée, pas approuvée)."""
+    request_disabled_text: str = ""
+    """Pourquoi « Demander l'approbation » est inactif (ou vide : actif)."""
+
+
 class DeliveryView(_Model):
-    """Onglet « Livraison » : les lignes de version, du plus récent au plus ancien (AD-21)."""
+    """Onglet « Livraison » : les lignes de version, du plus récent au plus ancien (AD-21), puis
+    `env-card` Staging, `promotion-gate` avec son `review-log`, et `env-card` Prod simulée."""
 
     rows: list[ReleaseRow] = []
     empty_text: str = ""
     """Texte de l'onglet vide (EXPERIENCE.md > Livraison)."""
+    staging: EnvCard | None = None
+    prod: EnvCard | None = None
+    promotion_gate: PromotionGate | None = None
+    review_log: DeliveryReviewLog | None = None
 
 
 class RemoteView(_Model):

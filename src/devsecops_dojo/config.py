@@ -120,6 +120,10 @@ class Settings(BaseModel):
     llm_run_timeout_s: float = Field(default=180.0, gt=0)
     """Délai maximal du code d'exercice du parcours LLM lancé par l'apprenant (AD-13)."""
 
+    delivery_probe_timeout_s: float = Field(default=30.0, gt=0)
+    """Délai de la sonde d'un environnement de livraison, après un déploiement ou une promotion
+    (AD-21) ; distinct de `probe_timeout_s`, qui sert aux sondes d'outils."""
+
     def gitconfig_path(self) -> Path:
         """`<data>/gitconfig`, désigné par `GIT_CONFIG_GLOBAL` (AD-3, AD-5)."""
         return self.resolved_data_dir() / "gitconfig"

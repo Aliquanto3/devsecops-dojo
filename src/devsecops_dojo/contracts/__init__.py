@@ -145,6 +145,7 @@ ELEMENT_FORMS: dict[str, tuple[Callable[[str], bool], ...]] = {
     "barrier": (_anything,),
     "env": (_one_of("staging", "prod"),),
     "artifact": (_anything,),
+    "approval": (_anything, _number),
 }
 """Formes d'AD-2 : un contrôle par segment (le nombre de segments est fixé par le type).
 
@@ -152,7 +153,7 @@ ELEMENT_FORMS: dict[str, tuple[Callable[[str], bool], ...]] = {
 `diffline:<sha40|index|worktree>:<chemin>:<old|new>:<ligne>`, `pr:<n>`,
 `check:<pr>:<job_id>:<head_sha40>`, `review:<pr>:<n>`, `sbom:<paquet>@<version>`,
 `tag:<nom>`, `output:<op_id>`, `outline:<op_id>:<ligne>`, `barrier:<id>`,
-`env:<staging|prod>`, `artifact:<tag>` (AD-21).
+`env:<staging|prod>`, `artifact:<tag>`, `approval:<tag>:<n>` (AD-21).
 """
 
 ELEMENT_KINDS = frozenset(ELEMENT_FORMS)
