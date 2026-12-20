@@ -2,7 +2,7 @@
 story: "10.2"
 key: 10-2-construire-la-version-taguée
 title: Construire la version taguée
-status: in-progress
+status: done
 branch: story/10-2-build-version
 ad: [AD-1, AD-8, AD-9, AD-12, AD-20, AD-21]
 ---
