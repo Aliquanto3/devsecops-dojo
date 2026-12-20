@@ -22,6 +22,7 @@ L'Epic 10 l'exige avant 10.2 à 10.5 (epics.md l. 2352) et rien n'est écrit à 
 - `ARCHITECTURE-SPINE.md`, section Deferred (l. 449) : forme de l'artefact, mécanisme de « servir » staging et prod simulée, schéma `deliveries` de `github.json`.
 
 Sujets relevés pendant le run, à trancher dans C1 :
+- Bordures `warning` du thème clair à 2,45:1 (`.quiz-banner`, `.quiz-explanation`, `.notice-card.notice-warning`), exemptées comme décoratives par 12.3 : garder ou foncer le jeton (audit manuel).
 - `git tag -f` puis `git push -f` réécrit une version déjà publiée sans refus (revue 10.1, constats 3 et 4) : refuser avec explication, ou en faire le défaut d'un scénario de la Station 4 ?
 - Première vraie migration de `github.json` (schéma `deliveries`) : suivre la section « Pour l'Epic 10 » de la fiche 12.2 ; prévoir une copie de sauvegarde avant la première écriture migrée.
 
@@ -55,13 +56,16 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 - `barrier_id` en kebab-case, comme ceux de `content/chain.yaml` et des scénarios (`secret-scan`, `lint`, `tests`, `coverage`, `review`, `protection`, `static-analysis`, `dependencies`) : la Station 4 prend `tag-semver`, `delivery-approval`, `rollback` (epics.md écrit `tag_semver` et `delivery_approval` : décision technique de l'orchestrateur du 2026-12-20, pour garder une seule convention). `content/barriers.yaml` décrit les 11 : les neuf de l'addendum plus `lint` et `tests`, déjà cités.
 - `content/barriers.yaml` (11.1) décrit les barrières (risque, preuve, correspondances) ; `content/chain.yaml` reste la seule source « station livrée » et n'y fait que référencer des `barrier_id`. Aucune description en double.
 - `element_id` : `tag:<nom>`, `env:<staging|prod>`, `barrier:<id>` (AD-2).
-- Ops de setup `tag` et `approve_delivery` : créées par la première story qui en a besoin (10.3 pour `approve_delivery`, 10.1 ou 11.3 pour `tag`), réutilisées ensuite.
+- Ops de setup `tag` et `approve_delivery` : créées par la première story qui en a besoin (10.3 pour `approve_delivery`, 11.3 pour `tag` : 10.1 ne l'a pas créée), réutilisées ensuite.
+- Étape `rssi_question` (11.2) : `choice_id` dans `answer_submit{slots, step_id}`, case `proof` de désignation ; schéma YAML dans la fiche 11.2, section « Pour 11.3 ».
+- Chargeur des barrières (11.1) : `devsecops_dojo.barriers` (`read_barriers` strict, `load_barriers` tolérant, `barrier_ids`). Fiche (11.4) : page `/fiche` (v0.3), `/api/fiche`, `/api/fiche/export?format=html|csv`.
+- Migrations (12.2) : `contracts/migrations.py` (`migrate`, `check_registry`), registre `MIGRATIONS` par propriétaire ; lecture et écriture des fichiers d'état par `wsfs.read_bytes_retrying` / `replace_retrying` (C2).
 
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : V0, V1 et C2 fusionnées sur main (d75dcb0). 12.3 (partie agent) en cours, puis arrêt propre : la suite attend C1.
-- **Plan des vagues restantes** : V0 à V1 sans attendre ; V2 et suivantes après C1.
+- **Intention courante** : run en pause propre (2026-12-20). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, reste en `review` pour l'audit manuel). Plus rien de faisable sans Anaël : la suite (10.2 à 10.5, 11.3, 11.5) attend C1.
+- **Plan des vagues restantes** : après C1, V2 (10.2) → V3 (10.3) → V4 (10.4 · 11.3) → V5 (10.5) → V7 (11.5, release v0.3.0 avec accord d'Anaël). À la reprise : `git worktree prune`, relire « Sujets relevés pendant le run » (C1) et les reports des fiches 10.1, 11.2 (alias de checks pour 11.3), 12.2 (« Pour l'Epic 10 »).
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
 
@@ -152,3 +156,15 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 11:54 · C2 · review · passe 2 : 0 Important, (a) rejeté ; fiche seule réalignée · 92528a8
 - 2026-12-20 12:07 · 11.2, 11.4, C2 · CI · verte sur les trois OS sur la pile 5, Windows compris (run 50615780636) · a98b9f5
 - 2026-12-20 12:07 · 11.2, 11.4, C2 · fusion · main avancé à la pile 5 ; main vérifié · d75dcb0
+- 2026-12-20 12:07 · 12.3 (mixte) · dev · lancé (dev-story Opus) ; contrôle automatique maison, sans nouvelle dépendance (décision technique de l'orchestrateur) · —
+- 2026-12-20 12:18 · main · CI · verte sur les trois OS du premier coup, Windows compris (run 50617165644) · 6294218
+- 2026-12-20 12:21 · 12.3 · dev · fini, partie agent (contrôle a11y maison : 13 règles ARIA sur le DOM rendu, contrastes AA sur le CSS réel, 320 px ; accolade manquante de workspace.css depuis 5.5 corrigée, cibles 24 px) · 71c082a
+- 2026-12-20 12:21 · 12.3 · second-avis · lancé (Haiku) · 71c082a
+- 2026-12-20 12:23 · 12.3 · second-avis · 4 medium (styles restaurés sans contrôle de conflit, contrôles qui passent à vide : bordures, boutons à classe dynamique, largeurs en min()/auto), 4 low · 71c082a
+- 2026-12-20 12:32 · 12.3 · CI · verte sur les trois OS (run 50618567138) · 71c082a
+- 2026-12-20 12:32 · 12.3 · review · lancée (Opus, passe 1) · 71c082a
+- 2026-12-20 12:39 · 12.3 · review · passe 1 : 4 medium corrigés (inventaire des styles réactivés, doublons .sha-preview et .chain-band fusionnés, contrôles stricts avec cas négatifs), low 5, 6, 7 corrigés, 8 reporté à l'audit ; écart réel .merge-reason-link corrigé, bordures warning à 2,45:1 en clair consignées ; passe 2 lancée (Sonnet) · 022f5b9
+- 2026-12-20 12:41 · 12.3 · review · passe 2 : 0 Important, 1 low corrigé (limite du test de doublons écrite) · b834503
+- 2026-12-20 12:57 · 12.3 · CI · verte sur les trois OS (run 50620424912) · b834503
+- 2026-12-20 12:57 · 12.3 (mixte) · fusion · main vérifié ; story en review, attente humaine (audit manuel NVDA et navigateur, section « Audit manuel d'Anaël » de la fiche) · 4f05cea
+- 2026-12-20 12:57 · — · arrêt propre · plus rien de faisable sans Anaël ; 10.2 à 10.5, 11.3, 11.5 attendent C1 ; aucun agent actif ; worktrees gardés jusqu'à la fin du run · —
