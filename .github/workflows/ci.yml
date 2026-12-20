@@ -21,10 +21,10 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Installer uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           enable-cache: true
 
@@ -122,7 +122,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Runner neuf, sans droits administrateur requis. DEVSECOPS_DOJO_INSTALL_FORCE_PROVISION_GIT=1 ignore
       # le git du runner pour exercer la voie pixi + conda-forge ; le clone cible la branche testée.
@@ -164,7 +164,7 @@ jobs:
     name: install.ps1 réel (windows-latest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Story 7.1 : gitleaks vérifié par checksums.txt et uv-cache préchargé, sous Windows.
       - name: Installer avec install.ps1 (durée relevée)
