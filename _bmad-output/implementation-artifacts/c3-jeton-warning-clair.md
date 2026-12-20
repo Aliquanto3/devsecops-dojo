@@ -2,7 +2,7 @@
 story: "C3"
 key: c3-jeton-warning-clair
 title: Bordures d'avertissement du thème clair à 3:1 (jeton warning foncé)
-status: in-progress
+status: done
 branch: fix/c3-warning-clair
 ad: [AD-13]
 ---

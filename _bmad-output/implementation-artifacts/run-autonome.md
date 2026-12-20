@@ -192,3 +192,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 20:33 · C3 · pile · empilée sur integ/pile-6, CI de la pile lancée (run 50670131731) ; fiches C3 et 12.3 remplies · 775e1ec
 - 2026-12-20 20:43 · 10.2 · CI · rouge sur les trois OS (run 50668961175) : la CI installe uv 0.14.0, hors de uv_build>=0.11,<0.13 d'AD-21, donc uv cherche uv_build sur PyPI et le build hors ligne échoue ; plus test_code_view PermissionError (windows) ; correction renvoyée à dev-story 10.2 · f2bf272
 - 2026-12-20 20:49 · 10.2 · décision · uv_build>=0.11 sans borne haute (vérifié hors ligne, cache vide, uv 0.12.23 et 0.14.0) ; test de concordance plage / uv résolu ; test_code_view PermissionError jugé instabilité Windows sans rapport (wsfs : seulement des ajouts) ; AD-21 amendé sur main ; CI relancée (run 50671789691) · fe1b816
+- 2026-12-20 20:50 · C3 · CI · verte sur les trois OS sur la pile 6 (run 50670131731) · 775e1ec
+- 2026-12-20 20:50 · C3 · fusion · pile 6 fusionnée dans main (merge --no-ff : main avait avancé de commits d'état seulement) ; main vérifié (#B45F06 présent) ; 12.3 prête pour l'audit manuel d'Anaël · 789f4f6
