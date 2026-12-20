@@ -13,9 +13,19 @@ from datetime import datetime
 from pathlib import Path
 
 from devsecops_dojo.contracts import AppError
+from devsecops_dojo.contracts.migrations import (
+    FutureSchemaVersionError,
+    Migration,
+    SchemaVersionError,
+    migrate,
+)
 
 SCHEMA_VERSION = 1
 FILENAME = "progress.json"
+
+MIGRATIONS: dict[int, Migration] = {}
+"""`MIGRATIONS[n]` fait passer un `progress.json` de la version `n` à `n + 1` (en ajout
+seulement, AD-20)."""
 
 
 class FutureSchemaError(AppError):
@@ -63,27 +73,37 @@ def _installed_at(data_dir: Path) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def load_progress(path: Path) -> dict:
+    """Lit `progress.json` et le met à la version courante, en mémoire seulement.
+
+    Le fichier n'est jamais modifié ici : version absente (`UnreadableDataError`) ou future
+    (`FutureSchemaError`) laissent le fichier tel quel.
+    """
+    data = _read_json(path)
+    try:
+        return migrate(data, SCHEMA_VERSION, MIGRATIONS)
+    except SchemaVersionError:
+        raise UnreadableDataError(
+            f"Le fichier {path.name} n'indique pas sa version.",
+            f"Vérifiez-le dans le dossier {path.parent}, ou renommez-le pour repartir de zéro.",
+        ) from None
+    except FutureSchemaVersionError:
+        raise FutureSchemaError(
+            f"Le fichier {path.name} a été écrit par une version plus récente de "
+            "DevSecOps Dojo ; il n'a pas été modifié.",
+            "Mettez DevSecOps Dojo à jour, puis relancez-le.",
+        ) from None
+
+
 def ensure_progress(data_dir: Path, now: datetime) -> dict:
-    """Crée `progress.json` au premier lancement ; sinon le charge sans le modifier.
+    """Crée `progress.json` au premier lancement ; sinon le charge (migré en mémoire) sans le
+    modifier.
 
     Un fichier d'une version future n'est jamais modifié : `FutureSchemaError`.
     """
     path = data_dir / FILENAME
     if path.exists():
-        data = _read_json(path)
-        version = data.get("schema_version")
-        if not isinstance(version, int):
-            raise UnreadableDataError(
-                f"Le fichier {FILENAME} n'indique pas sa version.",
-                f"Vérifiez-le dans le dossier {data_dir}, ou renommez-le pour repartir de zéro.",
-            )
-        if version > SCHEMA_VERSION:
-            raise FutureSchemaError(
-                f"Le fichier {FILENAME} a été écrit par une version plus récente de "
-                "DevSecOps Dojo ; il n'a pas été modifié.",
-                "Mettez DevSecOps Dojo à jour, puis relancez-le.",
-            )
-        return data
+        return load_progress(path)
     data = {
         "schema_version": SCHEMA_VERSION,
         "installed_at": _installed_at(data_dir),

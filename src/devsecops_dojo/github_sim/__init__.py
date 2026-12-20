@@ -47,10 +47,16 @@ from devsecops_dojo.contracts.github import (
     ReviewState,
     SbomComponent,
 )
+from devsecops_dojo.contracts.migrations import (
+    FutureSchemaVersionError,
+    Migration,
+    SchemaVersionError,
+    migrate,
+)
 from devsecops_dojo.gitio import Git, GitError
 from devsecops_dojo.wsfs import Layout
 
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
+MIGRATIONS: dict[int, Migration] = {}
 """`MIGRATIONS[n]` fait passer un `github.json` de la version `n` à `n + 1` (en ajout seulement)."""
 
 FINGERPRINT_EXCLUDED_CHECK_FIELDS = frozenset({"output", "duration_ms", "updated_at", "sbom"})
@@ -140,23 +146,19 @@ def _read_raw(layout: Layout) -> dict[str, Any] | None:
             "L'état du GitHub simulé de cet espace (github.json) est illisible.",
             "Recommencez le scénario pour reconstruire l'espace.",
         ) from None
-    version = data.get("schema_version") if isinstance(data, dict) else None
-    if not isinstance(version, int) or version < 1:
+    try:
+        return migrate(data, GITHUB_SCHEMA_VERSION, MIGRATIONS)
+    except SchemaVersionError:
         raise GithubSimError(
             "L'état du GitHub simulé de cet espace (github.json) n'a pas de version valide.",
             "Recommencez le scénario pour reconstruire l'espace.",
-        )
-    if version > GITHUB_SCHEMA_VERSION:
+        ) from None
+    except FutureSchemaVersionError:
         raise GithubSimError(
             "L'état du GitHub simulé de cet espace vient d'une version plus récente de "
-            "DevSecOps Dojo.",
+            "DevSecOps Dojo ; son fichier (github.json) n'a pas été modifié.",
             "Mettez DevSecOps Dojo à jour pour rouvrir cet espace.",
-        )
-    while version < GITHUB_SCHEMA_VERSION:
-        data = MIGRATIONS[version](data)
-        version += 1
-        data["schema_version"] = version
-    return data
+        ) from None
 
 
 def load(layout: Layout) -> GithubState:

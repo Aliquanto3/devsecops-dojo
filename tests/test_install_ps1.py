@@ -201,6 +201,27 @@ def test_mise_a_jour_conserve_progress(tmp_path: Path) -> None:
     assert "update-clone" in "\n".join(_log(tmp_path))
 
 
+RELEASES = ROOT / "tests" / "fixtures" / "migrations"
+
+
+@pytest.mark.parametrize("version", sorted(p.name for p in RELEASES.iterdir() if p.is_dir()))
+def test_mise_a_jour_depuis_une_version_publiee(tmp_path: Path, version: str) -> None:
+    """Story 12.2 : l'installeur, propriétaire d'`install.json`, reprend celui d'une version
+    publiée (date d'installation, nombre de passages) et ne touche pas à `progress.json`."""
+    old = json.loads((RELEASES / version / "install.json").read_text("utf-8"))
+    shutil.copy(RELEASES / version / "install.json", tmp_path / "install.json")
+    shutil.copy(RELEASES / version / "progress.json", tmp_path / "progress.json")
+    progress = (tmp_path / "progress.json").read_bytes()
+
+    assert _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT="2.43.0").returncode == 0
+
+    record = json.loads((tmp_path / "install.json").read_text("utf-8"))
+    assert record["schema_version"] == 1
+    assert record["installed_at"] == old["installed_at"]
+    assert record["run_count"] == old["run_count"] + 1
+    assert (tmp_path / "progress.json").read_bytes() == progress
+
+
 def test_echec_telechargement_message_francais_et_reprise(tmp_path: Path) -> None:
     out = _install(
         tmp_path,

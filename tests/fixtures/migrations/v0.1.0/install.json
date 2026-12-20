@@ -1,0 +1,16 @@
+{
+    "schema_version":  1,
+    "installed_at":  "2026-12-20T10:07:01.9118637+01:00",
+    "updated_at":  "2026-12-20T10:07:01.9118637+01:00",
+    "run_count":  1,
+    "duration_s":  0.3,
+    "method":  "clone",
+    "app_dir":  "C:\\Users\\apprenant\\AppData\\Local\\DevSecOpsDojo\\app",
+    "versions":  {
+                     "gitleaks":  "8.30.1",
+                     "git_source":  "provisioned",
+                     "app":  "git:main@simulation0000000000000000000000000000000000",
+                     "uv":  "0.13.1",
+                     "git":  "2.56.0.windows.2"
+                 }
+}

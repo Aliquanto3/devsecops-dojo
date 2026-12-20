@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from devsecops_dojo.progress import FILENAME, _read_json, ensure_progress, write_json_atomic
+from devsecops_dojo.progress import FILENAME, ensure_progress, load_progress, write_json_atomic
 
 FactKind = Literal[
     "step_validated",
@@ -168,7 +168,7 @@ class ProgressStore:
             path = self.data_dir / FILENAME
             if not path.exists():
                 return []
-            return list(_read_json(path).get("facts") or [])
+            return list(load_progress(path).get("facts") or [])
 
     def submit(self, facts: list[Fact]) -> list[Fact]:
         """Ajoute les faits nouveaux ; rend ceux qui ont été ajoutés (doublons ignorés).
@@ -215,7 +215,7 @@ class ProgressStore:
             path = self.data_dir / FILENAME
             if not path.exists():
                 return None
-            raw = _read_json(path).get("last_opened")
+            raw = load_progress(path).get("last_opened")
         if not isinstance(raw, dict):
             return None
         track, scenario_id, mode = raw.get("track"), raw.get("scenario_id"), raw.get("mode")

@@ -28,6 +28,7 @@ from devsecops_dojo.engine import (
     write_references,
 )
 from devsecops_dojo.engine.operations import QUIZ_REFUSED_TEXT, RESTORE_FAILED_TEXT
+from devsecops_dojo.engine.resume import check_resume
 from devsecops_dojo.engine.snapshots import pending_restore
 from devsecops_dojo.engine.steps import CONTENT_CHANGED_TEXT
 from devsecops_dojo.events import Envelope, Kind
@@ -37,6 +38,8 @@ from devsecops_dojo.scenarios import load_scenario
 
 WAIT = 60.0
 ALLOWLIST = Path(__file__).resolve().parent.parent / "content" / "terminal-allowlist.yaml"
+# Fichiers laissés par chaque version publiée après le premier passage de SCENARIO (Story 12.2).
+RELEASES = Path(__file__).resolve().parent / "fixtures" / "migrations"
 SCENARIO = """\
 schema_version: 1
 scenario_id: reprise
@@ -502,6 +505,49 @@ def test_un_contenu_incompatible_propose_recommencer_puis_reconstruit(make_box) 
     panel = box.panel()
     assert panel["content_changed"] is None
     assert [s["step_id"] for s in panel["steps"]] == ["annuler", "entre", "ensuite"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("version", sorted(p.name for p in RELEASES.iterdir() if p.is_dir()))
+def test_apres_mise_a_jour_un_contenu_incompatible_garde_le_score_du_premier_coup(
+    make_box, version: str
+) -> None:
+    """Story 12.2 : progression et espace laissés par une version publiée, puis contenu
+    incompatible ; la reprise est refusée, « Recommencer » est proposé et le score reste."""
+    box = make_box()
+    data_dir = box.settings.resolved_data_dir()
+    shutil.copy(RELEASES / version / "progress.json", data_dir / "progress.json")
+    old_run = json.loads((RELEASES / version / "run.json").read_text("utf-8"))
+    assert old_run["content_hash"] == box.run_json()["content_hash"]  # même scénario joué
+    shutil.copy(RELEASES / version / "run.json", box.engine.layout.run_json)
+    first_pass = box.facts()
+    store = ProgressStore.for_dir(data_dir)
+    assert (store.progress("llm", "reprise", "A").quiz_total, len(first_pass)) == (1, 4)
+
+    box.path.write_text(
+        SCENARIO.replace(
+            "  - step_id: ensuite",
+            "  - step_id: entre\n    type: repo_state\n    title_text: Une étape de plus\n"
+            "    instruction_text: Ne faites rien.\n    explanation_text: Rien.\n"
+            "    expect:\n      branches:\n        - name: main\n  - step_id: ensuite",
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    # Premier passage terminé : pas de « Reprendre » ; le panneau signale le contenu changé.
+    check = check_resume(box.engine.layout, load_scenario(box.path, box.settings))
+    assert (check.can_resume, check.reason) == (False, "finished")
+    assert box.panel()["content_changed"] == {"text": CONTENT_CHANGED_TEXT}
+
+    events = box.run("restart")
+
+    assert _of(events, Kind.APP_ERROR) == []
+    assert box.run_json()["step_ids"] == ["annuler", "entre", "ensuite"]
+    after = box.facts()
+    assert after[: len(first_pass)] == first_pass
+    assert [f["kind"] for f in after[len(first_pass) :]] == ["scenario_reset"]
+    score = store.progress("llm", "reprise", "A")
+    assert (score.quiz_total, score.quiz_correct, score.first_try_score) == (1, 0, 0)
 
 
 @pytest.mark.slow
