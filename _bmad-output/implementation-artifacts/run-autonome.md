@@ -183,3 +183,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 19:53 · C3 · décision · paire on-vivid/warning (4,5) de test_shell_ui.py devenue sans objet (jeton plus jamais en fond), remplacée par 3 paires de bordure à 3:1 (orchestrateur, technique) ; 71 ciblés verts · b92ab72
 - 2026-12-20 19:53 · C3 · second-avis · lancé (Haiku) · b92ab72
 - 2026-12-20 19:55 · C3 · second-avis · 1 medium (DESIGN.md l. 204 et 529 prescrivent encore texte on-vivid sur fond warning, 3,83:1 ; non implémenté en CSS), 6 low (DESIGN.md l. 312, 442-443 et warning-soft incohérents ; bordures non mesurées sur warning-soft ; fiches) · b92ab72
+- 2026-12-20 20:10 · C3 · CI · verte sur les trois OS (run 50665937121) · b92ab72
+- 2026-12-20 20:10 · C3 · review · lancée (Opus, passe 1, rebase sur main) · b92ab72
