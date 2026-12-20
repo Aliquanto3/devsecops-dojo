@@ -25,6 +25,7 @@ from devsecops_dojo.barriers import FRAMEWORKS, load_barriers, parse_barriers
 from devsecops_dojo.config import Settings
 from devsecops_dojo.progress import write_json_atomic
 from devsecops_dojo.progress.barrier_sheet import (
+    NO_MAPPING_TEXT,
     NO_SCENARIO_TEXT,
     build_sheet,
     missing_proof_text,
@@ -43,6 +44,7 @@ from devsecops_dojo.web.shell import delivered_surfaces
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 SECRET_TITLE = "Voir un secret refusé avant le commit"
+SHORT_NAMES = ["ISO 27001", "NIS2", "DORA", "CRA"]
 SHEET_IDS = [
     "secret-scan",
     "static-analysis",
@@ -107,7 +109,8 @@ def test_sans_progress_json_aucune_preuve_vue(tmp_path: Path) -> None:
 def test_scenario_cite_deduit_du_contenu() -> None:
     found = proving_scenarios(Settings(content_dir=CONTENT))
     assert found["secret-scan"] == SECRET_TITLE
-    assert {"dependencies", "coverage", "review", "protection"} <= set(found)
+    assert {"static-analysis", "dependencies", "coverage", "review", "protection"} <= set(found)
+    assert found["static-analysis"] == "Bloquer une PR sur du code vulnérable"
     for barrier in ("tag-semver", "delivery-approval", "rollback"):
         assert barrier not in found
 
@@ -121,14 +124,13 @@ def test_html_autonome_hors_ligne_et_impression(tmp_path: Path) -> None:
     assert "@media print" in html and "#FFFFFF" in html
     assert "box-shadow: none" in html and "background-image: none" in html
     assert html.count("<tr>") == 1 + len(SHEET_IDS)
-    for column in ("Barrière", "Risque", "Preuve", *(f["label"] for f in sheet["frameworks"])):
-        assert f">{column}" in html
-    assert [f["label"].split(",")[0].split(" ")[0] for f in sheet["frameworks"]] == [
-        "ISO",
-        "NIS2",
-        "DORA",
-        "CRA",
+    heads = re.findall(r'<th scope="col"(?: title="([^"]*)")?>([^<]*)</th>', html)
+    assert [name for _, name in heads] == ["Barrière", "Risque", "Preuve", *SHORT_NAMES]
+    assert [title for title, _ in heads[3:]] == [
+        "ISO 27001:2022, annexe A",
+        *(f["label"] for f in sheet["frameworks"][1:]),
     ]
+    assert "Référentiels : ISO 27001 : ISO 27001:2022, annexe A ; NIS2 : " in html
     assert 'class="explicit"' in html and 'class="interpretation"' in html
     assert "(interprétation)" in html and "(explicite)" in html
     assert f"Preuve pas encore vue : scénario {SECRET_TITLE}" in html
@@ -141,8 +143,9 @@ def test_html_echappe_les_textes() -> None:
         "generated_text": "x",
         "privacy_text": "p",
         "available": True,
+        "none_text": NO_MAPPING_TEXT,
         "columns": ["Barrière", "Risque", "Preuve"],
-        "frameworks": [{"key": "iso27001", "label": "ISO 27001"}],
+        "frameworks": [{"key": "iso27001", "name": "ISO 27001", "label": "<i>ISO</i>"}],
         "rows": [
             {
                 "name_text": "<b>x</b>",
@@ -155,6 +158,7 @@ def test_html_echappe_les_textes() -> None:
     html = render_html(sheet)
     assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
     assert "Aucune correspondance" in html
+    assert "<i>ISO</i>" not in html and 'title="&lt;i&gt;ISO&lt;/i&gt;"' in html
 
 
 def test_csv_bom_point_virgule_accents_et_une_ligne_par_barriere(tmp_path: Path) -> None:
@@ -165,7 +169,7 @@ def test_csv_bom_point_virgule_accents_et_une_ligne_par_barriere(tmp_path: Path)
     assert "\r\n" in text
     rows = list(csv.reader(io.StringIO(text), delimiter=";"))
     assert rows[0][:3] == ["Barrière", "Risque", "Preuve"]
-    assert rows[0][3:] == [f["label"] for f in sheet["frameworks"]]
+    assert rows[0][3:] == SHORT_NAMES
     assert len(rows) == 1 + len(SHEET_IDS)
     assert all(len(r) == 7 for r in rows)
     barrier = _catalogue().get("secret-scan")
@@ -187,10 +191,27 @@ def test_csv_met_entre_guillemets_un_texte_avec_point_virgule(tmp_path: Path) ->
 def test_csv_neutralise_une_formule(tmp_path: Path) -> None:
     sheet = build_sheet(tmp_path, _catalogue())
     sheet["rows"][0]["name_text"] = "=1+1"
-    assert (
-        list(csv.reader(io.StringIO(render_csv(sheet).decode("utf-8-sig")), delimiter=";"))[1][0]
-        == "'=1+1"
-    )
+    sheet["rows"][0]["mappings"]["nis2"] = [
+        {"ref": "@SUM(A1)", "title": "t", "mention": "explicite"}
+    ]
+    sheet["rows"][1]["mappings"]["dora"] = []
+    sheet["frameworks"][3]["name"] = "+CRA"
+    rows = list(csv.reader(io.StringIO(render_csv(sheet).decode("utf-8-sig")), delimiter=";"))
+    assert rows[1][0] == "'=1+1"
+    assert rows[1][4] == "'@SUM(A1) t (explicite)"
+    assert rows[0][6] == "'+CRA"
+    assert rows[2][5] == NO_MAPPING_TEXT
+
+
+def test_facts_mal_formes_ignores_sans_erreur(tmp_path: Path) -> None:
+    from devsecops_dojo.progress.report import build_report
+
+    seen = {"kind": "evidence_seen", "barrier_id": "secret-scan"}
+    for facts in ("abc", {"a": 1}, ["x", 3, None, seen]):
+        write_json_atomic(tmp_path / "progress.json", {"schema_version": 1, "facts": facts})
+        rows = {r["id"]: r for r in build_sheet(tmp_path, _catalogue())["rows"]}
+        assert rows["secret-scan"]["evidence_seen"] is (facts == ["x", 3, None, seen])
+        assert build_report(tmp_path)["empty"] is True
 
 
 def _broken_content(tmp_path: Path, text: str | None) -> Settings:
@@ -289,6 +310,7 @@ pytestmark_dom = pytest.mark.skipif(
 @pytestmark_dom
 def test_page_fiche_sous_node(tmp_path: Path) -> None:
     sheet = build_sheet(tmp_path, _catalogue(), scenarios={"secret-scan": "Un secret"})
+    sheet["rows"][0]["mappings"]["cra"] = []  # sans correspondance : même texte qu'à l'export
     script = f"""
 import {{ installDom, makeEvent }} from "{MINIDOM}";
 const {{ document, main }} = installDom();
@@ -296,6 +318,9 @@ const {{ renderSheet }} = await import("@JS@/fiche.js");
 const $$ = (s) => [...document.querySelectorAll(s)];
 renderSheet(main, {json.dumps(sheet)});
 console.log(JSON.stringify({{
+  titles: $$("thead th").slice(3).map((t) => t.getAttribute("title")),
+  none: $$(".sheet-mappings").filter((c) => !c.querySelector("ul")).map((c) => c.textContent),
+  sources: $$(".sheet-frameworks")[0].textContent,
   rows: $$(".sheet-row").length,
   heads: $$("thead th").map((t) => t.textContent),
   proof: $$(".sheet-proof")[0].textContent,
@@ -305,15 +330,15 @@ console.log(JSON.stringify({{
 """
     out = json.loads(_run(tmp_path, script))
     assert out["rows"] == 9
-    assert out["heads"] == [
-        "Barrière",
-        "Risque",
-        "Preuve",
-        *(f["label"] for f in sheet["frameworks"]),
-    ]
+    assert out["heads"] == ["Barrière", "Risque", "Preuve", *SHORT_NAMES]
+    assert out["titles"] == [f["label"] for f in sheet["frameworks"]]
+    assert out["none"] and set(out["none"]) == {NO_MAPPING_TEXT}
+    assert out["sources"].startswith("Référentiels : ISO 27001 : ISO 27001:2022, annexe A ; ")
     assert out["proof"] == "Preuve pas encore vue : scénario Un secret"
     assert out["buttons"] == ["Exporter la fiche en HTML", "Exporter la fiche en CSV"]
-    assert out["tags"][1] > 0
+    mentions = [m["mention"] for r in sheet["rows"] for k in FRAMEWORKS for m in r["mappings"][k]]
+    assert out["tags"] == [mentions.count("explicite"), mentions.count("interprétation")]
+    assert out["tags"][0] > 0 and out["tags"][1] > 0
 
 
 @pytestmark_dom

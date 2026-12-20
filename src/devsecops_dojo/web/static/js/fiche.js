@@ -50,10 +50,10 @@ export async function exportSheet(format, { fetchImpl = (...a) => fetch(...a), s
   return save(await response.blob(), named ? named[1] : `fiche-devsecops-dojo.${format}`);
 }
 
-function mappingCell(items) {
+function mappingCell(items, noneText) {
   const cell = el("td", "sheet-mappings");
   if (items.length === 0) {
-    cell.textContent = "—";
+    cell.textContent = noneText;
     return cell;
   }
   const list = el("ul", "sheet-mapping-list");
@@ -86,9 +86,14 @@ export function renderSheet(container, sheet, { fetchImpl, save } = {}) {
   }
   const table = el("table", "sheet-table");
   const head = el("tr");
-  for (const name of [...sheet.columns, ...sheet.frameworks.map((f) => f.label)]) {
+  for (const name of sheet.columns) {
     const th = el("th", null, { scope: "col" });
     th.textContent = name;
+    head.append(th);
+  }
+  for (const framework of sheet.frameworks) {
+    const th = el("th", null, { scope: "col", title: framework.label });
+    th.textContent = framework.name;
     head.append(th);
   }
   const thead = el("thead");
@@ -103,7 +108,7 @@ export function renderSheet(container, sheet, { fetchImpl, save } = {}) {
     const proof = el("td", row.evidence_seen ? "sheet-proof" : "sheet-proof sheet-proof-missing");
     proof.textContent = row.proof_text;
     tr.append(name, risk, proof);
-    for (const framework of sheet.frameworks) tr.append(mappingCell(row.mappings[framework.key]));
+    for (const framework of sheet.frameworks) tr.append(mappingCell(row.mappings[framework.key], sheet.none_text));
     body.append(tr);
   }
   table.append(thead, body);
@@ -111,6 +116,8 @@ export function renderSheet(container, sheet, { fetchImpl, save } = {}) {
   wrap.append(table);
   const legend = el("p", "sheet-legend");
   legend.textContent = "« explicite » : trait plein. « interprétation » : tirets.";
+  const sources = el("p", "sheet-frameworks");
+  sources.textContent = `Référentiels : ${sheet.frameworks.map((f) => `${f.name} : ${f.label}`).join(" ; ")}.`;
   const notice = el("div", "sheet-notice");
   const actions = el("div", "sheet-actions");
   let last = null;
@@ -137,7 +144,7 @@ export function renderSheet(container, sheet, { fetchImpl, save } = {}) {
     button.addEventListener("click", () => run(format.key));
     actions.append(button);
   }
-  section.append(legend, wrap, actions, notice);
+  section.append(legend, wrap, sources, actions, notice);
   container.append(section);
   return section;
 }

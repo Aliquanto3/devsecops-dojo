@@ -47,22 +47,26 @@ def load_sheet_catalogue(settings: Settings) -> tuple[BarrierCatalogue | None, s
 
 
 def proving_scenarios(settings: Settings) -> dict[str, str]:
-    """`barrier_id` → titre du scénario du catalogue qui la prouve (règle dans l'en-tête)."""
+    """`barrier_id` → titre du scénario du catalogue qui la prouve (règle dans l'en-tête).
+
+    `web` lit le contenu (catalogue, vocabulaire : chargeurs de `web`, que `progress` ne peut pas
+    importer, AD-1) ; la règle elle-même est dans `progress.barrier_sheet` (AD-14)."""
+    loaded_all = load_catalogue(settings)
     titles = {
         loaded.scenario.scenario_id: loaded.scenario.title_text
-        for loaded in load_catalogue(settings)
+        for loaded in loaded_all
         if loaded.scenario.catalogue
     }
-    found: dict[str, str] = {}
     glossary = load_glossary(settings)
-    for term in glossary.terms if glossary is not None else ():
-        if term.barrier_id and term.scenario_id in titles:
-            found.setdefault(term.barrier_id, titles[term.scenario_id])
-    for loaded in load_catalogue(settings):
-        for blocker in loaded.scenario.blocked_by:
-            if blocker.scenario_id in titles:
-                found.setdefault(blocker.barrier_id, titles[blocker.scenario_id])
-    return found
+    links: list[tuple[str | None, str | None]] = [
+        (term.barrier_id, term.scenario_id) for term in (glossary.terms if glossary else ())
+    ]
+    links += [
+        (blocker.barrier_id, blocker.scenario_id)
+        for loaded in loaded_all
+        for blocker in loaded.scenario.blocked_by
+    ]
+    return barrier_sheet.proving_scenarios(titles, links)
 
 
 def sheet_data(settings: Settings) -> dict[str, Any]:

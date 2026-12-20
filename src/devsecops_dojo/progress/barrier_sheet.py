@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ EXPLICIT = "explicite"
 INTERPRETATION = "interprétation"
 NO_SCENARIO_TEXT = "aucun scénario livré ne la prouve encore"
 COLUMNS = ("Barrière", "Risque", "Preuve")
-FRAMEWORK_FALLBACK = {
+FRAMEWORK_NAMES = {
     "iso27001": "ISO 27001",
     "nis2": "NIS2",
     "dora": "DORA",
@@ -51,6 +52,27 @@ def missing_proof_text(scenario_title: str | None) -> str:
 def mapping_text(item: dict[str, str]) -> str:
     """« 8.28 Codage sécurisé (explicite) » : une correspondance, mention comprise."""
     return f"{item['ref']} {item['title']} ({item['mention']})"
+
+
+def proving_scenarios(
+    titles: dict[str, str], links: Iterable[tuple[str | None, str | None]]
+) -> dict[str, str]:
+    """`barrier_id` → titre du scénario qui la prouve : premier lien `(barrier_id, scenario_id)`
+    dont le scénario est au catalogue (`titles` : `scenario_id` → titre). L'ordre des liens fait
+    la règle ; `web` les donne (vocabulaire d'abord, puis `blocked_by` des scénarios)."""
+    found: dict[str, str] = {}
+    for barrier_id, scenario_id in links:
+        if barrier_id and scenario_id in titles:
+            found.setdefault(barrier_id, titles[scenario_id])
+    return found
+
+
+def _frameworks(labels: dict[str, str]) -> list[dict[str, str]]:
+    """En-têtes courts du critère (`name`) ; libellé long du catalogue (`label`) en légende."""
+    return [
+        {"key": key, "name": FRAMEWORK_NAMES[key], "label": labels.get(key, FRAMEWORK_NAMES[key])}
+        for key in FRAMEWORKS
+    ]
 
 
 def build_sheet(
@@ -76,13 +98,14 @@ def build_sheet(
         "privacy_text": PRIVACY_TEXT,
         "columns": list(COLUMNS),
         "legend": {EXPLICIT: "trait plein", INTERPRETATION: "tirets"},
+        "none_text": NO_MAPPING_TEXT,
     }
     if catalogue is None:
         return {
             **base,
             "available": False,
             "error_text": error_text or "Le fichier des barrières n'est pas disponible.",
-            "frameworks": [{"key": key, "label": FRAMEWORK_FALLBACK[key]} for key in FRAMEWORKS],
+            "frameworks": _frameworks({}),
             "rows": [],
         }
     seen = {
@@ -112,7 +135,7 @@ def build_sheet(
         **base,
         "available": True,
         "error_text": "",
-        "frameworks": [{"key": key, "label": catalogue.frameworks[key]} for key in FRAMEWORKS],
+        "frameworks": _frameworks(dict(catalogue.frameworks)),
         "rows": rows,
     }
 
@@ -160,15 +183,16 @@ li { margin: 0 0 .35rem; }
 <p>Étiquettes : « explicite » en trait plein, « interprétation » en tirets.</p>
 <table>
 <thead><tr>{% for c in s.columns %}<th scope="col">{{ c }}</th>{% endfor %}
-{% for f in s.frameworks %}<th scope="col">{{ f.label }}</th>{% endfor %}</tr></thead>
+{% for f in s.frameworks %}<th scope="col" title="{{ f.label }}">{{ f.name }}</th>{% endfor %}</tr></thead>
 <tbody>
 {% for row in s.rows %}<tr><th scope="row">{{ row.name_text }}</th><td>{{ row.risk_text }}</td>
 <td>{{ row.proof_text }}</td>
 {% for f in s.frameworks %}<td>{% set items = row.mappings[f.key] %}
-{% if items %}<ul>{% for m in items %}<li><span class="{{ 'explicit' if m.mention == 'explicite' else 'interpretation' }}">{{ m.ref }} {{ m.title }}</span> ({{ m.mention }})</li>{% endfor %}</ul>{% else %}<span class="none">{{ none_text }}</span>{% endif %}</td>
+{% if items %}<ul>{% for m in items %}<li><span class="{{ 'explicit' if m.mention == 'explicite' else 'interpretation' }}">{{ m.ref }} {{ m.title }}</span> ({{ m.mention }})</li>{% endfor %}</ul>{% else %}<span class="none">{{ s.none_text }}</span>{% endif %}</td>
 {% endfor %}</tr>
 {% endfor %}</tbody>
 </table>
+<p class="frameworks">Référentiels : {% for f in s.frameworks %}{{ f.name }} : {{ f.label }}{{ " ; " if not loop.last else "." }}{% endfor %}</p>
 {% endif %}
 </body>
 </html>
@@ -178,7 +202,7 @@ _HTML = Environment(autoescape=select_autoescape(default=True)).from_string(_TEM
 
 def render_html(sheet: dict[str, Any], font_css: str = "") -> str:
     """HTML autonome : styles et polices (`font_css`, `@font-face` en data URI) dans le fichier."""
-    return _HTML.render(s=sheet, font_css=font_css, none_text=NO_MAPPING_TEXT)
+    return _HTML.render(s=sheet, font_css=font_css)
 
 
 def render_csv(sheet: dict[str, Any]) -> bytes:
@@ -194,12 +218,12 @@ def render_csv(sheet: dict[str, Any]) -> bytes:
         writer.writerow([_cell(sheet["error_text"])])
         return out.getvalue().encode("utf-8-sig")
     writer.writerow(
-        [_cell(c) for c in [*sheet["columns"], *(f["label"] for f in sheet["frameworks"])]]
+        [_cell(c) for c in [*sheet["columns"], *(f["name"] for f in sheet["frameworks"])]]
     )
     for row in sheet["rows"]:
         cells = [row["name_text"], row["risk_text"], row["proof_text"]]
         for framework in sheet["frameworks"]:
             items = row["mappings"][framework["key"]]
-            cells.append("\n".join(mapping_text(m) for m in items) if items else NO_MAPPING_TEXT)
+            cells.append("\n".join(mapping_text(m) for m in items) if items else sheet["none_text"])
         writer.writerow([_cell(value) for value in cells])
     return out.getvalue().encode("utf-8-sig")
