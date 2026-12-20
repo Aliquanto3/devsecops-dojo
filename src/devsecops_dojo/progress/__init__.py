@@ -12,6 +12,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from devsecops_dojo import wsfs
 from devsecops_dojo.contracts import AppError
 from devsecops_dojo.contracts.migrations import (
     FutureSchemaVersionError,
@@ -45,12 +46,12 @@ def write_json_atomic(path: Path, data: dict) -> None:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
-    os.replace(tmp, path)
+    wsfs.replace_retrying(tmp, path)
 
 
 def _read_json(path: Path) -> dict:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(wsfs.read_bytes_retrying(path).decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise UnreadableDataError(
             f"Le fichier {path.name} est illisible.",
