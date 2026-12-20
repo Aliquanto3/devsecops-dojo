@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from devsecops_dojo.terminal.allowlist import Allowlist, get_allowlist, load_allowlist
-from devsecops_dojo.terminal.parse import Refused, parse_line, tokenize
+from devsecops_dojo.terminal.parse import GitCommand, Refused, is_semver, parse_line, tokenize
 
 ALLOWLIST = Path(__file__).resolve().parent.parent / "content" / "terminal-allowlist.yaml"
 
@@ -153,7 +153,7 @@ def test_options_avant_la_sous_commande(allow: Allowlist, line: str) -> None:
         ("git checkout -p", "-p"),
         ("git commit -F msg.txt", "-F"),
         ("git commit -C HEAD", "-C"),
-        ("git tag -a v1 -F msg.txt", "-F"),
+        ("git tag -a v1.0.0 -F msg.txt", "-F"),
         ("git commit --file=x", "--file"),
         ("git log --git-dir=x", "--git-dir"),
     ],
@@ -220,9 +220,9 @@ def test_une_abreviation_d_option_longue_n_est_pas_acceptee(allow: Allowlist) ->
         "git stash pop",
         "git stash list",
         "git tag",
-        "git tag v1",
-        "git tag -a v1 -m 'version'",
-        "git tag -d v1",
+        "git tag -a v1.0.0 -m x",
+        "git tag -a v1.0.0 -m 'version'",
+        "git tag -d v1.0.0",
         "git push",
         "git push -u origin feature",
         "git pull --rebase origin main",
@@ -313,8 +313,8 @@ def test_classement_lecture_ecriture(allow: Allowlist) -> None:
             "git commit -m x",
             "git branch feature",
             "git branch -d feature",
-            "git tag v1",
-            "git tag -d v1",
+            "git tag -a v1.0.0 -m x",
+            "git tag -d v1.0.0",
             "git stash",
             "git stash pop",
             "git config user.name Ada",
@@ -334,15 +334,14 @@ def test_message_manquant_et_remote_vise(allow: Allowlist) -> None:
 
     assert missing("git commit")
     assert missing("git commit -a")
-    assert missing("git tag -a v1")
+    assert missing("git tag -a v1.0.0")
     assert not missing("git commit -m x")
     assert not missing("git commit -am x")
     assert not missing("git commit --amend")
     assert not missing("git commit --amend --no-edit")
     assert missing("git commit --no-edit")  # sans merge en cours, git refuse : on explique
     assert not missing("git commit --allow-empty-message")
-    assert not missing("git tag -a v1 -m x")
-    assert not missing("git tag v1")
+    assert not missing("git tag -a v1.0.0 -m x")
     pushed = parse_line("git push -u origin feature", allow)
     assert pushed is not None
     assert pushed.remote_argument == "origin"
@@ -380,3 +379,49 @@ def test_chaque_sous_commande_de_la_regle_ad4_est_presente(allow: Allowlist) -> 
                     ("switch", "-c"), ("ls-files", "-c"), ("log", "-p"), ("diff", "-p"), ("diff", "--patch"),
                     ("show", "-p"), ("show", "--patch"), ("log", "--patch"), ("cat-file", "-p"),
                 }, (sub, option)  # fmt: skip
+
+
+# ------------------------------------------------------------------ story 10.1 : tag SemVer
+@pytest.mark.parametrize(
+    "name",
+    ["v1.2.0", "1.2.0", "v0.0.1", "v10.20.30", "v1.2.0-rc.1", "v1.2.0-alpha-1", "v1.2.0+build.5"]
+    + ["v1.2.0-rc.1+sha.5114f85"],
+)
+def test_noms_semver_acceptes(allow: Allowlist, name: str) -> None:
+    command = parse_line(f'git tag -a {name} -m "version"', allow)
+    assert isinstance(command, GitCommand) and command.positionals == (name,)
+    assert is_semver(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["v1.2", "1.2.0-", "release", "v1", "v01.2.0", "v1.2.0-01", "v1.2.0.4", "v1.2.0+", "V1.2.0"]
+    + ["v1.2.x", "v1.2.0-rc..1", "v١.٢.٠"],
+)
+@pytest.mark.parametrize("flags", ["-a {n} -m x", "-a -m x {n}", "{n} -a -m x", "-m x {n}"])
+def test_nom_hors_semver_refuse_avec_explication(allow: Allowlist, name: str, flags: str) -> None:
+    with pytest.raises(Refused) as refused:
+        parse_line("git tag " + flags.format(n=name), allow)
+    assert refused.value.text == (
+        f"Refusé : `{name}` ne suit pas SemVer (MAJEUR.MINEUR.CORRECTIF)."
+    )
+
+
+def test_tag_leger_refuse_et_les_autres_formes_de_tag_passent(allow: Allowlist) -> None:
+    with pytest.raises(Refused) as refused:
+        parse_line("git tag v1.2.0", allow)
+    assert refused.value.text == (
+        "Refusé : `v1.2.0` serait un tag léger. Une version se marque par un tag annoté : "
+        'ajoutez `-a` et `-m "…"`.'
+    )
+    with pytest.raises(Refused):
+        parse_line("git tag -f v1.2.0 HEAD", allow)
+    # Lecture et suppression : le nom n'est pas jugé (un ancien tag non SemVer se supprime).
+    for line in (
+        "git tag",
+        "git tag -l",
+        "git tag -l 'v1.*'",
+        "git tag -d v1",
+        "git tag -d release",
+    ):
+        assert parse_line(line, allow) is not None

@@ -39,6 +39,8 @@ class GitSubcommand(BaseModel):
     number_option: bool = False
     needs_message: bool = False
     needs_message_with: list[str] = []
+    semver_tag: bool = False
+    """Un nom de tag créé doit suivre SemVer et le tag doit être annoté (story 10.1)."""
     touches_origin: bool = False
     remote_argument: bool = False
     remote_names_from: int | None = None

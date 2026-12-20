@@ -46,6 +46,7 @@ from devsecops_dojo.terminal.parse import (
     GitCommand,
     Refused,
     ToolCommand,
+    is_semver,
     parse_line,
 )
 
@@ -188,6 +189,9 @@ def _run_git(ctx: OpContext, command: GitCommand, allow: Allowlist) -> int:
                 ctx.submit_evidence(barrier)  # la sortie de l'outil s'est affichée (AD-14)
     if code and command.sub == "push" and not killed:
         _explain_protection(ctx, tool, command, allow)
+    if code == 0 and command.sub == "push" and not killed:
+        if _pushed_semver_tag(tool, ctx, command):
+            ctx.submit_evidence(TAG_BARRIER)  # le tag annoté est sur origin (AD-14)
     if command.touches_origin:
         for hook in AFTER_COMMAND_HOOKS:
             try:
@@ -304,6 +308,37 @@ def _explain_protection(
             ctx.data[REFUSED_KEY] = branch  # valide l'étape « push direct refusé » (7.5)
             ctx.submit_evidence(PROTECTION_BARRIER)  # la preuve de la protection s'affiche
             return
+
+
+TAG_BARRIER = "tag-semver"
+"""Barrière que prouve un tag annoté SemVer poussé sur `origin` (story 10.1)."""
+
+
+def _pushed_semver_tag(tool: gitio.Git, ctx: OpContext, command: GitCommand) -> bool:
+    """Vrai si ce `push` réussi a mis sur `origin` un tag annoté dont le nom suit SemVer.
+
+    Lu dans les refs d'`origin` (AD-2), jamais dans la sortie de git. `--tags` et
+    `--follow-tags` visent tous les tags : un seul suffit ; sinon, les refspecs nomment le tag."""
+    named = {
+        spec.removeprefix("+").rpartition(":")[2].removeprefix("refs/tags/")
+        for spec in command.positionals[1:]
+    }
+    every = bool(command.options & {"--tags", "--follow-tags"})
+    if not named and not every:
+        return False
+    listed = tool.run(
+        "for-each-ref",
+        "--format=%(objecttype) %(refname:short)",
+        "refs/tags",
+        cwd=ctx.layout.origin,
+    )
+    if not listed.ok:
+        return False
+    for line in listed.stdout.splitlines():
+        kind, _, name = line.partition(" ")
+        if kind == "tag" and is_semver(name) and (every or name in named):
+            return True
+    return False
 
 
 def _run_file(ctx: OpContext, command: FileCommand, allow: Allowlist) -> int:
