@@ -41,6 +41,7 @@ HOOK_NAMES = ("pre-receive", "pre-commit")
 """Hooks que l'op `install_hooks` sait poser ; un hook de plus s'ajoute ici et dans `HANDLERS`."""
 
 BRANCH_PREFIX = "refs/heads/"
+TAG_PREFIX = "refs/tags/"
 EXIT_REFUSED = 1
 
 _SH_SPECIAL = re.compile(r'([\\"$`])')
@@ -108,13 +109,35 @@ def origin_layout(cwd: Path) -> Layout | None:
     return Layout(cwd.parent)
 
 
+def _published_tags(lines: list[str]) -> list[str]:
+    """Tags déjà présents dans `origin.git` que le push déplace ou supprime (AD-21) : leur
+    ancienne valeur n'est pas nulle. Créer un tag reste libre."""
+    refused: list[str] = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 3 or not parts[2].startswith(TAG_PREFIX):
+            continue
+        old, new, ref = parts
+        name = ref.removeprefix(TAG_PREFIX)
+        if old.strip("0") and old != new and name not in refused:
+            refused.append(name)
+    return refused
+
+
 def pre_receive(cwd: Path, stdin: TextIO, stderr: TextIO) -> int:
-    """Refuse toute mise à jour d'une branche protégée contre le push direct.
+    """Refuse toute mise à jour d'une branche protégée contre le push direct, et toute
+    réécriture (déplacement, suppression) d'un tag déjà publié sur `origin` (AD-21).
 
     `stdin` porte une ligne `<ancien> <nouveau> <ref>` par ref poussée."""
     layout = origin_layout(cwd)
     if layout is None:
         return 0
+    lines = stdin.read().splitlines()
+    tags = _published_tags(lines)
+    for tag in tags:
+        stderr.write(github_sim.published_tag_refusal(tag))
+    if tags:
+        return EXIT_REFUSED
     try:
         state = github_sim.load(layout)
     except github_sim.GithubSimError:
@@ -122,7 +145,7 @@ def pre_receive(cwd: Path, stdin: TextIO, stderr: TextIO) -> int:
         return 0
     blocked = {p.branch for p in state.protections if p.block_direct_push}
     refused: list[str] = []
-    for line in stdin.read().splitlines():
+    for line in lines:
         parts = line.split()
         if len(parts) != 3 or not parts[2].startswith(BRANCH_PREFIX):
             continue

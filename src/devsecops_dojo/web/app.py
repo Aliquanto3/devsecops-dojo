@@ -28,6 +28,7 @@ from devsecops_dojo.contracts import DiagnosticCheck
 from devsecops_dojo.engine import (
     WorkspaceManager,
     code_intents,
+    delivery_intents,
     designation,
     hints,
     pipeline,
@@ -225,6 +226,7 @@ def create_app(
     hints.register_intents()
     restart.register_intents()
     pipeline.register_intents()
+    delivery_intents.register_intents()
     if pr_intents.refresh_after_command not in terminal.AFTER_COMMAND_HOOKS:
         terminal.AFTER_COMMAND_HOOKS.append(pr_intents.refresh_after_command)
     register_exercise_intent()

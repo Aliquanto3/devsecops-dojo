@@ -10,6 +10,10 @@ de blocage sont recalculés.
 Une PR est mergeable si chaque check obligatoire est `success` pour ses `head_sha` et
 `base_sha` courants, si les approbations requises sont atteintes et s'il n'y a pas de conflit
 (`git merge-tree --write-tree`, sans worktree).
+
+Livraison (AD-21) : `github_sim` décide si un tag de `origin` peut être construit
+(`build_candidate`), puis écrit la version (`start_build`, `record_build`) et copie la roue
+dans `artifacts/<tag>/`, qu'il est seul à écrire.
 """
 
 from __future__ import annotations
@@ -17,9 +21,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tomllib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
@@ -28,10 +34,14 @@ from devsecops_dojo import gitio, wsfs
 from devsecops_dojo.contracts import AppError, element_id
 from devsecops_dojo.contracts.github import (
     GITHUB_SCHEMA_VERSION,
+    Artifact,
     BlockReason,
     BranchProtection,
+    Build,
+    BuildState,
     Check,
     CheckState,
+    Deliveries,
     Finding,
     Firing,
     GithubState,
@@ -40,9 +50,12 @@ from devsecops_dojo.contracts.github import (
     Reaction,
     ReactionReview,
     ReactionTrigger,
+    Release,
     Review,
     ReviewState,
     SbomComponent,
+    is_semver,
+    next_patch,
 )
 from devsecops_dojo.contracts.migrations import (
     FutureSchemaVersionError,
@@ -53,7 +66,16 @@ from devsecops_dojo.contracts.migrations import (
 from devsecops_dojo.gitio import Git, GitError
 from devsecops_dojo.wsfs import Layout
 
-MIGRATIONS: dict[int, Migration] = {}
+DEFAULT_DELIVERIES: dict[str, Any] = Deliveries().model_dump(mode="json")
+"""`deliveries` d'un espace sans livraison : aucune version, deux environnements vides."""
+
+
+def _migrate_1_to_2(data: dict[str, Any]) -> dict[str, Any]:
+    """1 → 2 (AD-21) : ajoute `deliveries` à sa valeur par défaut, sans rien retirer."""
+    return {**data, "deliveries": json.loads(json.dumps(DEFAULT_DELIVERIES))}
+
+
+MIGRATIONS: dict[int, Migration] = {1: _migrate_1_to_2}
 """`MIGRATIONS[n]` fait passer un `github.json` de la version `n` à `n + 1` (en ajout seulement)."""
 
 FINGERPRINT_EXCLUDED_CHECK_FIELDS = frozenset({"output", "duration_ms", "updated_at", "sbom"})
@@ -171,12 +193,41 @@ def init(layout: Layout) -> GithubState:
     return state
 
 
+FINGERPRINT_SCHEMA_VERSION = 1
+"""`schema_version` lue par l'empreinte, quelle que soit la version du fichier : un espace
+migré (AD-20, AD-21) garde l'empreinte qu'il avait avant la mise à jour."""
+
+
+def _canonical_deliveries(deliveries: dict[str, Any]) -> dict[str, Any]:
+    """`deliveries` sans sorties de build et de sonde, durées, heures ni sha256 de roue."""
+    for release in deliveries["releases"]:
+        release["build"].pop("output", None)
+        if release["artifact"] is not None:
+            release["artifact"].pop("sha256", None)
+        for review in release["reviews"]:
+            review.pop("at", None)
+    for environment in deliveries["environments"].values():
+        for entry in environment["history"]:
+            entry.pop("at", None)
+        if environment["probe"] is not None:
+            environment["probe"].pop("output", None)
+            environment["probe"].pop("duration_ms", None)
+    return deliveries
+
+
 def canonical_digest(layout: Layout) -> str | None:
     """sha256 de la sérialisation canonique de `github.json` pour l'empreinte (AD-6) :
-    JSON trié, sans `checks[].output`, durées ni horodatages. Fichier absent : `None`."""
+    JSON trié, sans `checks[].output`, durées ni horodatages. Fichier absent : `None`.
+
+    `schema_version` est ignorée et un `deliveries` égal à sa valeur par défaut est omis
+    (AD-21) : un `github.json` migré de la version 1 garde son empreinte."""
     if _read_raw(layout) is None:
         return None
     data = load(layout).model_dump(mode="json")
+    data["schema_version"] = FINGERPRINT_SCHEMA_VERSION
+    deliveries = data.pop("deliveries")
+    if deliveries != DEFAULT_DELIVERIES:
+        data["deliveries"] = _canonical_deliveries(deliveries)
     for pull in data["pulls"]:
         for check in pull["checks"]:
             for name in FINGERPRINT_EXCLUDED_CHECK_FIELDS:
@@ -742,6 +793,238 @@ def open_pr(
     return written
 
 
+# --- Livraison (AD-21) ------------------------------------------------------------------------
+
+
+TAG_PREFIX = "refs/tags/"
+PYPROJECT = "pyproject.toml"
+
+
+def push_first_text(tag: str) -> str:
+    return f"Poussez d'abord le tag : `git push origin {tag}`."
+
+
+def published_tag_refusal(tag: str) -> str:
+    """Refus du hook `pre-receive` : un tag déjà sur `origin` ne se déplace ni ne se supprime."""
+    following = next_patch(tag)
+    advice = f"publiez `{following}`" if following else "publiez une nouvelle version"
+    return (
+        f"Refusé par le GitHub simulé : la version `{tag}` est déjà publiée. "
+        f"Une version publiée ne se réécrit pas : {advice}.\n"
+    )
+
+
+def origin_tags(git: Git, layout: Layout) -> dict[str, gitio.TagRef]:
+    """Tags de `origin.git` par nom court (aucun si `origin` n'existe pas)."""
+    if not layout.origin.is_dir():
+        return {}
+    return gitio.tags(git, layout.origin)
+
+
+def project_version(git: Git, layout: Layout, sha: str) -> str | None:
+    """`project.version` du `pyproject.toml` du commit `sha` de `origin.git`, ou `None`."""
+    shown = git.run("show", f"{sha}:{PYPROJECT}", cwd=layout.origin)
+    if not shown.ok:
+        return None
+    try:
+        project = tomllib.loads(shown.stdout).get("project")
+    except tomllib.TOMLDecodeError:
+        return None
+    version = project.get("version") if isinstance(project, dict) else None
+    return version if isinstance(version, str) and version else None
+
+
+@dataclass(frozen=True)
+class BuildCandidate:
+    """Version taguée de `origin` dont le build est accepté."""
+
+    tag: str
+    commit_sha: str
+    project_version: str
+
+
+def _built_refusal(release: Release) -> GithubSimError:
+    tag = release.tag
+    following = next_patch(tag) or "une nouvelle version"
+    if release.build.state == "running":
+        return GithubSimError(
+            f"La version `{tag}` est déjà en cours de construction.", "Attendez la fin du build."
+        )
+    if release.build.state == "failure":
+        return GithubSimError(
+            f"La construction de `{tag}` a échoué : une version publiée ne se réécrit pas.",
+            f"Corrigez, puis publiez une nouvelle version (`{following}`).",
+        )
+    return GithubSimError(
+        f"La version `{tag}` est déjà construite : le build est reproductible et l'artefact "
+        "reste celui de la version.",
+        f"Pour livrer un autre code, publiez une nouvelle version (`{following}`).",
+    )
+
+
+def build_candidate(git: Git, layout: Layout, tag: str) -> BuildCandidate:
+    """Vérifie qu'un build de `tag` est acceptable, sans rien écrire (AD-21).
+
+    Refus (`GithubSimError`) : tag absent de `origin` (seulement local, ou inexistant), non
+    SemVer ou léger ; version déjà construite, en cours ou en échec (seule une erreur de l'outil
+    se relance) ; `project.version` du commit du tag différente du tag sans `v`."""
+    ref = origin_tags(git, layout).get(tag)
+    if ref is None:
+        local = (layout.repo / ".git").exists() and tag in gitio.tags(git, layout.repo)
+        cause = (
+            f"Le tag `{tag}` n'est pas encore sur origin : une version se construit depuis "
+            "origin, jamais depuis le poste."
+            if local
+            else f"Le tag `{tag}` n'existe pas sur origin."
+        )
+        raise GithubSimError(cause, push_first_text(tag))
+    if not is_semver(tag):
+        raise GithubSimError(
+            f"Le tag `{tag}` ne suit pas SemVer (MAJEUR.MINEUR.CORRECTIF) : aucune version ne "
+            "s'en construit.",
+            "Posez un tag annoté SemVer, par exemple `v1.2.0`, puis poussez-le.",
+        )
+    if not ref.annotated:
+        raise GithubSimError(
+            f"Le tag `{tag}` est un tag léger : seule une version annotée se construit.",
+            "Posez un tag annoté (`git tag -a`), puis poussez-le.",
+        )
+    release = load(layout).deliveries.release(tag)
+    if release is not None and release.build.state != "error":
+        raise _built_refusal(release)
+    version = project_version(git, layout, ref.commit_sha)
+    if version is None:
+        raise GithubSimError(
+            f"Construction refusée : le commit du tag `{tag}` n'a pas de version de projet "
+            f"lisible (`{PYPROJECT}`).",
+            "Corrigez la version, committez, puis posez un nouveau tag.",
+        )
+    if version != tag.removeprefix("v"):
+        raise GithubSimError(
+            f"Construction refusée : le projet porte la version {version} (`{PYPROJECT}`) et le "
+            f"tag `{tag}`.",
+            "Ils doivent concorder : corrigez la version, committez, puis posez un nouveau tag.",
+        )
+    return BuildCandidate(tag, ref.commit_sha, version)
+
+
+def _write_release(layout: Layout, state: GithubState, release: Release) -> Release:
+    deliveries = state.deliveries
+    others = [r for r in deliveries.releases if r.tag != release.tag]
+    updated = deliveries.model_copy(update={"releases": [*others, release]})
+    _save(layout, state.model_copy(update={"deliveries": updated}))
+    return release
+
+
+def start_build(layout: Layout, candidate: BuildCandidate) -> Release:
+    """Écrit la version en `running` (une version en erreur de l'outil repart à zéro)."""
+    state = load(layout)
+    current = state.deliveries.release(candidate.tag)
+    if current is not None and current.build.state != "error":
+        raise _built_refusal(current)
+    release = Release(
+        tag=candidate.tag,
+        commit_sha=candidate.commit_sha,
+        project_version=candidate.project_version,
+        build=Build(state="running"),
+        reviews=list(current.reviews) if current is not None else [],
+    )
+    return _write_release(layout, state, release)
+
+
+def artifact_dir(layout: Layout, tag: str) -> Path:
+    """`artifacts/<tag>/` de l'espace."""
+    return layout.artifacts / tag
+
+
+def record_build(
+    layout: Layout,
+    tag: str,
+    state: BuildState,
+    *,
+    output: str = "",
+    exit_code: int | None = None,
+    wheel: Path | None = None,
+) -> Release:
+    """Écrit le résultat du build de `tag` (AD-21).
+
+    Réussite : la roue `wheel` est copiée dans `artifacts/<tag>/` avec son sha256. Échec ou
+    erreur : sortie gardée, `artifact` nul (une roue manquante après un code 0 est une erreur
+    de l'outil)."""
+    current = load(layout)
+    release = current.deliveries.release(tag)
+    if release is None:
+        raise GithubSimError(
+            f"La version `{tag}` n'a pas de build en cours.", "Relancez la construction."
+        )
+    artifact = None
+    if state == "success":
+        try:
+            data = wheel.read_bytes() if wheel is not None else None
+        except OSError:
+            data = None
+        if data is None or wheel is None:
+            state = "error"
+            output += (
+                "\nAucune roue n'a été produite par le build. Ce n'est pas un défaut de votre code."
+            )
+        else:
+            target_dir = artifact_dir(layout, tag)
+            try:
+                wsfs.remove_tree(target_dir)
+                wsfs.write_bytes(target_dir / wheel.name, data)
+            except OSError as exc:
+                # Fichier verrouillé (Windows), disque plein : jamais de version restée `running`.
+                state = "error"
+                output += (
+                    f"\nLa roue n'a pas pu être copiée dans `artifacts/` ({type(exc).__name__})."
+                    " Ce n'est pas un défaut de votre code."
+                )
+            else:
+                artifact = Artifact(
+                    path=f"artifacts/{tag}/{wheel.name}",
+                    file_name=wheel.name,
+                    sha256=hashlib.sha256(data).hexdigest(),
+                )
+    if artifact is None:
+        try:
+            wsfs.remove_tree(artifact_dir(layout, tag))
+        except OSError:
+            pass  # `artifact` nul fait foi ; un reste est remplacé au prochain build réussi
+    done = release.model_copy(
+        update={
+            "build": Build(state=state, output=output, exit_code=exit_code),
+            "artifact": artifact,
+        }
+    )
+    return _write_release(layout, current, done)
+
+
+ABANDONED_BUILD_TEXT = "Construction interrompue : DevSecOps Dojo s'est arrêté pendant le build."
+
+
+def abandon_builds(layout: Layout, output: str = ABANDONED_BUILD_TEXT) -> list[str]:
+    """Passe en `error` (relançable) toute version restée `running` sans build vivant : arrêt
+    brutal de l'application, ou exception imprévue pendant le build. Rend les tags touchés.
+
+    À n'appeler qu'hors d'un build : à l'ouverture de l'espace, ou par le build lui-même."""
+    if _read_raw(layout) is None:
+        return []
+    state = load(layout)
+    stale = [r.tag for r in state.deliveries.releases if r.build.state == "running"]
+    if not stale:
+        return []
+    releases = [
+        r.model_copy(update={"build": Build(state="error", output=output), "artifact": None})
+        if r.build.state == "running"
+        else r
+        for r in state.deliveries.releases
+    ]
+    updated = state.deliveries.model_copy(update={"releases": releases})
+    _save(layout, state.model_copy(update={"deliveries": updated}))
+    return stale
+
+
 # --- Merge ----------------------------------------------------------------------------------
 
 
@@ -889,6 +1172,15 @@ def merge_pr(git: Git, layout: Layout, number: int) -> PullRequest:
 
 
 __all__ = [
+    "BuildCandidate",
+    "abandon_builds",
+    "build_candidate",
+    "origin_tags",
+    "project_version",
+    "published_tag_refusal",
+    "push_first_text",
+    "record_build",
+    "start_build",
     "DeclaredCheck",
     "add_reaction",
     "now_iso",

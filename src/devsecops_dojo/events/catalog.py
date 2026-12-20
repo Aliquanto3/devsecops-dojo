@@ -34,6 +34,7 @@ class Kind(StrEnum):
     EXTERNAL_CHANGE = "external_change"
     CHECK_UPDATED = "check_updated"
     PR_UPDATED = "pr_updated"
+    DELIVERY_UPDATED = "delivery_updated"
     PROGRESS_UPDATED = "progress_updated"
     DIAGNOSTIC_CHECK = "diagnostic_check"
     RESYNC_REQUIRED = "resync_required"
@@ -263,6 +264,10 @@ class PrUpdated(_OpenPayload):
     pass
 
 
+class DeliveryUpdated(_OpenPayload):
+    """Une version de la livraison a changé (AD-21) : `tag`, `element_id`, état du build."""
+
+
 class ProgressUpdated(_OpenPayload):
     pass
 
@@ -287,6 +292,7 @@ PAYLOADS: dict[Kind, type[BaseModel]] = {
     Kind.EXTERNAL_CHANGE: ExternalChange,
     Kind.CHECK_UPDATED: CheckUpdated,
     Kind.PR_UPDATED: PrUpdated,
+    Kind.DELIVERY_UPDATED: DeliveryUpdated,
     Kind.PROGRESS_UPDATED: ProgressUpdated,
     Kind.DIAGNOSTIC_CHECK: DiagnosticCheckPayload,
     Kind.RESYNC_REQUIRED: ResyncRequired,

@@ -222,6 +222,7 @@ def test_github_json_d_une_version_publiee(tmp_path: Path, version: str) -> None
     assert all(c.sbom == [] for c in pull.checks)  # absent en v0.1.0 : valeur par défaut
     assert [r.state for r in pull.reviews] == ["approved", "approved"]
     assert state.protections[0].required_checks == ["tests", "lint"]
+    assert state.deliveries.releases == []  # migration 1 -> 2 (10.2, AD-21)
     assert github_sim.canonical_digest(layout) is not None
     assert _snapshot(layout.github_json) == before
 
@@ -376,8 +377,8 @@ def test_une_migration_de_github_json_s_applique_au_chargement(
 ) -> None:
     """Registre de test : le `github.json` d'une version publiée passe par la migration 1 → 2
     dans le chemin de lecture unique de `github_sim` (`_read_raw`, sous `load` et
-    `canonical_digest`), sans réécrire le fichier. `GithubState` reste en version 1 : le test
-    s'arrête avant la validation du modèle."""
+    `canonical_digest`), sans réécrire le fichier. La migration réelle (10.2) est éprouvée par
+    `test_delivery_build.py` ; ce test s'arrête avant la validation du modèle."""
     _, layout = _place(tmp_path, version)
     before = layout.github_json.read_bytes()
     monkeypatch.setattr(github_sim, "GITHUB_SCHEMA_VERSION", 2)

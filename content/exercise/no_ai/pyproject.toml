@@ -19,6 +19,13 @@ chain = [
     "pre-commit==4.7.0",
 ]
 
+# Livraison (Station 4) : la version taguée se construit en roue, hors ligne, avec le backend
+# intégré à uv (`uv build --wheel --offline`). `package = false` garde l'environnement de travail
+# sans installer le projet, et le `uv.lock` inchangé.
+[build-system]
+requires = ["uv_build>=0.11"]
+build-backend = "uv_build"
+
 [tool.uv]
 package = false
 default-groups = ["chain"]

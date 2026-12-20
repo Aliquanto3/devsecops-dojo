@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from devsecops_dojo.config import get_settings
+from devsecops_dojo.config import Settings, get_settings
 from devsecops_dojo.contracts import AppError, parse_element_id
 from devsecops_dojo.gitio import LEARNER_EMAIL, LEARNER_NAME, Git
 from devsecops_dojo.wsfs import Layout
@@ -64,6 +64,8 @@ class SetupContext:
     git: Git
     exercise_root: Path = field(default_factory=lambda: get_settings().content_path() / "exercise")
     """`content/exercise/` : un gabarit par parcours (`llm/`, `no_ai/`)."""
+    settings: Settings = field(default_factory=get_settings)
+    """Réglages de l'espace : l'op `build_release` construit avec eux (AD-21)."""
     aliases: dict[str, str] = field(default_factory=dict)
     commits: int = 0
 

@@ -359,8 +359,14 @@ class WorkspaceManager:
             candidates = [key for key in self._active if key != workspace_id]
             idle = [key for key in candidates if not self._active[key].engine.busy]
             evicted.append(self._retire((idle or candidates)[0]))
-        engine.start()
         pending = pending_restore(layout)
+        if pending is None:
+            try:
+                # Arrêt brutal pendant un build (AD-21) : la version redevient relançable.
+                github_sim.abandon_builds(layout)
+            except github_sim.GithubSimError, OSError:
+                log.warning("Builds interrompus illisibles pour %s", workspace_id)
+        engine.start()
         if pending is not None:
             # Arrêt pendant une restauration : la reprise passe avant toute autre opération.
             snapshot_id = pending.get("snapshot_id")

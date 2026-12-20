@@ -35,6 +35,7 @@ AD17_KINDS = {
     "external_change",
     "check_updated",
     "pr_updated",
+    "delivery_updated",
     "progress_updated",
     "diagnostic_check",
     "resync_required",
