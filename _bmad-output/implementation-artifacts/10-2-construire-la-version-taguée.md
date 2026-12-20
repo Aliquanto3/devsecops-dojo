@@ -70,3 +70,17 @@ Commits 5894e08 (serveur), 2860ce2 (front), f2bf272 (terminal, instantanés) ; `
 - `git push -f --tags` : refusé par le hook, expliqué au terminal seulement pour les tags nommés.
 - Fixtures v0.3.0 après le tag de release (recette 12.2).
 - Audit manuel (320 px, lecteur d'écran) de l'onglet Livraison, avec 12.3.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu d008aa9, CI verte)
+
+- Important · medium · second avis 1 · corrigé (5371c21, renommé 17f9dab au rebase) · une version restée `running` (copie de roue en OSError, exception imprévue, arrêt brutal) bloquait sa reconstruction et désactivait le bouton des autres versions : `record_build` rend `error` sur OSError, `build_release` passe la version en `error` sur toute exception, `github_sim.abandon_builds` à l'ouverture de l'espace (hors restauration en attente) ; 3 tests.
+- Nit · low · second avis 2 · rejeté · double message du refus de tag : exigé par le critère (« la sortie de git est suivie de… ») et par le point 7 (texte du hook sur stderr) ; même schéma que la protection de branche (7.5).
+- Nit · low · second avis 3 · corrigé · `tests/test_delivery_build.py` ajouté à l'étape `unshare -n` de la CI (build réel sans réseau, vert sous Linux).
+- Nit · low · second avis 4 · corrigé en partie · tag de tag pelé jusqu'au commit (`gitio.tags`) ; un tag visant un arbre ou un blob reste ignoré (« n'existe pas sur origin »), cas exotique.
+- Nit · low · revue · reporté · front : « En cours » peut rester affiché jusqu'au rechargement si un refus dans la file passe sans que l'état occupé soit vu ; une relance après erreur ne montre pas « En cours ».
+- Nit · low · écart déclaré · accepté · `canonical_digest` fige `schema_version` à 1 : même effet sur l'empreinte que l'ignorer.
+- Nit · low · écart déclaré · accepté · builds réels ignorés en local sans `DEVSECOPS_DOJO_EXERCISE_DATA`, en échec en CI sans elle ; 5 `slow` joués en local par une jonction vers les interpréteurs de uv, verts.
+- Nit · low · écart déclaré · accepté · `settings` ajouté à `run_setup` et `SetupContext` : additif et optionnel, appelants compatibles (contrat pour 10.3, 10.4, 11.3).
+- Complexité : 0 constat.

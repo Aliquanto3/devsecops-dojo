@@ -196,3 +196,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 20:50 · C3 · fusion · pile 6 fusionnée dans main (merge --no-ff : main avait avancé de commits d'état seulement) ; main vérifié (#B45F06 présent) ; 12.3 prête pour l'audit manuel d'Anaël · 789f4f6
 - 2026-12-20 21:07 · 10.2 · CI · verte sur les trois OS après le correctif uv_build (run 50671789691) · fe1b816
 - 2026-12-20 21:07 · 10.2 · review · lancée (Opus, passe 1, rebase sur main avec C3) · fe1b816
+- 2026-12-20 21:42 · 10.2 · review · passe 1 : 1 medium corrigé (version jamais bloquée en running : error sur OSError ou exception, abandon_builds à l'ouverture), low 3 (build sous unshare -n) et 4 (tag de tag) corrigés, 2 rejeté, « En cours » du front reporté ; CI verte (run 50675856657) · 17f9dab
+- 2026-12-20 21:43 · 10.2 · review · passe 2 lancée (Opus, correctif de la passe 1 seul) · 17f9dab
