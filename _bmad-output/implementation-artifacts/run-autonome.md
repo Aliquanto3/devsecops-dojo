@@ -185,3 +185,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 19:55 · C3 · second-avis · 1 medium (DESIGN.md l. 204 et 529 prescrivent encore texte on-vivid sur fond warning, 3,83:1 ; non implémenté en CSS), 6 low (DESIGN.md l. 312, 442-443 et warning-soft incohérents ; bordures non mesurées sur warning-soft ; fiches) · b92ab72
 - 2026-12-20 20:10 · C3 · CI · verte sur les trois OS (run 50665937121) · b92ab72
 - 2026-12-20 20:10 · C3 · review · lancée (Opus, passe 1, rebase sur main) · b92ab72
+- 2026-12-20 20:21 · 10.2 · dev · fini (schéma v2 et migration, delivery_build hors ligne par uv build, ops tag et build_release, pre-receive tag publié, onglet Livraison et build-artifact ; 31 tests neufs et voisins verts ; empreintes régénérées) · f2bf272
+- 2026-12-20 20:22 · 10.2 · second-avis · lancé (Haiku) ; CI de branche en cours (run 50668961175) · f2bf272

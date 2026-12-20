@@ -36,12 +36,37 @@ Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichie
 
 ## Livré
 
-_(à remplir par dev-story)_
+Commits 5894e08 (serveur), 2860ce2 (front), f2bf272 (terminal, instantanés) ; `uv.lock` des gabarits inchangés.
+
+- Schéma v2 (`contracts/github.py`) : `deliveries` à la forme d'AD-21 ; environnements, approbations et sonde inertes. `element_id` `artifact:<tag>`.
+- Migration `_migrate_1_to_2` (ajout seul, copie profonde) ; `canonical_digest` ignore `deliveries` par défaut, sorties, `duration_ms`, `at`, `artifact.sha256` ; fixtures v0.1.0 et v0.2.0 à l'empreinte d'avant.
+- Gabarits `llm` et `no_ai` : `[build-system]` `uv_build>=0.11,<0.13`, `package = false` gardé ; `src/inventory/health.py` (code 0, non branché) ; 20 empreintes régénérées.
+- `content/delivery.yaml` (argv du build `--offline --no-python-downloads --out-dir {out}`, argv de la sonde), lu par `ci.delivery.load_delivery` (pydantic strict).
+- Intention `delivery_build{tag}` (`engine/delivery_intents.py`, `ci/delivery.py`) : 409 en français (tag local ou absent, non SemVer, léger, déjà construit, en cours ou en échec, version discordante au texte d'EXPERIENCE.md) ; clone `--shared` dans `ci/build-<tag>/`, build par `toolrun` ; `github_sim` seul copie la roue dans `artifacts/<tag>/` avec son sha256 ; échec ou erreur verbatim, `artifact: null` ; code 0 sans roue = erreur ; seule une version en erreur se relance ; `delivery_updated` à `running` puis au résultat.
+- Ops de setup `tag` (annoté, date fixe, `push` facultatif) et `build_release` (`expect`) ; `run_setup` et `SetupContext` portent les `settings`.
+- `pre-receive` : refus de déplacer ou supprimer une `refs/tags/*` déjà publiée (texte exact, correctif + 1) ; le terminal ajoute ce message après la sortie de git.
+- Instantanés : `artifacts/` copié, retiré à la restauration d'un instantané sans lui, hors empreinte.
+- Projection `remote.delivery_tab` et `remote.delivery.rows` (ordre SemVer décroissant, raison du bouton inactif, onglet vide, `announce_text`).
+- Front (`remote.js`, `views.js`, `remote.css`) : onglets PR / Livraison (`role=tab`, clavier, « · nouveau »), lignes de version, `build-artifact` (✓ ✗ ⚠ « En cours » + chronomètre, roue, tag, commit, sha256 abrégé, « Voir la sortie », « Relancer le build »).
+- Tests : `test_delivery_build.py` (26, builds `uv build` réels hors ligne), `test_delivery_dom.py` (5), voisins réalignés.
 
 ## Décisions
 
-_(à remplir)_
+- AD-21 prévaut sur la forme `list` de la fiche 12.2. `canonical_digest` fige `schema_version` à 1 au lieu de la retirer : seule façon de garder l'empreinte exacte d'un espace migré.
+- `is_semver`, `semver_key`, `next_patch` déplacés dans `contracts.github` (feuille) ; `terminal.parse` réexporte `is_semver`.
+- `ci.delivery.build_release` enchaîne (`build_candidate`, `start_build`, build, `record_build`), `github_sim` décide et écrit ; intention et op partagent ce chemin.
+- « En cours » : la file ne publie la projection qu'en fin d'opération, donc le front affiche la carte « En cours » dès le clic jusqu'à l'état final ou le retour au repos ; un `running` projeté s'affiche aussi.
+- Code non nul de uv = `failure` ; outil absent, délai, interruption, roue manquante = `error`.
+- Message du terminal seulement si `pre-receive` est posé et que git a transmis la mise à jour (force, `+refspec`, suppression).
+- Builds réels en test par les interpréteurs de `DEVSECOPS_DOJO_EXERCISE_DATA` (jonction sous Windows, lien ailleurs) ; ignorés en local sans elle, en échec en CI.
 
 ## Reports
 
-_(à remplir)_
+- 10.5 : onglet Livraison ouvert par défaut dans un scénario de la Station 4, `delivery_tab` vrai pour la Station 4 et l'entretien RSSI.
+- 10.3 : `env-card`, `promotion-gate`, sonde, « Déployer en staging ».
+- uv 0.13 et au-delà : avertissement dans la sortie hors de la plage `<0.13` ; élargir avec la table Stack.
+- Nom de la roue non comparé à `inventory-<version>-py3-none-any.whl` (une seule roue suffit).
+- Chronomètre remis à zéro au rechargement en plein build (pas d'heure de début dans `build`).
+- `git push -f --tags` : refusé par le hook, expliqué au terminal seulement pour les tags nommés.
+- Fixtures v0.3.0 après le tag de release (recette 12.2).
+- Audit manuel (320 px, lecteur d'écran) de l'onglet Livraison, avec 12.3.
