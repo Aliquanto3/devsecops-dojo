@@ -30,7 +30,7 @@ Source : `epics.md`, section « Story 12.3 » ; UX-DR7, UX-DR13, UX-DR14, UX-DR2
 
 ## Écarts consignés (non corrigés ici)
 
-- Bordures `warning` des encarts « quiz altéré » (`.quiz-banner`, `.quiz-explanation`) et des cartes d'avertissement (`.notice-card.notice-warning`) : 2,45:1 en thème clair. Leur sens est porté par le titre de l'encart (1.4.11 ne vise pas la bordure d'un conteneur non interactif) ; listées dans `DECORATIVE_BORDERS`. À juger à l'œil à l'audit manuel.
+- Bordures `warning` des encarts « quiz altéré » (`.quiz-banner`, `.quiz-explanation`) et des cartes d'avertissement (`.notice-card.notice-warning`) : 2,45:1 en thème clair. Leur sens est porté par le titre de l'encart (1.4.11 ne vise pas la bordure d'un conteneur non interactif) ; listées dans `DECORATIVE_BORDERS`. **Corrigé par C3** (décision d'Anaël du 2026-12-20) : `--color-warning` clair à `#B45F06`, soit 4,31:1 sur surface, 4,58:1 sur surface-raised et 3,95:1 sur warning-soft ; l'exemption `DECORATIVE_BORDERS` est supprimée.
 - `min-height: 24px` sur `.check-detail-link`, `.chain-barrier-btn`, `.element-link`, `.merge-reason-link` : aucun contrôle de mise en page sans navigateur ; vérifier à l'audit que les listes restent alignées.
 - Nom accessible des onglets d'indice : « Piste » et « Ouvrir » sont deux `span` d'un bouton en `flex` colonne ; les navigateurs insèrent un espace entre éléments de bloc (« Piste Ouvrir »), le contrôle maison les colle. À confirmer à l'écoute (NVDA), pas de changement de code.
 - Carte de PR avec checks et onglets du pipeline : non rendus par le contrôle des pages (l'espace `pr-merge` au repos n'a pas encore de PR) ; leurs rôles et noms restent couverts par `test_remote_dom` et `test_pipeline_tabs_dom`. À l'audit manuel.
@@ -51,6 +51,7 @@ Navigateur réel (Chrome ou Edge, Firefox), thèmes Clair puis Sombre, puis NVDA
 - Diagnostic : tableau lu avec ses en-têtes ; état ✓ ✗ ⚠ lu en mots ; pastille de l'en-tête lue avec son nombre et son sens.
 - Vocabulaire : « Voir la barrière » annonce déplié/replié, le détail suit dans l'ordre de lecture.
 - Fiche (jalon v0.3) : tableau défilable au clavier (zone nommée « Tableau de la fiche »), exports HTML/CSV lus.
+- Bordures d'avertissement (bandeau « quiz altéré », cartes d'avertissement) : foncées en thème clair depuis C3 (`#B45F06`) ; vérifier qu'elles se distinguent nettement.
 - Contraste perçu : textes estompés (`ink-soft`) et liens dans les deux thèmes, focus sur bouton principal (aplat sombre en clair, clair en sombre).
 
 ## Tests

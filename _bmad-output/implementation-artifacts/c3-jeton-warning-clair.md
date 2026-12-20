@@ -36,8 +36,28 @@ Origine : décision 7 d'Anaël (C1, 2026-12-20, section « Préalable C1 » de `
 
 ## Livré
 
-_(à remplir par dev-story)_
+Commits 3df744f (jeton et contrôle), b67fc0c (paire de contraste), dcb44da (DESIGN.md, revue) ; empilé sur `integ/pile-6`.
+
+- `--color-warning` du thème clair à `#B45F06` (`tokens.css`, blocs `@media light` et `data-theme="light"`) ; thème sombre inchangé. Seul usage : bordures (`workspace.css` l. 336, 347, 478).
+- Contrastes : 4,31:1 sur surface, 4,58:1 sur surface-raised, 3,95:1 sur warning-soft (avant : 2,45, 2,61, 2,25).
+- `DECORATIVE_BORDERS` supprimé de `test_accessibilite.py` ; test ancien jeton relevé, nouveau accepté.
+- `test_shell_ui.py` : la paire `on-vivid`/`warning` (4,5), sans objet, est remplacée par `warning` sur surface, surface-raised et warning-soft à 3:1 (ajout de l'orchestrateur, deux thèmes).
+- DESIGN.md : filets de `notice-card` et `quiz-banner` en `{colors.warning-rule}` (l. 442-443) ; l. 312 précise que `--color-warning` est `warning-rule` (bordures seules) et que `{colors.warning}` n'a pas de variable CSS.
 
 ## Reports
 
-_(à remplir)_
+- `warning-soft` vaut `#FCF0D4` dans DESIGN.md et `#FDEBDA` dans le CSS (écart antérieur) : la table de DESIGN.md annonce 4,1:1, le CSS donne 3,95:1. Alignement = choix de couleur, hors C3.
+- DESIGN.md l. 204 et 529 prévoient des pastilles pleines (warning, state-ok, danger) au diagnostic ; le CSS pose des fonds doux sous `ink`. Écart de conception antérieur, non tranché.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu b67fc0c, CI verte)
+- Rejeté · medium · second avis : pastille warning + on-vivid de DESIGN.md l. 204/529 : `{colors.warning}` (#E8A317, 8,09:1) est distinct de `--color-warning` ; le CSS du diagnostic n'a pas d'aplat warning (`.state-warn` = warning-soft sous ink) ; un aplat `--color-warning` sous texte serait refusé par `test_texte_sur_aplat_et_dans_le_terminal` (sonde : 3,83 < 4,5). Correspondance précisée dans DESIGN.md l. 312.
+- Nit · low · second avis · corrigé (dcb44da) : DESIGN.md l. 442-443 en `{colors.warning-rule}`.
+- Nit · low · second avis · corrigé (dcb44da) : DESIGN.md l. 312, rôle des deux jetons.
+- Rejeté · low · second avis : bordures non mesurées sur warning-soft : couvert par `CONTRAST_PAIRS` de `test_shell_ui.py`.
+- Pre-existing · low · second avis · reporté : warning-soft DESIGN contre CSS (voir Reports).
+- Rejeté · low · second avis : fiches tenues par l'orchestrateur sur main.
+- Rejeté · low · second avis : sonde négative passée à danger-soft ; cas warning couvert par `test_bordure_warning_ancien_jeton_relevee_nouveau_jeton_accepte`.
+- Pre-existing · low · reviewer · reporté : pastilles pleines du diagnostic (voir Reports).
+- Complexité : 0 constat.
