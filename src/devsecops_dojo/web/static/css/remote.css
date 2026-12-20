@@ -249,6 +249,7 @@
 }
 
 .merge-reason-link {
+  min-height: var(--hit-target-dense);
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
@@ -372,6 +373,7 @@
 }
 
 .check-detail-link {
+  min-height: var(--hit-target-dense);
   padding: 0;
   border: 0;
   background: none;
