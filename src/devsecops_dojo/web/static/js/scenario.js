@@ -477,7 +477,12 @@ export function createScenarioView({
         const active = step && step.designate ? step : null;
         designation.sync(
           active
-            ? { stepId: active.step_id, slots: active.designate.slots, accept: active.designate.accept }
+            ? {
+                stepId: active.step_id,
+                slots: active.designate.slots,
+                accept: active.designate.accept,
+                choices: active.rssi ? active.rssi.choices : [],
+              }
             : null,
         );
         designateBlock.update(state, active);

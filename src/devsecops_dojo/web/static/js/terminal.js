@@ -2,6 +2,8 @@
 // leur sortie. Le front ne l'analyse jamais (AD-2) : il dessine ce que le serveur publie
 // (`terminal_output`) dans l'ordre d'arrivée, et envoie les intentions `terminal_line` et
 // `interrupt` (AD-17). Les refus et les textes viennent du serveur.
+import { markCorrection } from "./correction.js";
+import { designationFor, flagByKind } from "./designation.js";
 import { el, richText } from "./dom.js";
 import { selectionFor } from "./selection.js";
 
@@ -363,6 +365,20 @@ export function createTerminal(body, { store, timers = globalThis }) {
     }
   }
   const unselect = selection.subscribe(refreshSelection);
+  // Blocs de sortie d'outil : preuves désignables d'une question du RSSI (story 11.2).
+  const designation = designationFor(store);
+  function flagOutputs() {
+    if (!log.querySelectorAll) return;
+    flagByKind(log, designation, ".tool-output[data-element-id]");
+    markCorrection(log, designation);
+  }
+  const undesignate = designation.subscribe(flagOutputs);
+  /** Un bloc ajouté : ouvert à la désignation selon son type, sans reparcourir le journal. */
+  function flagNew(node) {
+    const id = node.getAttribute && node.getAttribute("data-element-id");
+    if (!id || !node.classList.contains("tool-output")) return;
+    node.setAttribute("data-designable", String(designation.accepts(id.split(":")[0])));
+  }
 
   function reset() {
     for (const { node } of nodes) node.remove();
@@ -384,6 +400,7 @@ export function createTerminal(body, { store, timers = globalThis }) {
       const node = entryNode(entry, selection, (confirmed) => choose(confirmed, asked));
       const lines = countLines(entry.text);
       log.append(node);
+      flagNew(node);
       nodes.push({ node, lines });
       total += lines;
       added = true;
@@ -398,7 +415,10 @@ export function createTerminal(body, { store, timers = globalThis }) {
     note.hidden = hidden === 0;
     if (hidden > 0) note.textContent = hiddenText(hidden);
     empty.hidden = nodes.length > 0;
-    if (added) log.scrollTop = log.scrollHeight;
+    if (added) {
+      if (designation.correction) flagOutputs(); // marques de la correction sur les nouveaux blocs
+      log.scrollTop = log.scrollHeight;
+    }
   }
 
   function tick(now = Date.now()) {
@@ -449,6 +469,7 @@ export function createTerminal(body, { store, timers = globalThis }) {
     destroy() {
       unsubscribe();
       unselect();
+      undesignate();
       if (timer !== null) timers.clearInterval?.(timer);
     },
   };

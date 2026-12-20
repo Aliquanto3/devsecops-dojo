@@ -123,6 +123,8 @@ class CheckRow(_Model):
     """La tâche est dans `content/pipeline.yaml` : « Voir dans le pipeline » est proposé (7.6)."""
     output_element_id: str = ""
     """`output:check:<n>:<job_id>:<sha>` : le bloc `tool-output` déplié, désignable."""
+    output_designable: bool = True
+    """Le bloc de sortie est désignable à l'étape courante (preuve du RSSI, story 11.2)."""
     sbom: list[SbomRow] = []
     """SBOM du check (« Voir le SBOM », 8.3) ; vide pour un check sans SBOM."""
 

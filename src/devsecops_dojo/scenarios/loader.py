@@ -212,6 +212,7 @@ def parse_scenario(
     explain_keys: Iterable[str] | None = None,
     barriers: Mapping[str, int] | None = None,
     scenario_ids: Iterable[str] | None = None,
+    sheet_barriers: Iterable[str] | None = None,
 ) -> Scenario:
     """Valide le texte d'un scénario ; `ScenarioError` avec champs et lignes sinon."""
     data, lines = _parse(text, source)
@@ -231,6 +232,7 @@ def parse_scenario(
         None if explain_keys is None else set(explain_keys),
         barriers,
         None if scenario_ids is None else set(scenario_ids),
+        None if sheet_barriers is None else set(sheet_barriers),
     ):
         field, line = locate(loc, data, lines)
         found.append(FieldError(field, line, message))
@@ -255,12 +257,14 @@ def load_scenario(
     explain_keys: Iterable[str] | None = None,
     barriers: Mapping[str, int] | None = None,
     scenario_ids: Iterable[str] | None = None,
+    sheet_barriers: Iterable[str] | None = None,
 ) -> LoadedScenario:
     """Charge `content/scenarios/<scenario_id>.<mode>.yaml` ; outils vérifiés par le registre.
 
     `explain_keys` : clés du catalogue d'explications (lint de contenu) ; `None` : non vérifiées.
     `barriers` (barrière -> station de la chaîne) et `scenario_ids` (catalogue) : lint de
-    `blocked_by` ; `None` : non vérifiés."""
+    `blocked_by` ; `None` : non vérifiés. `sheet_barriers` (identifiants de `barriers.yaml`) :
+    lint du `barrier_id` des étapes ; `None` : non vérifié."""
     settings = settings or get_settings()
     text = path.read_bytes().decode("utf-8")
     tool_ids = {tool.id for tool in load_registry(settings=settings).tool}
@@ -273,6 +277,7 @@ def load_scenario(
         explain_keys=explain_keys,
         barriers=barriers,
         scenario_ids=scenario_ids,
+        sheet_barriers=sheet_barriers,
     )
     return LoadedScenario(scenario, path, content_hash(text))
 

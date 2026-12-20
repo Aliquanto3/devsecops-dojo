@@ -8,6 +8,8 @@
 // `review:<n>:<review_id>` (entrée du journal). Les raisons de `merge-blocked` ne portent pas d'`element_id`
 // propre : leur bouton porte `data-link` (l'élément en cause) et le sélectionne.
 import { bindAction } from "./actions.js";
+import { markCorrection } from "./correction.js";
+import { designationFor, flagByKind } from "./designation.js";
 import { el } from "./dom.js";
 import { pipelineFocusFor } from "./pipeline-focus.js";
 import { postIntent } from "./quiz.js";
@@ -422,6 +424,7 @@ export function renderRemote(body, ctx, renderEmpty) {
   const { store, pane } = ctx;
   const selection = selectionFor(store);
   const pipelineFocus = pipelineFocusFor(store);
+  const designation = designationFor(store);
   const root = el("div", "remote-view");
   body.replaceChildren(root);
   let drawn; // dernière vue dessinée
@@ -452,6 +455,13 @@ export function renderRemote(body, ctx, renderEmpty) {
     chosen.setAttribute("tabindex", "0");
   }
 
+  // Checks, sorties d'outil, journal de revue, SBOM : désignables selon les types de l'étape
+  // (preuve d'une question du RSSI, story 11.2), avec les marques de la correction.
+  function flagDesignation() {
+    flagByKind(root, designation);
+    markCorrection(root, designation);
+  }
+
   function draw(state, force = false) {
     const remote = state.views.remote;
     const busy = state.engineState !== "idle";
@@ -478,6 +488,7 @@ export function renderRemote(body, ctx, renderEmpty) {
       for (const card of remote.pulls) root.append(buildCard(card, busy, expanded));
     }
     refreshSelection();
+    flagDesignation();
     // Le check survolé a pu disparaître au redessin (sans « mouseout ») : son éclairage aussi.
     const hovered = pipelineFocus.hover;
     if (hovered && !root.querySelector(`.pr-check[data-job="${hovered}"]`)) pipelineFocus.setHover(null);
@@ -590,5 +601,6 @@ export function renderRemote(body, ctx, renderEmpty) {
   root.addEventListener("mouseout", leaveJob);
   root.addEventListener("focusout", leaveJob);
   selection.subscribe(refreshSelection);
+  designation.subscribe(flagDesignation);
   store.subscribe((state) => draw(state));
 }

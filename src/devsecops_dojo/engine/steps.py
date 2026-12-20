@@ -23,7 +23,7 @@ from pydantic import ValidationError
 from devsecops_dojo.config import Settings
 from devsecops_dojo.contracts import RepoState
 from devsecops_dojo.engine import hints
-from devsecops_dojo.engine.designation import accepted_types, mark_views
+from devsecops_dojo.engine.designation import DESIGNATION_TYPES, accepted_types, mark_views
 from devsecops_dojo.engine.operations import (
     OpContext,
     Projection,
@@ -442,7 +442,11 @@ class StepRunner:
                 "explain_ref": step.explain_ref if done else "",
             }
             record = (run.get("answers") or {}).get(step.step_id) if done else None
-            if step.type == "designate" and isinstance(record, dict) and record.get("payload"):
+            if (
+                step.type in DESIGNATION_TYPES
+                and isinstance(record, dict)
+                and record.get("payload")
+            ):
                 # La correction relue après un rechargement ou une réouverture (story 5.5).
                 entry["correction"] = record["payload"]
             extra = STEP_TYPES[step.type].panel

@@ -20,6 +20,11 @@ export const BUSY_TEXT = "Une action est en cours.";
 export const SHA_FAILED_TEXT = "Le SHA n'a pas pu être résolu. Réessayez.";
 export const NOT_ACCEPTED_TEXT = "Cette question n'attend pas de commit.";
 export const SENDING_TEXT = "Réponse en cours d'envoi.";
+// Question du RSSI (story 11.2, UX-DR27) : deux cases, « Réponse » et « Preuve ».
+export const MISSING_PROOF_TEXT = "Il manque la preuve. Désignez-la dans les vues.";
+export const MISSING_ANSWER_TEXT = "Il manque la réponse. Choisissez-la parmi les propositions.";
+export const MISSING_BOTH_TEXT = "Il manque la réponse et la preuve. Choisissez une réponse, puis désignez sa preuve dans les vues.";
+export const ANSWER_LABEL = "Réponse";
 
 export const LIST_LABEL = "Choisir dans la liste";
 export const FILTER_LABEL = "Filtrer par nom, SHA ou chemin";
@@ -68,7 +73,18 @@ export function collectDesignables(views) {
   for (const branch of remote.branches || []) add("remote", branch);
   for (const card of remote.pulls || []) {
     add("remote", card);
-    for (const check of card.checks || []) add("remote", check);
+    for (const check of card.checks || []) {
+      add("remote", check);
+      // Bloc de sortie et lignes du SBOM d'un check : preuves d'une question du RSSI (11.2).
+      if (check.output_element_id) {
+        add("remote", {
+          element_id: check.output_element_id,
+          designable: check.output_designable,
+          name_text: `Sortie ${check.job_id || ""}`.trim(),
+        });
+      }
+      for (const row of check.sbom || []) add("remote", row);
+    }
     for (const entry of (card.review || {}).entries || []) add("remote", entry);
   }
   return groups;
@@ -91,6 +107,8 @@ export function designationFor(store) {
   let stepId = null;
   let slots = []; // [{slot_id, label_text}] de l'étape courante
   let accept = null; // types d'element_id acceptés par l'étape, null : inconnus
+  let choices = []; // [{choice_id, answer_text}] : case « Réponse » d'une question du RSSI
+  let choice = null; // choice_id choisi
   let picks = new Map();
   let last = null; // dernière case remplie : un nouveau choix la remplace quand toutes sont pleines
   let button = null;
@@ -113,6 +131,18 @@ export function designationFor(store) {
     accepts(kind) {
       return !accept || accept.includes(kind);
     },
+    /** Propositions de la case « Réponse » (question du RSSI) ; vide : désignation seule. */
+    get choices() {
+      return choices;
+    },
+    get choice() {
+      return choice;
+    },
+    choose(choiceId) {
+      if (!stepId || !choices.some((c) => c.choice_id === choiceId) || choice === choiceId) return;
+      choice = choiceId;
+      notify();
+    },
     pickOf(slotId) {
       return picks.get(slotId) || null;
     },
@@ -126,6 +156,8 @@ export function designationFor(store) {
       stepId = nextId;
       slots = next ? next.slots : [];
       accept = next && Array.isArray(next.accept) ? next.accept : null;
+      choices = next && Array.isArray(next.choices) ? next.choices : [];
+      choice = null;
       picks = new Map();
       last = null;
       armed = false;
@@ -177,10 +209,20 @@ export function designationFor(store) {
       notify();
     },
     complete() {
-      return slots.length > 0 && slots.every((slot) => picks.has(slot.slot_id));
+      return designation.missing() === null;
+    },
+    /** Ce qui manque avant « Valider ma réponse », en texte ; null : rien. */
+    missing() {
+      const proof = slots.length > 0 && slots.every((slot) => picks.has(slot.slot_id));
+      if (!choices.length) return proof ? null : NOTHING_CHOSEN;
+      if (choice && proof) return null;
+      if (choice) return MISSING_PROOF_TEXT;
+      return proof ? MISSING_ANSWER_TEXT : MISSING_BOTH_TEXT;
     },
     body() {
-      return { step_id: stepId, slots: slots.map((slot) => picks.get(slot.slot_id).id) };
+      const body = { step_id: stepId, slots: slots.map((slot) => picks.get(slot.slot_id).id) };
+      if (choices.length) body.choice_id = choice;
+      return body;
     },
     /** Résout un SHA abrégé (lecture seule : ne consomme pas l'essai). Rend `{ok, ...}`. */
     async resolveSha(prefix) {
@@ -249,6 +291,19 @@ export function installDesignation(root, designation) {
   });
 }
 
+/**
+ * Ouvre à la désignation les éléments de `root` d'après les types que l'étape accepte (vues sans
+ * marque `designable` du serveur sur l'élément lui-même : sorties d'outil, SBOM, revue), comme
+ * `flagDiff` dans la vue Code, puis pose les marques de choix.
+ */
+export function flagByKind(root, designation, selector = "[data-element-id]") {
+  for (const node of root.querySelectorAll(selector)) {
+    const kind = node.getAttribute("data-element-id").split(":")[0];
+    node.setAttribute("data-designable", String(designation.accepts(kind)));
+  }
+  markDesignated(root, designation);
+}
+
 /** Marque d'un contour plein les éléments déjà choisis (à la place du pointillé). */
 export function markDesignated(root, designation) {
   const chosen = designation.pickedIds();
@@ -276,6 +331,9 @@ export function createDesignateBlock({ designation, onIntent }) {
     "data-designate-focus": "button",
   });
   const slotsBox = el("div", "designate-slots");
+  // Case « Réponse » d'une question du RSSI : boutons radio natifs (clavier, lecteur d'écran).
+  const answerBox = el("fieldset", "answer-choices", { "data-slot": "answer" });
+  answerBox.hidden = true;
   const shaId = `sha-field-${uid}`;
   const helpId = `sha-help-${uid}`;
   const errId = `sha-error-${uid}`;
@@ -510,6 +568,42 @@ export function createDesignateBlock({ designation, onIntent }) {
     );
   });
 
+  let choicesStep = null;
+
+  /** Propositions : créées une fois par étape, l'état coché suit le choix (focus conservé). */
+  function drawChoices() {
+    const list = designation.choices;
+    answerBox.hidden = list.length === 0;
+    if (choicesStep !== designation.stepId) {
+      choicesStep = designation.stepId;
+      answerBox.replaceChildren();
+      const legend = el("legend", "answer-label");
+      legend.textContent = ANSWER_LABEL;
+      answerBox.append(legend);
+      for (const item of list) {
+        const id = `answer-${uid}-${item.choice_id}`;
+        const row = el("div", "answer-choice");
+        const input = el("input", "answer-radio", {
+          type: "radio",
+          id,
+          name: `answer-${uid}`,
+          value: item.choice_id,
+          "data-designate-focus": `choice-${item.choice_id}`,
+        });
+        input.addEventListener("change", () => {
+          if (input.checked) designation.choose(item.choice_id);
+        });
+        const label = el("label", "answer-choice-text", { for: id });
+        label.textContent = item.answer_text;
+        row.append(input, label);
+        answerBox.append(row);
+      }
+    }
+    for (const input of answerBox.querySelectorAll("input")) {
+      input.checked = input.getAttribute("value") === designation.choice;
+    }
+  }
+
   let wasArmed = false;
   let drawnStep = null;
   let state = null;
@@ -570,6 +664,7 @@ export function createDesignateBlock({ designation, onIntent }) {
     else button.classList.remove("is-armed");
     const active = document.activeElement;
     const focusKey = active && root.contains(active) ? active.getAttribute("data-designate-focus") : null;
+    drawChoices();
     drawSlots();
     drawList();
     if (focusKey) {
@@ -579,11 +674,11 @@ export function createDesignateBlock({ designation, onIntent }) {
     let reason = null;
     if (sending) reason = SENDING_TEXT;
     else if (state && state.engineState !== "idle") reason = BUSY_TEXT;
-    else if (!designation.complete()) reason = NOTHING_CHOSEN;
+    else reason = designation.missing();
     bindAction(submit, reason);
   }
 
-  root.append(question, button, listToggle, listBox, slotsBox, shaRow, submit, once, live);
+  root.append(question, answerBox, button, listToggle, listBox, slotsBox, shaRow, submit, once, live);
   designation.subscribe(refresh);
 
   return {
