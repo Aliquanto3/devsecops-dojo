@@ -108,7 +108,9 @@ def _same_selector_twice(text: str) -> list[str]:
 
     Deux définitions d'un même sélecteur se cachent l'une l'autre : la seconde écrase la première
     propriété par propriété, et l'intention d'une story se perd (cas de `.sha-preview`, 12.3).
-    Les sélecteurs groupés (`.a, .b`) suivis d'un complément propre restent permis.
+    Limite connue : un sélecteur groupé (`.a, .b`) suivi de `.b` seul n'est pas relevé (motif
+    courant et légitime de surcharge) ; le cas `.sha-preview` de 12.3 était de cette forme et
+    reste à la charge de la relecture.
     """
     seen: set[tuple[str, str]] = set()
     twice = []

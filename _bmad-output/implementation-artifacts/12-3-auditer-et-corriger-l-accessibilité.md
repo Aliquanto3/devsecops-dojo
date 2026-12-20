@@ -74,3 +74,8 @@ Revue Opus, branche à jour sur `main` (6294218), avec la liste du second avis (
 - Nit · low · second avis 8 · reporté à l'audit manuel : effet de `min-height` sur l'alignement des quatre listes, non vérifiable sans navigateur (écarts consignés).
 - Complexité : 0 constat (contrôles de test sur des feuilles de taille fixe ; `_too_wide` quadratique sur ~600 règles seulement quand une largeur dépasse).
 
+### Passe 2 (2026-12-20, SHA revu 022f5b9, CI en cours)
+
+- Vérifié, sans écart : (a) fusion de `.sha-preview` (margin 0, padding 0, police du code, `:empty` masqué) et de `.chain-band` (`position: relative` dans la règle principale, aucune autre déclaration `position` ni `@media` sur ce sélecteur) : rendu inchangé ; (b) les cas négatifs comparent des listes exactes de sélecteurs, donc échouent pour la bonne raison ; (c) `DECORATIVE_BORDERS` : trois sélecteurs exacts, conteneurs non interactifs, justifiés dans la fiche ; (d) largeurs : 400px sous `min-width: 1280px` non comptée, 400px sans media ou sous `max-width: 1279px` comptée, surcharge à 640px prise en compte ; (e) hors `slow`, 60 tests en 18 s, ruff propre.
+- Nit · low · reviewer · corrigé : le test de doublons ne relève pas la forme `.a, .b` puis `.b` (cas d'origine de `.sha-preview`) alors que son docstring le laissait croire ; limite consignée dans le docstring (la détecter donnerait une vingtaine de faux positifs légitimes).
+
