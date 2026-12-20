@@ -229,10 +229,10 @@ def test_commit_sans_message_garde_la_sortie_de_git_puis_explique(
     assert "empty commit message" in result.text("stderr").lower()
     assert result.streams[-2:] == ["exit", "app"]
     assert result.text("app") == 'git attend un message de commit. Ajoutez `-m "…"`.'
-    tagged = space.run("git tag -a v1")
+    tagged = space.run("git tag -a v1.0.0")
     assert tagged.code not in (0, None)
     assert tagged.streams[-1] == "app"
-    ok = space.run("git tag -a v1 -m 'première version'")
+    ok = space.run("git tag -a v1.0.0 -m 'première version'")
     assert ok.code == 0 and "app" not in ok.streams
 
 
@@ -443,7 +443,7 @@ def test_aucune_commande_n_attend_une_saisie(space: Space, english: None) -> Non
         "git show HEAD",
         "git diff",
         "git commit --allow-empty",
-        "git tag -a v9",
+        "git tag -a v9.0.0",
         "git merge --abort",
         "git rebase --continue",
     ):

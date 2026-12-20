@@ -15,6 +15,20 @@ from devsecops_dojo import wsfs
 from devsecops_dojo.terminal.allowlist import Allowlist, GitSubcommand, ReadRule, ToolSpec
 
 _NUMBER = re.compile(r"-\d+")
+_NUM = r"(?:0|[1-9][0-9]*)"
+_IDENT = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+_SEMVER = re.compile(
+    rf"v?{_NUM}\.{_NUM}\.{_NUM}(?:-{_IDENT}(?:\.{_IDENT})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+
+
+def is_semver(name: str) -> bool:
+    """Nom conforme à SemVer 2.0 (MAJEUR.MINEUR.CORRECTIF, pré-release et build admis), avec le
+    préfixe `v` d'usage pour un tag. `v1.2`, `1.2.0-` ou `release` ne le sont pas."""
+    return _SEMVER.fullmatch(name) is not None
+
+
 _NAME_START = re.compile(r"[A-Za-z0-9_{(@*#?$!\-]")
 
 
@@ -244,6 +258,13 @@ def check_git(args: list[str], allow: Allowlist) -> GitCommand:
         raise _refuse(allow, allow.message("too_many", sub=sub))
     if spec.writable_keys and len(positionals) >= 2 and positionals[0] not in spec.writable_keys:
         raise _refuse(allow, allow.message("config_write"))
+
+    if spec.semver_tag and positionals and not options & {"-l", "--list", "-d", "--delete"}:
+        name = positionals[0]  # création : le premier positionnel nomme le tag
+        if not is_semver(name):
+            raise Refused(allow.message("tag_not_semver", name=name))
+        if not options & {"-a", "--annotate", "-m", "--message"}:
+            raise Refused(allow.message("tag_lightweight", name=name))
 
     has_message = bool(options & {"-m", "--message"})
     # `--no-edit` seul ne fournit pas de message (sauf merge en cours : git réussit alors).

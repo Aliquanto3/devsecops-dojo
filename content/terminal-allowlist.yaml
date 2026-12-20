@@ -69,6 +69,10 @@ messages:
   pwd_output: "/repo"
   hint: "Tapez une commande git, par exemple « git status »."
   exit_code: "Code de sortie : {code}"
+  tag_not_semver: "Refusé : `{name}` ne suit pas SemVer (MAJEUR.MINEUR.CORRECTIF)."
+  tag_lightweight: >-
+    Refusé : `{name}` serait un tag léger. Une version se marque par un tag annoté : ajoutez
+    `-a` et `-m "…"`.
   missing_message: "git attend un message de commit. Ajoutez `-m \"…\"`."
   timeout: "La commande a dépassé {seconds} s : elle a été arrêtée."
   interrupted: "Commande interrompue."
@@ -214,6 +218,7 @@ git:
     options: ["-a", "--annotate", "-m", "--message", "-d", "--delete", "-l", "--list", "-f", "--force", "--"]
     value_options: ["-m", "--message"]
     needs_message_with: ["-a", "--annotate"]
+    semver_tag: true
   push:
     read: false
     touches_origin: true
