@@ -154,9 +154,13 @@ def to_lf(text: str) -> str:
 REPLACE_ATTEMPTS = 3
 """Essais de `os.replace` : sous Windows, un lecteur qui tient la cible le refuse un instant."""
 REPLACE_PAUSE_S = 0.05
+READ_ATTEMPTS = 6
+"""Essais de lecture d'un fichier d'état : jusqu'à 0,75 s d'attente cumulée (antivirus,
+indexeur), sans effet sur une lecture qui réussit du premier coup."""
 
 
-def _replace(tmp: str, target: Path) -> None:
+def replace_retrying(tmp: str | Path, target: Path) -> None:
+    """`os.replace` réessayé sous Windows (un lecteur qui tient la cible le refuse un instant)."""
     for attempt in range(1, REPLACE_ATTEMPTS + 1):
         try:
             os.replace(tmp, target)
@@ -171,15 +175,15 @@ def read_bytes_retrying(path: Path) -> bytes:
     """Lit un fichier d'état écrit par remplacement atomique (`run.json`, `github.json`…).
 
     Sous Windows, un `os.replace` concurrent refuse l'ouverture un instant
-    (`PermissionError`) : quelques essais, avec la pause de `_replace`, avant de laisser
+    (`PermissionError`) : quelques essais, avec la pause de `replace_retrying`, avant de laisser
     l'erreur monter. Ailleurs, l'erreur est immédiate. L'écriture étant atomique, le
     contenu lu est toujours complet.
     """
-    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+    for attempt in range(1, READ_ATTEMPTS + 1):
         try:
             return path.read_bytes()
         except PermissionError:
-            if os.name != "nt" or attempt == REPLACE_ATTEMPTS:
+            if os.name != "nt" or attempt == READ_ATTEMPTS:
                 raise
             time.sleep(REPLACE_PAUSE_S * attempt)
     raise AssertionError("inaccessible")  # pragma: no cover
@@ -202,7 +206,7 @@ def _atomic_write(target: Path, data: bytes) -> None:
         if os.name != "nt":
             # Le remplacement garde les droits du fichier d'origine (bit x d'un script).
             os.chmod(tmp, mode)
-        _replace(tmp, target)
+        replace_retrying(tmp, target)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -227,7 +231,7 @@ def read_bytes(root: Path, path: str) -> bytes | None:
     """Contenu de `root/path`, ou `None` s'il n'existe pas ou n'est pas un fichier."""
     target = confine(root, path, portable=False)
     try:
-        return target.read_bytes() if target.is_file() else None
+        return read_bytes_retrying(target) if target.is_file() else None
     except OSError:
         return None
 

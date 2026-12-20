@@ -46,7 +46,7 @@ def write_json_atomic(path: Path, data: dict) -> None:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
-    os.replace(tmp, path)
+    wsfs.replace_retrying(tmp, path)
 
 
 def _read_json(path: Path) -> dict:
