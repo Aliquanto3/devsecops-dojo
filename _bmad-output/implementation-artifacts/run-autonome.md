@@ -194,3 +194,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 20:49 · 10.2 · décision · uv_build>=0.11 sans borne haute (vérifié hors ligne, cache vide, uv 0.12.23 et 0.14.0) ; test de concordance plage / uv résolu ; test_code_view PermissionError jugé instabilité Windows sans rapport (wsfs : seulement des ajouts) ; AD-21 amendé sur main ; CI relancée (run 50671789691) · fe1b816
 - 2026-12-20 20:50 · C3 · CI · verte sur les trois OS sur la pile 6 (run 50670131731) · 775e1ec
 - 2026-12-20 20:50 · C3 · fusion · pile 6 fusionnée dans main (merge --no-ff : main avait avancé de commits d'état seulement) ; main vérifié (#B45F06 présent) ; 12.3 prête pour l'audit manuel d'Anaël · 789f4f6
+- 2026-12-20 21:07 · 10.2 · CI · verte sur les trois OS après le correctif uv_build (run 50671789691) · fe1b816
+- 2026-12-20 21:07 · 10.2 · review · lancée (Opus, passe 1, rebase sur main avec C3) · fe1b816
