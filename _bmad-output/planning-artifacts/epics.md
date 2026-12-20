@@ -2349,11 +2349,11 @@ afin de comprendre ce que je vois et de retrouver les traces concrètes d'une ch
 
 L'apprenant pose un tag SemVer, construit la version taguée, la déploie en staging, la promeut vers la prod simulée après approbation, puis revient en arrière quand une version est défaillante.
 
-**Prérequis hors story, avant le sprint v0.3 :**
-- `bmad-ux` en mise à jour écrit le flow de la Station 4 · Livraison et le parcours UJ-5.
-- `bmad-architecture` complète la section Deferred du spine : forme de l'artefact, mécanisme de « servir » staging et la prod simulée, schéma `deliveries` de `github.json`.
+**Prérequis hors story (C1), fait le 2026-12-20 avec Anaël :**
+- UX : EXPERIENCE.md > Livraison et Flow 6 (UJ-5) ; DESIGN.md > Livraison.
+- Spine : AD-21 (artefact, sonde, schéma `deliveries` de `github.json` et migration 1 → 2), amendements d'AD-2, AD-5 à AD-9, AD-17 et AD-20.
 
-Les stories ci-dessous s'appuient sur ce qui est déjà fixé : build hors ligne par `toolrun`, artefact nommé d'après le tag, environnements écrits par `github_sim` seul, approbation dans le journal de revue, `element_id` `env:` et `tag:`. Leurs critères seront précisés à la création de chaque story, d'après ces deux mises à jour.
+Décisions d'Anaël qui cadrent les stories : la sonde de santé réelle montre ce qu'un environnement sert ; la version du projet doit concorder avec le tag ; la promotion exige l'approbation et une sonde de staging qui répond ; le rollback n'offre qu'un seul retour ; une version publiée ne se réécrit pas. Les barrières s'écrivent en kebab-case : `tag-semver`, `delivery-approval`, `rollback`.
 
 ### Story 10.1 : Poser un tag SemVer annoté
 
@@ -2385,23 +2385,38 @@ En tant qu'apprenant,
 je veux construire l'artefact de la version taguée et le voir porter le numéro du tag,
 afin de savoir exactement ce qui part en staging puis en prod.
 
-**Type :** dev · **Statut :** en attente de l'UX (prérequis de l'Epic 10)
+**Type :** dev
 
-**AD à respecter :** AD-12 (build hors ligne par `toolrun`), AD-8 (état écrit par `github_sim` seul), AD-1 (opération de la file), complément du spine (forme de l'artefact) · **Exigences :** FR-29, UX-DR34
+**AD à respecter :** AD-21 (roue `uv build --wheel --offline`, concordance de version, `deliveries` et migration 1 → 2, tag publié immuable), AD-12, AD-8, AD-1, AD-9 (`pre-receive`), AD-20 et fiche 12.2 « Pour l'Epic 10 » · **Exigences :** FR-29, UX-DR34 · **UX :** EXPERIENCE.md > Livraison, points 1 et 2
+
+**Périmètre :** `[build-system]` `uv_build` dans les deux gabarits (empreintes de référence régénérées sur les trois OS) ; `content/delivery.yaml` (argv du build) ; `contracts/github.py` en version 2 et migration ; intention `delivery_build` ; onglet Livraison avec ses lignes de version et le `build-artifact` ; ops de setup `tag` et `build_release` ; refus du tag publié par `pre-receive`.
 
 **Critères d'acceptation :**
 
-**Étant donné** l'onglet « Livraison » ajouté à la vue Distant + PR
-**Quand** l'apprenant clique « Construire la version taguée » sur un tag poussé
-**Alors** le build s'exécute hors ligne, et un `build-artifact` affiche le nom, le numéro du tag en code et le commit source
+**Étant donné** l'onglet « Livraison » de la vue Distant + PR, avec un tag annoté SemVer poussé dont le commit porte la même version de projet
+**Quand** l'apprenant clique « Construire la version taguée »
+**Alors** le build s'exécute hors ligne depuis `origin`, puis le `build-artifact` affiche ✓, `inventory-1.2.0-py3-none-any.whl`, le tag et le commit en code, avec l'empreinte sha256 abrégée
+**Et** deux builds du même commit donnent la même empreinte
 
-**Étant donné** un commit sans tag
+**Étant donné** un tag seulement local, ou une demande de build sur un commit sans tag
 **Quand** l'apprenant tente un build
-**Alors** l'intention est refusée, avec la raison en français
+**Alors** l'intention est refusée (409), avec la raison en français (« Poussez d'abord le tag : `git push origin v1.3.0`. »)
+
+**Étant donné** un tag `v1.3.0` sur un commit dont `pyproject.toml` porte la version 1.2.0
+**Quand** l'apprenant lance le build
+**Alors** il est refusé avant de démarrer : « Construction refusée : le projet porte la version 1.2.0 (`pyproject.toml`) et le tag `v1.3.0`. Ils doivent concorder… », et aucun artefact n'est créé
 
 **Étant donné** un build en échec
 **Quand** l'outil sort en erreur
 **Alors** la sortie réelle s'affiche, et aucun artefact n'est créé
+
+**Étant donné** un tag `v1.2.0` déjà présent sur `origin`
+**Quand** l'apprenant le déplace puis tape `git push -f origin v1.2.0`, ou le supprime par `git push origin :v1.2.0`
+**Alors** le GitHub simulé refuse pour de vrai, et la sortie de git est suivie de « Refusé par le GitHub simulé : la version `v1.2.0` est déjà publiée. Une version publiée ne se réécrit pas : publiez `v1.2.1`. »
+
+**Étant donné** un `github.json` de v0.1.0 ou v0.2.0 (fixtures de 12.2)
+**Quand** il est relu
+**Alors** il est migré en version 2 avec `deliveries` vide, sans que l'empreinte canonique de l'espace change
 
 ### Story 10.3 : Promouvoir une version vers la prod simulée, après approbation
 
@@ -2409,24 +2424,32 @@ En tant qu'apprenant,
 je veux déployer en staging, puis promouvoir vers la prod simulée seulement après une approbation,
 afin de comprendre la frontière entre CI et CD et l'approbation de livraison.
 
-**Type :** dev · **Statut :** en attente de l'UX (prérequis de l'Epic 10)
+**Type :** dev
 
-**AD à respecter :** AD-8 (environnements et approbation écrits par `github_sim`, raisons de blocage avec `element_id`), AD-2 (`env:<staging|prod>`), AD-6 (environnements dans les instantanés), AD-14 (`evidence_seen`), complément du spine (mécanisme de « servir ») · **Exigences :** FR-29, FR-30, FR-33 (traçabilité), UX-DR34
+**AD à respecter :** AD-21 (sonde, promotion calculée par `github_sim`, approbation par réaction ou op), AD-8 (raisons de blocage avec `element_id`), AD-2 (`env:`, `artifact:`, `approval:`), AD-6 (`artifacts/` dans les instantanés), AD-14 (`evidence_seen`), AD-17 (`delivery_deploy`, `delivery_promote`, `delivery_request_approval`, `delivery_updated`) · **Exigences :** FR-29, FR-30, FR-33 (traçabilité), UX-DR34 · **UX :** EXPERIENCE.md > Livraison, points 3 et 4
+
+**Périmètre :** `src/inventory/health.py` dans les deux gabarits et argv de sonde dans `content/delivery.yaml` ; deux `env-card` (sans rollback) ; `promotion-gate` et `review-log` de la livraison ; ops de setup `deploy_release` et `approve_delivery` ; type d'étape `delivery_state`.
 
 **Critères d'acceptation :**
 
 **Étant donné** un artefact construit
-**Quand** l'apprenant le déploie en staging
-**Alors** l'`env-card` Staging affiche la version servie, en code
+**Quand** l'apprenant clique « Déployer en staging »
+**Alors** l'`env-card` Staging affiche la version servie en code, puis « Sonde ✓ Répond » avec « Voir la sortie », et l'annonce dit « Staging sert v1.2.0. Sonde : répond. »
+**Et** aucun processus ni port ne reste ouvert après la sonde
 
-**Étant donné** « Promouvoir vers la prod simulée » sans approbation
+**Étant donné** « Promouvoir v1.2.0 vers la prod simulée » sans approbation
 **Quand** l'apprenant clique
-**Alors** `promotion-gate` refuse la promotion, avec la présentation de `merge-blocked` et la raison liée
+**Alors** rien n'est promu, `promotion-gate` garde la présentation de `merge-blocked` avec « Approbation de livraison : 0 sur 1. » liée, et le refus est annoncé (`role="alert"`)
 
-**Étant donné** l'approbation de livraison, déclarée par le scénario ou demandée
+**Étant donné** une version approuvée dont la sonde de staging est en échec
+**Quand** l'apprenant tente la promotion
+**Alors** elle est refusée avec « La sonde de staging est en échec pour v1.2.0. », liée à l'`env-card` Staging
+
+**Étant donné** l'approbation de livraison, déclarée par le scénario ou demandée par « Demander l'approbation »
 **Quand** elle entre dans le `review-log` de la livraison
-**Alors** `promotion-gate` passe au fond `accent-soft` avec ✓, la promotion réussit, et l'`env-card` Prod simulée affiche la version servie
-**Et** le fait `evidence_seen{barrier_id: delivery_approval}` est soumis
+**Alors** `promotion-gate` passe au fond `success-soft` avec « ✓ Approuvée · sonde de staging : répond », la promotion réussit, et l'`env-card` Prod simulée affiche la version servie et sa sonde
+**Et** le fait `evidence_seen{barrier_id: delivery-approval}` est soumis
+**Et** l'apprenant n'a aucun moyen d'approuver lui-même
 
 ### Story 10.4 : Revenir à la version précédente par un rollback
 
@@ -2434,20 +2457,25 @@ En tant qu'apprenant,
 je veux revenir en un geste à la version précédente quand la prod simulée sert une version défaillante,
 afin de savoir réparer une livraison.
 
-**Type :** dev · **Statut :** en attente de l'UX (prérequis de l'Epic 10)
+**Type :** dev
 
-**AD à respecter :** AD-8, AD-6, AD-14 (`evidence_seen`), complément du spine · **Exigences :** FR-31, UX-DR34, UX-DR40 (`button-danger`, confirmation en ligne)
+**AD à respecter :** AD-21 (cible du rollback, un seul retour, `retired`), AD-8, AD-6, AD-14 (`evidence_seen`), AD-17 (`delivery_rollback`) · **Exigences :** FR-31, UX-DR34, UX-DR40 (`button-danger`, confirmation en ligne) · **UX :** EXPERIENCE.md > Livraison, point 5 ; Flow 6, étapes 8 à 10
 
 **Critères d'acceptation :**
 
 **Étant donné** le scénario « version défaillante en prod simulée »
 **Quand** il s'ouvre
-**Alors** la prod simulée sert la version défaillante, et la défaillance est visible
+**Alors** la prod simulée sert v1.2.0, et sa sonde affiche « ✗ En échec » avec la sortie réelle ; la même version répond en staging (défaut lié à `INVENTORY_ENV=prod`)
 
-**Étant donné** « Rollback » (`button-danger`) sur l'`env-card` de la prod simulée
-**Quand** l'apprenant le clique puis confirme en ligne
-**Alors** la prod simulée sert la version précédente, et l'annonce dit « La prod simulée sert de nouveau v1.1.0. »
+**Étant donné** « Rollback vers v1.1.0 » (`button-danger`) sur l'`env-card` de la prod simulée
+**Quand** l'apprenant le clique
+**Alors** une confirmation en ligne prend le focus : « Revenir à v1.1.0 en prod simulée ? v1.2.0 sera retirée de la prod ; son artefact reste construit. », et Échap l'annule en rendant le focus au bouton
+
+**Étant donné** cette confirmation
+**Quand** l'apprenant confirme
+**Alors** la prod simulée sert la version précédente, sa sonde répond, v1.2.0 porte « retirée », et l'annonce dit « La prod simulée sert de nouveau v1.1.0. »
 **Et** le fait `evidence_seen{barrier_id: rollback}` est soumis
+**Et** le bouton devient inactif avec « La prod simulée vient de revenir à v1.1.0. Pour livrer de nouveau, promouvez une version corrigée depuis staging. »
 
 **Étant donné** l'historique de l'`env-card`
 **Quand** il s'affiche
@@ -2459,9 +2487,9 @@ En tant qu'apprenant,
 je veux un scénario de livraison complet dans mon parcours, en séance courte,
 afin d'enchaîner tag, build, promotion et rollback.
 
-**Type :** dev · **Statut :** en attente de l'UX (prérequis de l'Epic 10)
+**Type :** dev
 
-**AD à respecter :** AD-7, AD-18 (empreintes), AD-2 · **Exigences :** FR-29 à FR-31, UJ-5, NFR-6, FR-32 (Station 4 au bandeau et sur la carte), FR-33 (traçabilité complétée), UX-DR29
+**AD à respecter :** AD-7, AD-18 (empreintes), AD-2, AD-21 (ops de setup de livraison, `delivery_tab`) · **UX :** Flow 6 (UJ-5), deux scénarios « Promotion sans approbation » et « Version défaillante en prod simulée » · **Exigences :** FR-29 à FR-31, UJ-5, NFR-6, FR-32 (Station 4 au bandeau et sur la carte), FR-33 (traçabilité complétée), UX-DR29
 
 **Critères d'acceptation :**
 

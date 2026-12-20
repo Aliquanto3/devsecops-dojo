@@ -2,7 +2,7 @@
 title: DevSecOps Dojo
 status: final
 created: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-20
 sources:
   - ../../prds/prd-devsecops-dojo-2026-10-18/prd.md
   - ../../prds/prd-devsecops-dojo-2026-10-18/addendum.md
@@ -279,7 +279,10 @@ Deux éléments sont liés s'ils partagent une clé : SHA, nom de ref, chemin, n
 | Sortie d'outil | — | Check correspondant | Fichier:ligne cités | Bloc de sortie | Barrière |
 | Journal de revue | Commit relu | Entrée du `review-log` | — | — | Station 2 ou 3 |
 | Ligne du SBOM | — | Check pip-audit | Ligne de `pyproject.toml` | Sortie de pip-audit | Barrière SCA |
-| Tag (v0.3) | Étiquette et commit | Tag sur `origin` ; `build-artifact` | — | Ligne de `git tag` | Station 4 · Livraison |
+| Tag (v0.3) | Étiquette et commit | Tag sur `origin` ; ligne de version et `build-artifact` | — | Ligne de `git tag` | Station 4 · Livraison |
+| Artefact (v0.3) | Commit du tag | `build-artifact` ; `env-card` qui le sert | — | — | Station 4 · Livraison |
+| Environnement (v0.3) | Tag et commit de la version servie | `env-card` ; `promotion-gate` | — | — | Station 4 · Livraison |
+| Approbation de livraison (v0.3) | — | Entrée du `review-log` de la livraison ; `promotion-gate` | — | — | Barrière approbation de livraison |
 | Barrière | Hook pre-commit (Station 1 · Poste local) | Check(s) et règle de protection | Fichier de config, lignes du pipeline | Dernière sortie de l'outil | Nœud de barrière |
 | Terme du vocabulaire | Comme sa barrière | Comme sa barrière | Comme sa barrière | Comme sa barrière | Nœud de barrière |
 
@@ -386,14 +389,55 @@ Au service de FR-22 et FR-23 (v0.2).
 
 ## Livraison (Station 4 · Livraison, v0.3)
 
-Au service de FR-29 à FR-31. L'onglet « Livraison » s'ajoute à la vue Distant + PR `[ASSUMPTION]`.
+Au service de FR-29 à FR-31 et d'UJ-5 (Flow 6). Écrit avec Anaël le 2026-12-20 (`.memlog.md`). Specs visuelles : DESIGN.md > Livraison.
 
-- `git tag -a v1.2.0` crée un tag visible dans le graphe ; une fois poussé, il apparaît sur `origin`. Un tag non SemVer est refusé par `terminal-refused` : « Refusé : `v1.2` ne suit pas SemVer (MAJEUR.MINEUR.CORRECTIF). ».
-- « Construire la version taguée » produit un `build-artifact` qui porte le numéro du tag.
-- Deux `env-card`, Staging puis Prod simulée, montrent chacune leur version servie.
-- Sans approbation, `promotion-gate` refuse la promotion et dit pourquoi ; l'approbation entre dans le `review-log` de la livraison.
-- Le Rollback (`button-danger`) de la prod simulée demande une confirmation en ligne, puis annonce : « La prod simulée sert de nouveau v1.1.0. ».
-- Le flow de la Station 4 · Livraison reste à écrire (question ouverte 1).
+La livraison suit toujours le même ordre : tag, build, staging, promotion, et rollback si besoin. Chaque geste passe par un bouton de l'onglet Livraison, sauf le tag, qui se pose au terminal. Le GitHub simulé décide de tout ce qui touche à `origin` et aux environnements ; l'apprenant le voit nommé dans chaque refus.
+
+**Onglet Livraison.**
+- La vue Distant + PR a deux onglets, « PR » et « Livraison ». Ils se manipulent au clavier comme `pipeline-tabs` : flèches entre onglets, Tab vers le contenu.
+- L'onglet Livraison n'existe que si le scénario appartient à la Station 4 · Livraison, si c'est l'entretien RSSI, ou dès qu'`origin` porte un tag annoté. Le serveur en décide. Un scénario de la Station 4 ouvre la vue sur cet onglet.
+- Quand l'onglet non affiché change, son libellé prend « · nouveau » jusqu'à ce qu'on l'ouvre.
+- Contenu, dans l'ordre de lecture : les lignes de version (un tag annoté SemVer par ligne, du plus récent au plus ancien, avec son `build-artifact` s'il existe), puis `env-card` Staging, `promotion-gate` avec le `review-log` de la livraison, et `env-card` Prod simulée.
+- Onglet vide : « Aucune version. Posez un tag annoté SemVer, puis poussez-le : `git tag -a v1.2.0 -m "…"`, puis `git push origin v1.2.0`. »
+
+**1. Tag.**
+- `git tag -a v1.2.0 -m "…"` crée un tag visible dans le graphe ; une fois poussé, il apparaît sur `origin` et dans l'onglet. Un tag non SemVer est refusé par `terminal-refused` : « Refusé : `v1.2` ne suit pas SemVer (MAJEUR.MINEUR.CORRECTIF). ».
+- Un tag local pas encore poussé a sa ligne, avec « pas encore sur origin ». Son bouton « Construire la version taguée » est inactif et dit : « Poussez d'abord le tag : `git push origin v1.3.0`. ». La version se construit depuis `origin`, jamais depuis le poste.
+- **Une version publiée ne se réécrit pas** (décision d'Anaël). Déplacer (`git push -f`) ou supprimer (`git push origin :v1.2.0`) un tag déjà présent sur `origin` est refusé pour de vrai par le GitHub simulé. La sortie réelle de git s'affiche, puis : « Refusé par le GitHub simulé : la version `v1.2.0` est déjà publiée. Une version publiée ne se réécrit pas : publiez `v1.2.1`. ». Déplacer un tag local qui n'a jamais été poussé reste possible.
+
+**2. Build.**
+- « Construire la version taguée » part du commit du tag sur `origin`, hors ligne. Pendant la construction, la carte affiche « En cours » avec un chronomètre, comme un check ; le reste de l'onglet reste utilisable.
+- Réussi : le `build-artifact` montre ✓, le nom du fichier en code (`inventory-1.2.0-py3-none-any.whl`), le tag, le commit, l'empreinte sha256 abrégée et « Voir la sortie ». Annonce : « v1.2.0 construite : `inventory-1.2.0-py3-none-any.whl`. ».
+- Version discordante (décision d'Anaël) : le build ne démarre pas. « Construction refusée : le projet porte la version 1.2.0 (`pyproject.toml`) et le tag `v1.3.0`. Ils doivent concorder : corrigez la version, committez, puis posez un nouveau tag. ». Aucun artefact n'est créé.
+- Échec : ✗ et la sortie réelle de l'outil dans `tool-output`, puis « Aucun artefact n'a été créé. Corrigez, puis publiez une nouvelle version (`v1.2.1`) : une version publiée ne se réécrit pas. ».
+- Erreur de l'outil : ⚠, comme un check (« Ce n'est pas un défaut de votre code. »), avec « Relancer le build ».
+- Une version construite ne se reconstruit pas : le build est reproductible et l'artefact reste celui de la version.
+
+**3. Staging et sonde.**
+- « Déployer en staging » sur un artefact : staging sert cette version, puis la sonde s'exécute.
+- **Sonde** (décision d'Anaël) : après chaque déploiement, promotion ou rollback, l'application exécute pour de vrai la version servie, avec les réglages de l'environnement, et garde sa sortie. Ce n'est pas un serveur : rien n'écoute, rien ne sort du poste. L'`env-card` dit « Sonde ✓ Répond » ou « Sonde ✗ En échec », avec « Voir la sortie ». C'est par la sonde que l'apprenant constate une version défaillante, sortie à l'appui.
+- Annonce : « Staging sert v1.2.0. Sonde : répond. » (ou « Sonde : en échec. »).
+
+**4. Promotion.**
+- `promotion-gate` porte « Promouvoir v1.2.0 vers la prod simulée » : la version que staging sert, jamais une autre.
+- Conditions (décision d'Anaël), chacune affichée comme raison quand elle manque, une par ligne, liée à l'élément en cause :
+  - « Approbation de livraison : 0 sur 1. » (lien vers le `review-log` de la livraison) ;
+  - « La sonde de staging est en échec pour v1.2.0. » (lien vers l'`env-card` Staging) ;
+  - « Staging ne sert aucune version : déployez d'abord un artefact. ».
+- Le bouton bloqué reste focalisable. Un clic ne promeut rien et annonce le refus : « Promotion refusée par le GitHub simulé : approbation de livraison 0 sur 1. ». C'est le refus que vise SM-10.
+- « Demander l'approbation » envoie la demande au responsable de livraison simulé, qui répond selon le scénario : il approuve, ou demande des modifications avec un commentaire. Un scénario peut aussi déclarer l'approbation d'avance ; elle figure alors dans le journal dès l'ouverture. L'apprenant n'approuve jamais sa propre livraison (quatre yeux). L'approbation vaut pour une version, tag et artefact ensemble ; une nouvelle version en demande une nouvelle.
+- Approuvée et sonde de staging qui répond : le gate passe au fond `{colors.success-soft}` avec « ✓ Approuvée · sonde de staging : répond », et le bouton s'active.
+- Promotion réussie : la prod simulée sert le même artefact que staging, puis sa sonde s'exécute. Annonce : « La prod simulée sert v1.2.0. Sonde : répond. ».
+- Si la prod simulée sert déjà cette version, le bouton est inactif : « La prod simulée sert déjà v1.2.0. ».
+
+**5. Rollback.**
+- Seule la prod simulée a un Rollback. Le bouton `button-danger` nomme sa cible : « Rollback vers v1.1.0 », c'est-à-dire la version servie juste avant l'actuelle.
+- Un clic ouvre une confirmation en ligne, qui prend le focus : « Revenir à v1.1.0 en prod simulée ? v1.2.0 sera retirée de la prod ; son artefact reste construit. », avec « Confirmer le rollback » et « Annuler ». Échap annule et rend le focus au bouton.
+- Après confirmation, la prod simulée sert v1.1.0, l'historique marque v1.2.0 « retirée », la sonde s'exécute, et l'annonce dit : « La prod simulée sert de nouveau v1.1.0. ».
+- **Un seul retour** (décision d'Anaël) : ensuite, le bouton est inactif et dit « La prod simulée vient de revenir à v1.1.0. Pour livrer de nouveau, promouvez une version corrigée depuis staging. ». Sans version précédente : « Aucune version précédente en prod simulée. ».
+- L'historique de chaque `env-card` liste les versions servies, la plus récente en haut, avec leur action (déployée, promue, rollback) ; trois entrées sont visibles, puis « Voir tout l'historique » (ligne de coupe v0.3, élément 1).
+
+**Accessibilité.** Chaque `env-card` est une région nommée par son titre (« Staging », « Prod simulée »). Version servie et sonde s'y lisent en mots. Les réussites passent par la région `role="status"`. Un refus de promotion, un build refusé ou en échec et un rollback impossible passent par `role="alert"`. La confirmation du rollback est un `role="group"` nommé par sa question.
 
 ## Vocabulaire
 
@@ -506,12 +550,29 @@ Au service de FR-33 (v0.2).
 
 Échec : s'il désigne le bon outil pour la mauvaise barrière, la question est échouée ; la preuve attendue porte « ✓ Attendu ».
 
+### Flow 6 — UJ-5 : Camille livre v1.2.0, puis revient en arrière (v0.3)
+
+UJ-5 est défini ici : le PRD n'a que UJ-1 à UJ-4, et sa revue demandait un UJ court pour la Station 4 (`review-rubric.md` du PRD). Il couvre les deux scénarios de la station, dans les deux parcours, en une séance d'atelier, réseau coupé (SM-10).
+
+1. Camille ouvre « Promotion sans approbation » dans la section Stations. Le bandeau montre « Station 4 · Livraison » avec « Vous êtes ici », après la frontière « CI | CD ». La vue Distant + PR s'ouvre sur l'onglet Livraison : staging et la prod simulée servent v1.1.0, sondes ✓. Sur `main`, le dernier commit, « Version 1.2.0 », a passé la version du projet à 1.2.0.
+2. Elle tape `git tag -a v1.2.0 -m "Version 1.2.0"`, puis `git push origin v1.2.0`. Le tag à encoche apparaît dans le graphe, puis sur `origin` ; la ligne v1.2.0 s'ajoute dans l'onglet.
+3. Elle clique « Construire la version taguée ». Le build tourne quelques secondes, puis le `build-artifact` affiche ✓ `inventory-1.2.0-py3-none-any.whl`, tag `v1.2.0` et commit.
+4. Elle clique « Déployer en staging ». Staging sert v1.2.0 ; « Sonde ✓ Répond ».
+5. Elle clique « Promouvoir v1.2.0 vers la prod simulée ». Le GitHub simulé refuse : « Approbation de livraison : 0 sur 1. ». Le panneau explique la frontière entre CI et CD : une version qui passe staging ne part pas en prod sans un second regard.
+6. Elle clique « Demander l'approbation ». Le responsable de livraison simulé approuve v1.2.0 dans le `review-log` ; le gate passe au vert avec ✓.
+7. **Climax :** elle promeut. La prod simulée sert v1.2.0, « Sonde ✓ Répond ». Camille sait dire ce qui est parti en prod (le même artefact que staging, au même numéro que le tag) et qui l'a approuvé.
+8. Le bilan propose « Scénario suivant : Version défaillante en prod simulée ». Elle l'ouvre : la prod simulée sert v1.2.0, et sa sonde est « ✗ En échec ». La sortie montre l'erreur réelle, due à un réglage propre à la prod ; en staging, la même version répondait. L'historique montre v1.1.0 puis v1.2.0, toutes deux promues.
+9. Elle clique « Rollback vers v1.1.0 », lit la confirmation et confirme. L'annonce dit « La prod simulée sert de nouveau v1.1.0. » ; la sonde répond ; v1.2.0 porte « retirée ».
+10. **Climax :** le service est rétabli en un geste. L'explication ajoute que la correction partira en v1.2.1 : une version publiée ne se réécrit pas.
+
+Échecs : si elle tague `v1.3.0`, le build est refusé, car la version du projet ne concorde pas. Si elle tente de déplacer `v1.2.0` et de forcer le push, le GitHub simulé refuse, avec l'explication. Si elle promeut avant que la sonde de staging réponde, le gate le lui dit.
+
 ## Questions ouvertes
 
 **Bloquantes** : aucune. Anaël a tranché le 2026-10-18 (`.memlog.md`) les quatre questions bloquantes (commits perdus, langue de git, terminal pendant le quiz, format du rapport) et les deux constats de revue (règle de correction, désignation au clavier).
 
 **Non bloquantes** (l'hypothèse en vigueur est marquée à l'endroit indiqué) :
-1. Flow de la Station 4 · Livraison : le PRD le renvoie au découpage en stories ; l'UX sera mise à jour avant les stories v0.3 (Livraison).
+1. ~~Flow de la Station 4 · Livraison~~ : fermée le 2026-12-20 avec Anaël (Livraison, Flow 6).
 2. Proportions de la disposition principale et largeur du panneau, validées sur maquette mais à confirmer en usage (Information Architecture).
 3. Ordre de repli des vues sous 1920×1080 (Responsive & Platform).
 4. Le mode désignation reste-t-il armé après un choix ? (Désignation, point 3)

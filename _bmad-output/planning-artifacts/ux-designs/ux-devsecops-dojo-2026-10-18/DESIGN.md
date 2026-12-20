@@ -3,7 +3,7 @@ name: DevSecOps Dojo
 description: Atelier local pour apprendre git, GitHub simulé et la chaîne DevSecOps sur un vrai bac à sable, vue par vue. Identité reprise de HarnessLab ; ce fichier reprend ses jetons tels quels et n'ajoute que les composants propres à DevSecOps Dojo.
 status: final
 created: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-20
 sources:
   - imports/harness-lab-digest.md
   - EXPERIENCE.md
@@ -56,6 +56,7 @@ colors:
   on-vivid: '#141A1F'
   on-status: '#FFFFFF'
   warning-soft: '#FCF0D4'
+  warning-rule: '#B45F06'   # bordures d'avertissement, foncé le 2026-12-20 (3:1 au moins, voir Colors)
   danger-soft: '#FCE4E1'
   logo-tile: '#FFFFFF'
   # Thème sombre. Repris de HarnessLab (:root[data-theme="dark"] et prefers-color-scheme: dark).
@@ -105,6 +106,7 @@ colors:
   on-vivid-dark: '#141A1F'
   on-status-dark: '#141A1F'
   warning-soft-dark: '#3A2E10'
+  warning-rule-dark: '#F2C14E'
   danger-soft-dark: '#3B1A17'
   logo-tile-dark: '#FFFFFF'
   # Ajouts DevSecOps Dojo [ASSUMPTION]. Valeurs copiées de jetons HarnessLab existants, aucune teinte nouvelle.
@@ -214,8 +216,8 @@ components:
   answer-slot: {empty-border: 'dashed {spacing.stroke-min} {colors.muted}', chip-background: '{colors.primary-soft}', chip-foreground: '{colors.primary-deep}', radius: '{rounded.md}', min-height: '{spacing.answer-slot-height}', remove-button: '{spacing.hit-target-min}'}
   sha-field: {background: '{colors.surface-raised}', border: '2px {colors.muted}', invalid-border: '2px {colors.danger}', type: '{typography.code}', radius: '{rounded.sm}', min-height: '{spacing.hit-target-min}'}
   hint-tabs: {active-underline: '3px {colors.primary}', locked-background: '{colors.discipline-neutral-soft}', locked-foreground: '{colors.ink-soft}', solution: '{typography.code}'}
-  notice-card: {background: '{colors.surface-raised}', border: '2px {colors.muted}', rule: '4px', info-rule: '{colors.primary}', warn-rule: '{colors.warning}', error-rule: '{colors.danger}', radius: '{rounded.md}', title: '{typography.heading}'}
-  quiz-banner: {background: '{colors.warning-soft}', rule: '4px {colors.warning}', foreground: '{colors.ink}', command: '{typography.code}'}
+  notice-card: {background: '{colors.surface-raised}', border: '2px {colors.muted}', rule: '4px', info-rule: '{colors.primary}', warn-rule: '{colors.warning-rule}', error-rule: '{colors.danger}', radius: '{rounded.md}', title: '{typography.heading}'}
+  quiz-banner: {background: '{colors.warning-soft}', rule: '4px {colors.warning-rule}', foreground: '{colors.ink}', command: '{typography.code}'}
   score-summary: {score: '{typography.number-lg}', label: '{typography.label}', background: '{colors.surface}'}
   # Terminal
   terminal: {background: '{colors.terminal-bg}', foreground: '{colors.terminal-fg}', type: '{typography.code}', radius: '{rounded.md}', focus: '{colors.focus-on-ink}', linked-fill: '{colors.terminal-lit-fill}', linked-ring: '2px {colors.terminal-lit-ring}'}
@@ -251,9 +253,11 @@ components:
   merge-blocked: {background: '{colors.discipline-neutral-soft}', foreground: '{colors.ink-soft}', reason: '{typography.body-sm}'}
   network-run-button: {background: '{colors.discipline-network-soft}', foreground: '{colors.ink}', border: '2px {colors.ink}', icon: 'réseau', radius: '{rounded.md}'}
   # Livraison, station 4 (v0.3)
-  build-artifact: {background: '{colors.surface-raised}', border: '2px {colors.muted}', version: '{typography.code}', radius: '{rounded.md}'}
-  env-card: {background: '{colors.surface-raised}', border: '2px {colors.discipline-harness}', title: '{typography.heading}', version: '{typography.code}', radius: '{rounded.md}'}
-  promotion-gate: {blocked: '{components.merge-blocked}', approved-background: '{colors.success-soft}'}
+  delivery-tabs: {tabs: '{components.pipeline-tabs}', new-label: '{typography.body-sm}'}
+  build-artifact: {background: '{colors.surface-raised}', border: '2px {colors.muted}', version: '{typography.code}', radius: '{rounded.md}', state: '{components.pr-check}', digest: '{typography.code}'}
+  env-card: {background: '{colors.surface-raised}', border: '2px {colors.discipline-harness}', title: '{typography.heading}', version: '{typography.code}', radius: '{rounded.md}', probe: '{components.pr-check}', history: '{typography.body-sm}', history-rule: '2px {colors.ink-soft}', retired-text: '{colors.ink-soft}'}
+  promotion-gate: {blocked: '{components.merge-blocked}', approved-background: '{colors.success-soft}', review: '{components.review-log}'}
+  rollback-confirm: {background: '{colors.danger-soft}', rule: '4px {colors.danger}', foreground: '{colors.ink}', confirm: '{components.button-danger}', cancel: '{components.button-secondary}'}
   # Chaîne et vocabulaire (v0.2+)
   chain-band: {background: '{colors.surface-raised}', height: '{spacing.chain-band-height}', current-background: '{colors.discipline-harness-soft}', current-rule: '3px {colors.discipline-harness}', here-pill: '2px {colors.discipline-harness}', boundary: '{spacing.stroke-min} {colors.hosting-boundary}'}
   chain-map: {background: '{colors.surface-raised}', shadow: '{colors.relief}', offset: '{spacing.relief-offset-overlay}', zone-radius: '{rounded.lg}', node-radius: '{rounded.sm}'}
@@ -305,7 +309,7 @@ Les valeurs sont reprises verbatim de HarnessLab, en clair et en sombre (suffixe
 | `{colors.discipline-network}` (jaune foncé) | Ce qui sort du poste : seulement l'exécution facultative du code LLM (FR-17) |
 | `{colors.discipline-neutral}` | Hors domaine, indisponible, « seulement nommé » |
 
-**Deux jaunes, deux sens.** Le jaune clair `{colors.warning}` signale un état provisoire à surveiller : avertissement du diagnostic, bandeau « État modifié par le quiz ». Le jaune foncé `{colors.discipline-network}` signale ce qui sort du poste, sur un seul bouton (FR-17). Chacun vient toujours avec son icône (⚠ ou réseau), son texte, et une bordure ou une icône en `{colors.ink}`.
+**Deux jaunes, deux sens.** Le jaune clair `{colors.warning}` signale un état provisoire à surveiller : avertissement du diagnostic, bandeau « État modifié par le quiz ». Le jaune foncé `{colors.discipline-network}` signale ce qui sort du poste, sur un seul bouton (FR-17). Chacun vient toujours avec son icône (⚠ ou réseau), son texte, et une bordure ou une icône en `{colors.ink}`. Les bordures d'avertissement (`quiz-banner`, explication du quiz, `notice-card` d'avertissement) prennent `{colors.warning-rule}`, plus foncé, qui tient 3:1 sur `{colors.warning-soft}` comme sur `{colors.surface-raised}` ; `{colors.warning}` ne sert qu'en fond, sous du texte `{colors.ink}`. Décision d'Anaël du 2026-12-20 : le filet jaune à 2,45:1 n'est plus exempté comme décoratif. Dans le CSS, ce jeton s'appelle `--color-warning`, qui ne sert qu'à ces bordures.
 
 **États.**
 - `{colors.state-ok}` : réussi, check vert. Ce vert tient 3:1 au moins sur fond clair : texte, pastille ou trait, toujours avec un libellé ; en fond large on emploie `{colors.success-soft}`.
@@ -340,6 +344,9 @@ Calculés selon la formule WCAG.
 | `danger` tirets / `surface-raised` (choix faux) | 3 | 6,6 | 7,1 |
 | `discipline-context` / `discipline-context-soft` (ref distante) | 3 | 4,5 | 5,7 |
 | `primary` / `surface-raised` (focus, désignable) | 3 | 6,2 | 8,0 |
+| `warning-rule` / `warning-soft` (bordures d'avertissement) | 3 | 4,1 | 7,9 |
+| `warning-rule` / `surface-raised` | 3 | 4,6 | 10,2 |
+| `discipline-harness` / `surface-raised` (bordure d'`env-card`) | 3 | 5,6 | 5,5 |
 
 ## Typography
 
@@ -477,11 +484,16 @@ Quatre états, quatre formes :
 - **`network-run-button`** : « Exécuter le code (réseau possible) », fond `{colors.discipline-network-soft}`, bordure et icône réseau en `{colors.ink}`.
 
 ### Livraison (Station 4 · Livraison, v0.3)
-L'onglet « Livraison » s'ajoute à côté de « PR » dans la vue Distant + PR `[ASSUMPTION]`.
-- **`build-artifact`** : artefact construit, nom et numéro du tag en code, commit source.
-- **`env-card`** : une carte par environnement (« Staging », « Prod simulée ») avec la version servie en code, un historique court et, sur la prod simulée, le bouton « Rollback » (`button-danger`).
-- **`promotion-gate`** : « Promouvoir vers la prod simulée ». Sans approbation, il prend la présentation de `merge-blocked` avec la raison ; approuvé, le fond `{colors.success-soft}` et ✓.
-- Un tag refusé (non SemVer) s'affiche par `terminal-refused` (EXPERIENCE.md > Livraison).
+Comportement : EXPERIENCE.md > Livraison et Flow 6. Décisions d'Anaël du 2026-12-20. Rien n'est maquetté : ces composants reprennent la forme de `pr-card`, `pr-check`, `review-log` et `merge-blocked`, sans teinte nouvelle.
+
+- **Onglets de la vue Distant + PR** (`delivery-tabs`) : « PR » et « Livraison », dessinés comme `pipeline-tabs` (onglet actif souligné, cible `{spacing.hit-target-dense}`). Un onglet non affiché qui a changé porte « · nouveau » en `{typography.body-sm}`, sans pastille de couleur.
+- **Ligne de version** : tag en code avec la forme à encoche de `graph-tag`, commit abrégé en code, puis le `build-artifact` ou le bouton « Construire la version taguée » (`button-primary`). Un tag pas encore sur `origin` porte « pas encore sur origin » en `{colors.ink-soft}` et un bouton inactif avec sa raison.
+- **`build-artifact`** : carte `{rounded.md}` bordée `{colors.muted}` 2 px. Première ligne : état du build, avec la forme et le fond de `pr-check` (✓ Réussi, ✗ Échec, ⚠ Erreur de l'outil, point animé « En cours » avec chronomètre). Puis le nom du fichier en code (`inventory-1.2.0-py3-none-any.whl`), « tag `v1.2.0` », « commit `a1b2c3d` », l'empreinte sha256 abrégée en code, et « Voir la sortie », qui déplie un `tool-output`. Actions à droite : « Déployer en staging » (`button-secondary`). En échec, la carte n'a ni nom de fichier ni empreinte : elle dit « Aucun artefact n'a été créé. »
+- **`env-card`** : une carte par environnement, « Staging » puis « Prod simulée », bordée `{colors.discipline-harness}` 2 px (la livraison appartient à la chaîne). En tête, le titre et la version servie en code, en `{typography.heading}` ; sans version, « Aucune version servie ». Dessous, la ligne de sonde, avec la forme de `pr-check` : « Sonde ✓ Répond » (fond `{colors.success-soft}`) ou « Sonde ✗ En échec » (fond `{colors.danger-soft}`), avec la durée et « Voir la sortie ». Puis l'historique : un filet vertical `{colors.ink-soft}` comme `review-log`, une entrée par version servie, la plus récente en haut (version en code, action « déployée », « promue » ou « rollback », heure). Une version quittée par rollback porte « retirée » en `{colors.ink-soft}`, sans barrer le texte. Trois entrées visibles, puis « Voir tout l'historique ». Sur la prod simulée seulement, le pied porte « Rollback vers v1.1.0 » (`button-danger`), qui nomme la version cible.
+- Disposition : les deux `env-card` côte à côte quand la vue fait au moins 560 px de large, sinon l'une sous l'autre ; `promotion-gate` entre elles (dessous en pile), avec une flèche « → » en `{colors.ink-soft}` qui va de Staging à Prod simulée, doublée du texte du bouton.
+- **`promotion-gate`** : bouton « Promouvoir v1.2.0 vers la prod simulée ». Bloqué, il prend la présentation de `merge-blocked` (fond neutre, texte `{colors.ink-soft}`), avec ses raisons une par ligne, chacune en lien vers l'élément en cause ; le compteur « Approbation : 0 sur 1 » suit le gabarit de `review-log`. Approuvé et sonde de staging qui répond : fond `{colors.success-soft}`, « ✓ Approuvée · sonde de staging : répond », bouton actif (`button-primary`). Le `review-log` de la livraison est dessous, avec « Demander l'approbation » (`button-secondary`).
+- **Confirmation du rollback** (`rollback-confirm`) : encart en ligne sous le bouton, jamais modal, fond `{colors.danger-soft}` et filet gauche `{colors.danger}` de 4 px, texte `{colors.ink}`. Il pose la question, puis propose « Confirmer le rollback » (`button-danger`) et « Annuler » (`button-secondary`).
+- Un tag refusé (non SemVer) s'affiche par `terminal-refused` ; le refus de réécrire un tag publié est la sortie réelle de git suivie d'un `terminal-app-message` (EXPERIENCE.md > Livraison).
 
 ### Chaîne et vocabulaire (v0.2+)
 - **`chain-band`** : quatre stations, de « Station 1 · Poste local » à « Station 4 · Livraison ». La station courante a le fond `{colors.discipline-harness-soft}`, un trait bas et la pilule « Vous êtes ici » (bordure `{colors.discipline-harness}`). Le libellé « CI | CD », encadré de deux traits `{colors.hosting-boundary}`, marque la frontière entre la Station 3 · Sécurité et qualité et la Station 4 · Livraison. Le bouton « Carte ▾ » est à droite.
