@@ -138,10 +138,14 @@ def describe(element: str, state: RepoState | None) -> str:
     if kind == "review":
         return f"l'entrée {segments[1]} du journal de revue de la PR {segments[0]}"
     if kind in ("output", "outline"):
-        source = segments[0].split("-")
+        # `check-<n>-<job_id>-<sha>` (projections/remote.py) : le SHA est le dernier morceau,
+        # le job_id tout ce qui reste entre le numéro de PR et lui.
+        head, _, rest = segments[0].partition("-")
+        number, _, job_sha = rest.partition("-")
+        job, _, sha = job_sha.rpartition("-")
         what = (
-            f"la sortie du check {source[2]} de la PR {source[1]}"
-            if len(source) == 4 and source[0] == "check"
+            f"la sortie du check {job} de la PR {number}"
+            if head == "check" and number.isdigit() and job and sha
             else "la sortie d'outil"
         )
         return f"la ligne {segments[1]} de {what}" if kind == "outline" else what

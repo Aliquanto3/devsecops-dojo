@@ -63,3 +63,18 @@ Déclarer une étape dans un scénario (`content/scenarios/<id>.<mode>.yaml`) :
 - À vérifier dans un navigateur : radios de la case « Réponse » (focus, Tab, flèches, lecteur d'écran), texte du bouton inactif selon l'ordre de remplissage, désignation en mode armé d'un check, d'une sortie de check dépliée, d'une ligne SBOM, d'une entrée de revue et d'un bloc `tool-output` du terminal, marques « ✓ Attendu » sur ces éléments.
 - Lignes de sortie (`outline:`) : acceptées par le type et par le serveur, mais aucune vue ne pose encore de `data-element-id` `outline:` ; à ajouter si 11.3 en fait une preuve.
 - Les blocs `tool-output` du terminal n'apparaissent pas dans « Choisir dans la liste » (ils ne sont pas dans les vues projetées) ; ils se désignent dans le terminal en mode armé.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 6ede809, CI rouge Windows hors story)
+
+Revue Opus, branche à jour sur `main` (2ff433f). CI du run 50612328436 : un seul échec, Windows, `test_stations_pr.py::…[llm]` (`run.json absent ou illisible`), instabilité connue présente sur `main` sans 11.2 et traitée par C2 ; 11.2 ne touche ni `engine/runfile.py` ni la lecture de `run.json` (elle réutilise `load_run`/`save_run` comme la désignation 5.2). Critères 1 à 4 couverts : type et lint, bouton inactif et texte manquant selon l'ordre (`missing()`), correction des deux cases en un essai avec premier essai consigné, « ✓ Attendu » sur la preuve principale quand le tag d'une autre version est désigné.
+
+- Nit · low · second avis 1 · rejeté : `renderRemote` n'est monté qu'une fois par volet (`workspace.js`, `pane.render`), comme `renderRepo` et `renderCode` qui s'abonnent de même à la désignation et au store ; pas de remontage, donc pas d'abonnés qui s'accumulent.
+- Nit · low · second avis 2 · corrigé : `describe` découpe `check-<n>-<job_id>-<sha>` par le premier tiret puis le dernier, robuste à un `job_id` composé. Les `job_id` réels sont en souligné (`JOB_ID_PATTERN`, `pip_audit`, `quality_gate`), le défaut n'était donc pas atteint ; test ajouté (`pip_audit`, `job-compose`).
+- Nit · low · second avis 3 · corrigé : `test_correction_rapide_reponse_et_preuve_les_quatre_cas`, rapide et sans git, prouve le critère 3 sur `correct_rssi` (quatre cas, équivalent par alias) ; la version `slow` garde l'essai unique et le premier essai enregistré.
+- Nit · low · report de l'auteur · reporté à 11.3 : aucune op de setup n'aliase un check ni sa sortie ; à créer quand 11.3 écrira ses preuves (sinon seuls les littéraux stables `tag:`, `review:`, `sbom:` sont utilisables).
+- Nit · low · report de l'auteur · reporté à 11.3 : aucune vue ne pose de `data-element-id` `outline:` ; à ajouter seulement si 11.3 prend une ligne de sortie comme preuve.
+- Nit · low · report de l'auteur · reporté à 11.3 : les blocs `tool-output` du terminal ne sont pas dans « Choisir dans la liste » (hors des vues projetées) ; désignables au clic en mode armé, ce qui suffit au critère.
+- Report (navigateur) : vérification manuelle listée dans « Reports » ci-dessus, inchangée.
+- Complexité : 0 constat (`flagByKind` reparcourt la vue Distant à chaque notification, bornée par les éléments affichés ; le terminal ne marque que le bloc ajouté, et ne reparcourt son journal borné qu'une fois la correction présente).

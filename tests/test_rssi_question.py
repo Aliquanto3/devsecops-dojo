@@ -168,9 +168,45 @@ def test_describe_nomme_les_preuves_du_rssi() -> None:
     assert describe(f"outline:check-1-bandit-{sha}:3", None) == (
         "la ligne 3 de la sortie du check bandit de la PR 1"
     )
+    assert describe(f"output:check-3-pip_audit-{sha}", None) == (
+        "la sortie du check pip_audit de la PR 3"
+    )
+    assert describe(f"output:check-3-job-compose-{sha}", None) == (
+        "la sortie du check job-compose de la PR 3"
+    )
     assert describe("output:hook-pre-commit", None) == "la sortie d'outil"
     assert describe("sbom:pyyaml@5.3", None) == "le composant pyyaml@5.3"
     assert describe("tag:v1.0.0", None) == "le tag v1.0.0"
+
+
+@pytest.mark.parametrize(
+    ("choice", "proof", "correct", "summary"),
+    [
+        (RIGHT, "tag:v1.0.0", True, "Question réussie : la réponse est juste et la preuve"),
+        (RIGHT, "tag:v0.9.0", False, "Question échouée : la réponse est juste, mais la preuve"),
+        (WRONG, "tag:v1.0.0", False, "Question échouée : la preuve est juste, mais la réponse"),
+        (WRONG, "tag:v0.9.0", False, "Question échouée : la réponse et la preuve sont fausses."),
+    ],
+)
+def test_correction_rapide_reponse_et_preuve_les_quatre_cas(
+    choice: str, proof: str, correct: bool, summary: str
+) -> None:
+    """Critère 3 sans vrai git : la correction serveur seule (la version `slow` couvre l'essai
+    unique et le premier essai enregistré dans l'espace réel)."""
+    step = parse_scenario(SCENARIO, "rssi-essai.A.yaml").steps[0]
+    livre = "commit:" + "b" * 40
+    payload = designation.correct_rssi(step, {"livre": livre}, choice, [proof], None)
+    assert payload.correct is correct
+    assert payload.summary_text.startswith(summary)
+    assert payload.choice is not None
+    assert payload.choice.correct is (choice == RIGHT)
+    assert payload.choice.expected_choice_id == RIGHT
+    (slot,) = payload.slots
+    assert slot.correct is (proof == "tag:v1.0.0")
+    assert slot.expected_element_id == "tag:v1.0.0"
+    assert slot.accepted_element_ids == ["tag:v1.0.0", livre]
+    # Une preuve équivalente de l'ensemble (le commit livré, par alias) réussit aussi.
+    assert designation.correct_rssi(step, {"livre": livre}, RIGHT, [livre], None).correct
 
 
 # --------------------------------------------------------- espace réel
