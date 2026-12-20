@@ -167,6 +167,24 @@ def _replace(tmp: str, target: Path) -> None:
             time.sleep(REPLACE_PAUSE_S * attempt)
 
 
+def read_bytes_retrying(path: Path) -> bytes:
+    """Lit un fichier d'état écrit par remplacement atomique (`run.json`, `github.json`…).
+
+    Sous Windows, un `os.replace` concurrent refuse l'ouverture un instant
+    (`PermissionError`) : quelques essais, avec la pause de `_replace`, avant de laisser
+    l'erreur monter. Ailleurs, l'erreur est immédiate. L'écriture étant atomique, le
+    contenu lu est toujours complet.
+    """
+    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            if os.name != "nt" or attempt == REPLACE_ATTEMPTS:
+                raise
+            time.sleep(REPLACE_PAUSE_S * attempt)
+    raise AssertionError("inaccessible")  # pragma: no cover
+
+
 NEW_FILE_MODE = 0o644
 """Droits POSIX d'un fichier créé (`mkstemp` crée en 0600, que git n'attend pas)."""
 

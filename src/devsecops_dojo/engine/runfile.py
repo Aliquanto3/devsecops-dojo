@@ -33,7 +33,7 @@ def load_run(layout: Layout) -> dict[str, Any]:
     """Lit `run.json` et le met à la version courante (en mémoire)."""
     path = layout.run_json
     try:
-        data = json.loads(path.read_bytes().decode("utf-8"))
+        data = json.loads(wsfs.read_bytes_retrying(path).decode("utf-8"))
     except OSError, UnicodeDecodeError, json.JSONDecodeError:
         raise RunFileError(
             "Le fichier d'état de cet espace (run.json) est absent ou illisible.",
