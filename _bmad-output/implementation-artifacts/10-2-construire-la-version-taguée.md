@@ -84,3 +84,10 @@ Commits 5894e08 (serveur), 2860ce2 (front), f2bf272 (terminal, instantanés) ; `
 - Nit · low · écart déclaré · accepté · builds réels ignorés en local sans `DEVSECOPS_DOJO_EXERCISE_DATA`, en échec en CI sans elle ; 5 `slow` joués en local par une jonction vers les interpréteurs de uv, verts.
 - Nit · low · écart déclaré · accepté · `settings` ajouté à `run_setup` et `SetupContext` : additif et optionnel, appelants compatibles (contrat pour 10.3, 10.4, 11.3).
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu 17f9dab, CI verte)
+
+- Nit · low · reviewer · reporté (avec le « En cours » du front, passe 1) · sur une exception imprévue, `build_release` passe la version en `error` sans émettre de `delivery_updated` (seul `running` l'a été) ; le front ne voit `error` qu'au rafraîchissement suivant.
+- Nit · low · reviewer · rejeté · pas d'`abandon_builds` quand une restauration est en attente : la reprise réécrit `github.json` depuis l'instantané, qui ne peut pas contenir de build `running` (une seule opération de la file).
+- Vérifié, sans constat · AD-1 et concurrence (`abandon_builds` par `load` et `_save`, avant `engine.start()` ou dans l'opération de la file, AD-20 exclut un second processus) ; empreinte (`running` → `error` seulement pour un état anormal, `artifacts/` hors empreinte) ; relance après `OSError` (`remove_tree` puis réécriture, sinon `error` relançable) ; tag de tag (`test_un_tag_de_tag_mene_a_son_commit`).
+- Tests : chaque correctif retiré fait échouer son test (aucun ne passe à vide) ; 29 rapides verts ; CI verte sur les trois OS (run 50675856657), `unshare -n` compris.

@@ -198,3 +198,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 21:07 · 10.2 · review · lancée (Opus, passe 1, rebase sur main avec C3) · fe1b816
 - 2026-12-20 21:42 · 10.2 · review · passe 1 : 1 medium corrigé (version jamais bloquée en running : error sur OSError ou exception, abandon_builds à l'ouverture), low 3 (build sous unshare -n) et 4 (tag de tag) corrigés, 2 rejeté, « En cours » du front reporté ; CI verte (run 50675856657) · 17f9dab
 - 2026-12-20 21:43 · 10.2 · review · passe 2 lancée (Opus, correctif de la passe 1 seul) · 17f9dab
+- 2026-12-20 21:47 · 10.2 · review · passe 2 : 0 Important ; 1 low reporté (pas de delivery_updated sur error après exception), 1 rejeté ; tests prouvés non vides · 17f9dab
+- 2026-12-20 21:46 · 10.2 · pile · empilée sur integ/pile-7 (base main avec la PR #7 « CI allégée », ci.yml fusionné sans conflit), CI de la pile lancée (run 50677773164) · bb07dc9
