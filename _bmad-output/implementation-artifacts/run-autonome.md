@@ -168,3 +168,4 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 12:57 · 12.3 · CI · verte sur les trois OS (run 50620424912) · b834503
 - 2026-12-20 12:57 · 12.3 (mixte) · fusion · main vérifié ; story en review, attente humaine (audit manuel NVDA et navigateur, section « Audit manuel d'Anaël » de la fiche) · 4f05cea
 - 2026-12-20 12:57 · — · arrêt propre · plus rien de faisable sans Anaël ; 10.2 à 10.5, 11.3, 11.5 attendent C1 ; aucun agent actif ; worktrees gardés jusqu'à la fin du run · —
+- 2026-12-20 13:13 · main · CI · verte sur les trois OS après la fusion de 12.3 · d0717b1
