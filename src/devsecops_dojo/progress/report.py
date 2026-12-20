@@ -17,7 +17,7 @@ from typing import Any
 
 from jinja2 import Environment, select_autoescape
 
-from devsecops_dojo.progress import FILENAME, _read_json
+from devsecops_dojo.progress import FILENAME, load_progress
 from devsecops_dojo.progress.facts import RESTART_KIND, ProgressStore
 from devsecops_dojo.progress.summary import build_summary
 from devsecops_dojo.scenarios.order import catalogue_rank
@@ -67,7 +67,7 @@ def _base_dates(data_dir: Path) -> tuple[Any, Any]:
     path = data_dir / FILENAME
     if not path.exists():
         return None, None
-    data = _read_json(path)
+    data = load_progress(path)
     return data.get("installed_at"), data.get("first_launch_at")
 
 

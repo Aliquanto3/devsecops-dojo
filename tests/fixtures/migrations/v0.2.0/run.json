@@ -1,0 +1,42 @@
+{
+  "aliases": {
+    "origin-main": "ref:refs/remotes/origin/main",
+    "premier": "commit:fb677d905f963b3b41176074c644218e1b418456",
+    "second": "commit:61dcb5ffe0fe1d8d21ab81d2e1b89e124f7b77f2"
+  },
+  "content_hash": "949744d274ccd2fa198c9029f182ddb14a31179bb8d8d8fb7f8e1b51fb008279",
+  "epoch": 2,
+  "hints": {
+    "annuler": {
+      "attempts": 2,
+      "since": 1780000000.0
+    },
+    "ensuite": {
+      "attempts": 1,
+      "since": 1780000000.0
+    }
+  },
+  "mode": "A",
+  "quiz": null,
+  "quiz_first": {
+    "annuler": {
+      "choice_id": "branche",
+      "correct": false
+    }
+  },
+  "restore_failed": null,
+  "restoring": null,
+  "scenario_id": "reprise",
+  "schema_version": 1,
+  "setup_fingerprint": "06afdf4cde4f430187a10f627be4d4dca733839329eeb038b61058d4c7f7c371",
+  "step_id": null,
+  "step_ids": [
+    "annuler",
+    "ensuite"
+  ],
+  "track": "llm",
+  "validated": [
+    "annuler",
+    "ensuite"
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "next_number": 2,
+  "protections": [
+    {
+      "block_direct_push": true,
+      "branch": "main",
+      "dismiss_stale_reviews": false,
+      "required_approvals": 1,
+      "required_checks": [
+        "tests",
+        "lint"
+      ]
+    }
+  ],
+  "pulls": [
+    {
+      "approvals": 1,
+      "base": "main",
+      "base_sha": "1b598bd9a46b8b7343373e5eacede42d5330148d",
+      "blocking_reasons": [],
+      "checks": [
+        {
+          "base_sha": "1b598bd9a46b8b7343373e5eacede42d5330148d",
+          "duration_ms": null,
+          "findings": [],
+          "head_sha": "46aba99d6ea454ddf5cf01550264e17fc328dc43",
+          "job_id": "tests",
+          "output": "",
+          "required": true,
+          "sbom": [],
+          "state": "success",
+          "updated_at": "2026-12-20T09:12:23.098+00:00"
+        },
+        {
+          "base_sha": "1b598bd9a46b8b7343373e5eacede42d5330148d",
+          "duration_ms": null,
+          "findings": [],
+          "head_sha": "46aba99d6ea454ddf5cf01550264e17fc328dc43",
+          "job_id": "lint",
+          "output": "",
+          "required": true,
+          "sbom": [],
+          "state": "success",
+          "updated_at": "2026-12-20T09:12:23.164+00:00"
+        }
+      ],
+      "head": "feature",
+      "head_sha": "46aba99d6ea454ddf5cf01550264e17fc328dc43",
+      "merge_sha": null,
+      "mergeable": true,
+      "number": 1,
+      "protection": {
+        "block_direct_push": true,
+        "branch": "main",
+        "dismiss_stale_reviews": false,
+        "required_approvals": 1,
+        "required_checks": [
+          "tests",
+          "lint"
+        ]
+      },
+      "required_approvals": 1,
+      "reviews": [
+        {
+          "author": "Sacha Martin",
+          "body_text": "Checks verts",
+          "commit_sha": "47b733c5d3ececb1b953efd69a8324abce77303c",
+          "created_at": "2026-12-20T09:12:22.370+00:00",
+          "review_id": 1,
+          "state": "approved"
+        },
+        {
+          "author": "Sacha Martin",
+          "body_text": "Checks verts",
+          "commit_sha": "46aba99d6ea454ddf5cf01550264e17fc328dc43",
+          "created_at": "2026-12-20T09:12:23.217+00:00",
+          "review_id": 2,
+          "state": "approved"
+        }
+      ],
+      "state": "open",
+      "title_text": ""
+    }
+  ],
+  "reactions": [
+    {
+      "author": "Sacha Martin",
+      "fired": [
+        {
+          "head_sha": "47b733c5d3ececb1b953efd69a8324abce77303c",
+          "number": 1
+        },
+        {
+          "head_sha": "46aba99d6ea454ddf5cf01550264e17fc328dc43",
+          "number": 1
+        }
+      ],
+      "head": null,
+      "otherwise": [],
+      "reaction_id": 1,
+      "reviews": [
+        {
+          "body_text": "Checks verts",
+          "state": "approved"
+        }
+      ],
+      "trigger": "checks_green",
+      "when_files": []
+    }
+  ],
+  "schema_version": 1
+}
