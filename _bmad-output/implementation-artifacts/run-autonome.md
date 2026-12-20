@@ -70,7 +70,7 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : V2 close le 2026-12-20 (10.2 et C3 fusionnées, `57874fc`) ; prochaine vague V3 (10.3, dev-story Sonnet, non ★). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, audit manuel en attente), C3, 10.2.
+- **Intention courante** : V3 en cours (10.3, dev-story Sonnet, worktree `devsecops-dojo-wt-10-3`, branche `story/10-3-promotion`). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, audit manuel en attente), C3, 10.2.
 - **Plan des vagues restantes** : V2 (10.2 · C3) → V3 (10.3) → V4 (10.4 · 11.3) → V5 (10.5) → V7 (11.5, release v0.3.0 avec accord d'Anaël). À la reprise : `git worktree prune`, relire la section « Préalable C1 » (décisions), AD-21 du spine et les reports des fiches 10.1, 11.2 (alias de checks pour 11.3), 12.2 (« Pour l'Epic 10 »). C3 se fait avant l'audit manuel de 12.3 (Anaël y verra les bordures foncées).
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
@@ -202,3 +202,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 21:46 · 10.2 · pile · empilée sur integ/pile-7 (base main avec la PR #7 « CI allégée », ci.yml fusionné sans conflit), CI de la pile lancée (run 50677773164) · bb07dc9
 - 2026-12-20 22:04 · 10.2 · CI · verte sur les trois OS sur la pile 7 (run 50677773164) · bb07dc9
 - 2026-12-20 22:04 · 10.2 · fusion · pile 7 fusionnée dans main ; main vérifié (story dans origin/main, delivery.yaml et uv_build>=0.11 présents) ; V2 close · 57874fc
+- 2026-12-20 22:18 · — · reprise · V3 : worktree prune fait ; fiche 10.3 écrite (`10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio.md` ; décisions techniques : réglage `delivery_probe_timeout_s`, preuve delivery-approval à l'entrée au journal ou à la première promotion, historique écrit en 10.3 et affiché en 10.4) · —
+- 2026-12-20 22:18 · 10.3 · dev · lancé (dev-story Sonnet, worktree) · —
