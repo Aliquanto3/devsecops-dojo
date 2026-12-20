@@ -64,3 +64,10 @@ Revue Opus, branche rebasée sur `main` (0fe52a7) ; CI verte sur les trois OS (r
 - Nit · low · second avis 7 · rejeté : le test du rappel 12.5 garde seulement la trace de la relecture à faire ; deux sous-chaînes suffisent.
 - Nit · low · second avis 8 · rejeté : les libellés de `chain.yaml` disent ce que la barrière garantit (« Pas de secret dans le commit », « Couverture du diff », « Protection de main »), `name_text` nomme le contrôle ; l'écart vaut pour toutes les barrières, pas seulement `protection`, et « Protection de branche » est déjà le terme du glossaire et de la fiche. Changer le libellé toucherait le mur des barrières et `test_blockers.py` sans gain.
 - Complexité : 0 constat (onze barrières, `get` linéaire sur onze entrées ; lint parcouru une fois par test).
+
+### Passe 2 (2026-12-20, SHA revu eb48dd9, CI absente sur ce SHA, verte sur c0e0166)
+
+Relecture du correctif seul (`git diff 6087cb5..eb48dd9`), branche à jour sur `main` (0fe52a7). Vérifié par exécution : doublon refusé à la racine, dans un mapping imbriqué, dans un élément de liste et sous `mappings` ; `cra` et `'cra'` comptent comme la même clé ; `_UniqueKeyLoader` hérite de `SafeLoader` et refuse `!!python/object/apply` ; ancres, alias et clés de fusion `<<` fonctionnent (un nœud ancré n'est construit qu'une fois, la surcharge par `<<` reste permise car ce n'est pas un doublon littéral) ; `load_barriers` rend toujours `None` et journalise.
+
+- Nit · low · reviewer · rejeté : la comparaison porte sur le texte brut de la clé, donc `1` et `"1"` seraient vus comme un doublon ; toutes les clés du schéma sont des chaînes, sans effet réel.
+- Complexité : 0 constat (un ensemble par mapping, O(n)).
