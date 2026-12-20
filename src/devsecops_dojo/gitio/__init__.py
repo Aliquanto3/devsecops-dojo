@@ -265,6 +265,35 @@ def refs(git: Git, repo: Path) -> list[tuple[str, str]]:
     return sorted((name, target) for name, target in pairs)
 
 
+@dataclass(frozen=True)
+class TagRef:
+    """Un tag du dépôt : son nom court, l'objet de la ref, le commit visé, annoté ou léger."""
+
+    name: str
+    object_sha: str
+    commit_sha: str
+    annotated: bool
+
+
+def tags(git: Git, repo: Path) -> dict[str, TagRef]:
+    """Tags du dépôt (`refs/tags/*`) par nom court. Un tag annoté qui ne vise pas un commit
+    est ignoré (aucune version ne s'en construit)."""
+    fmt = "%(refname)%09%(objecttype)%09%(objectname)%09%(*objecttype)%09%(*objectname)"
+    out = git.internal("for-each-ref", f"--format={fmt}", "refs/tags", cwd=repo)
+    found: dict[str, TagRef] = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 5:
+            continue
+        ref, kind, target, peeled_kind, peeled = parts
+        name = ref.removeprefix("refs/tags/")
+        if kind == "tag" and peeled_kind == "commit":
+            found[name] = TagRef(name, target, peeled, True)
+        elif kind == "commit":
+            found[name] = TagRef(name, target, target, False)
+    return found
+
+
 def reachable_objects(git: Git, repo: Path) -> list[str]:
     """Objets accessibles depuis les refs et le reflog (identifiants triés)."""
     out = git.internal("rev-list", "--objects", "--all", "--reflog", cwd=repo)

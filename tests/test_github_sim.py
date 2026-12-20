@@ -110,11 +110,12 @@ def test_setup_ecrit_un_github_json_vide_et_versionne(settings: Settings, git_pa
     assert b"\r" not in raw and raw.endswith(b"\n")
     data = json.loads(raw)
     assert data == {
+        "deliveries": github_sim.DEFAULT_DELIVERIES,
         "next_number": 1,
         "protections": [],
         "pulls": [],
         "reactions": [],
-        "schema_version": 1,
+        "schema_version": 2,
     }
     assert list(data) == sorted(data)
 
@@ -347,7 +348,7 @@ def test_empreinte_sans_sortie_ni_duree(settings: Settings, git_path: Path) -> N
 def test_version_future_ou_fichier_illisible(settings: Settings, git_path: Path) -> None:
     prepared, _ = _prepare(settings, git_path)
     layout = prepared.layout
-    layout.github_json.write_text('{"schema_version": 2}', encoding="utf-8")
+    layout.github_json.write_text('{"schema_version": 3}', encoding="utf-8")
     with pytest.raises(github_sim.GithubSimError, match="plus récente"):
         github_sim.load(layout)
     layout.github_json.write_text("{pas du json", encoding="utf-8")
@@ -363,14 +364,15 @@ def test_migrations_appliquees_au_chargement(
 ) -> None:
     prepared, _ = _prepare(settings, git_path)
     layout = prepared.layout
-    monkeypatch.setattr(github_sim, "GITHUB_SCHEMA_VERSION", 2)
-    monkeypatch.setitem(github_sim.MIGRATIONS, 1, lambda d: {**d, "ajout": True})
+    monkeypatch.setattr(github_sim, "GITHUB_SCHEMA_VERSION", 3)
+    monkeypatch.setitem(github_sim.MIGRATIONS, 2, lambda d: {**d, "ajout": True})
     assert github_sim._read_raw(layout) == {
+        "deliveries": github_sim.DEFAULT_DELIVERIES,
         "next_number": 1,
         "protections": [],
         "pulls": [],
         "reactions": [],
-        "schema_version": 2,
+        "schema_version": 3,
         "ajout": True,
     }
 

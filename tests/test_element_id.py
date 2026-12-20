@@ -30,6 +30,7 @@ FORMS: list[tuple[str, tuple[str, ...]]] = [
     ("barrier", (ODD,)),
     ("env", ("staging",)),
     ("env", ("prod",)),
+    ("artifact", ("v1.2.0",)),
 ]
 
 

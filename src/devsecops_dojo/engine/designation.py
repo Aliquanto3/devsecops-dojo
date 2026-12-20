@@ -97,6 +97,9 @@ def mark_views(views: dict[str, Any], accept: frozenset[str] | None) -> dict[str
                 _flag(row, accept)
         for entry in (card.get("review") or {}).get("entries") or []:
             _flag(entry, accept)
+    for row in (remote.get("delivery") or {}).get("rows") or []:
+        if row.get("artifact"):
+            _flag(row["artifact"], accept)
     return marked
 
 

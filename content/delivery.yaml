@@ -1,0 +1,15 @@
+# Livraison (AD-21) : argv du build de la version taguée et de la sonde des environnements.
+# Lu par `ci.delivery` (modèle pydantic, clé inconnue refusée). Jetons : `{out}`, dossier de
+# sortie du build, hors de l'arbre cloné ; aucun autre.
+schema_version: 1
+
+# `uv build` hors ligne avec le backend `uv_build` intégré à uv : rien n'est téléchargé, et
+# deux builds du même commit donnent la même roue (`inventory-<version>-py3-none-any.whl`).
+build:
+  tool: uv
+  argv: [build, --wheel, --offline, --no-python-downloads, --out-dir, "{out}"]
+
+# Sonde (10.3) : le Python de `cache/venv/`, avec `PYTHONPATH` sur la roue servie et
+# `INVENTORY_ENV=<staging|prod>`. Code 0 : la version répond.
+probe:
+  argv: [-P, -m, inventory.health]

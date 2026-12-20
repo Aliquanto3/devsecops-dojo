@@ -95,8 +95,9 @@ def test_instantane_0_a_la_fin_du_setup(prepared, settings: Settings) -> None:
     assert [s.snapshot_id for s in snapshots] == [0]
     zero = snapshots[0]
     assert zero.reason == "setup"
+    # `artifacts/` n'existe qu'après un build (AD-21) : absent, il n'est pas copié.
     assert sorted(p.name for p in zero.path.iterdir()) == sorted(
-        [*SNAPSHOT_ENTRIES, "snapshot.json"]
+        [*(e for e in SNAPSHOT_ENTRIES if e != "artifacts"), "snapshot.json"]
     )
     # L'empreinte de la copie est celle de fin de setup, et celle de référence (AD-18).
     assert zero.fingerprint == prepared.fingerprint

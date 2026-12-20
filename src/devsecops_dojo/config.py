@@ -136,6 +136,10 @@ class Settings(BaseModel):
         """`content/pipeline.yaml` : le pipeline simulé, décrit une seule fois (AD-10)."""
         return self.content_path() / "pipeline.yaml"
 
+    def delivery_path(self) -> Path:
+        """`content/delivery.yaml` : argv du build et de la sonde de la livraison (AD-21)."""
+        return self.content_path() / "delivery.yaml"
+
     def ci_config_path(self) -> Path:
         """`content/ci/` : réglages des outils du pipeline (bandit, coverage), hors de l'arbre de
         l'apprenant, jeton `{config}` (story 8.4) : il ne peut pas les remplacer."""

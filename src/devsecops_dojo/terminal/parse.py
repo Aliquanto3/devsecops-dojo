@@ -12,21 +12,10 @@ import re
 from dataclasses import dataclass
 
 from devsecops_dojo import wsfs
+from devsecops_dojo.contracts.github import is_semver
 from devsecops_dojo.terminal.allowlist import Allowlist, GitSubcommand, ReadRule, ToolSpec
 
 _NUMBER = re.compile(r"-\d+")
-_NUM = r"(?:0|[1-9][0-9]*)"
-_IDENT = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
-_SEMVER = re.compile(
-    rf"v?{_NUM}\.{_NUM}\.{_NUM}(?:-{_IDENT}(?:\.{_IDENT})*)?"
-    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
-)
-
-
-def is_semver(name: str) -> bool:
-    """Nom conforme à SemVer 2.0 (MAJEUR.MINEUR.CORRECTIF, pré-release et build admis), avec le
-    préfixe `v` d'usage pour un tag. `v1.2`, `1.2.0-` ou `release` ne le sont pas."""
-    return _SEMVER.fullmatch(name) is not None
 
 
 _NAME_START = re.compile(r"[A-Za-z0-9_{(@*#?$!\-]")

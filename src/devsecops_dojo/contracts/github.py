@@ -1,22 +1,25 @@
-"""Schéma de `github.json` : le GitHub simulé d'un espace (AD-8, AD-20), `schema_version` 1.
+"""Schéma de `github.json` : le GitHub simulé d'un espace (AD-8, AD-20, AD-21), `schema_version` 2.
 
 Le modèle de PR est complet dès v0.1 : checks liés à `head_sha`/`base_sha`, revues et
 approbations, approbations requises, règles de protection de la base, `mergeable` et raisons
 de blocage. Seul `github_sim` écrit ce fichier ; `hooks` et `projections` le lisent.
-Les ajouts suivent la règle d'AD-17 : en ajout seulement, avec migration numérotée.
+Les ajouts suivent la règle d'AD-17 : en ajout seulement, avec migration numérotée. La version 2
+ajoute `deliveries` (AD-21) : versions construites, environnements, approbations.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from devsecops_dojo.contracts import element_id
 
-GITHUB_SCHEMA_VERSION = 1
+GITHUB_SCHEMA_VERSION = 2
 
 SHA_PATTERN = r"^[0-9a-f]{40}$"
+SHA256_PATTERN = r"^[0-9a-f]{64}$"
 JOB_ID_PATTERN = r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"
 
 CheckState = Literal["queued", "running", "success", "failure", "error"]
@@ -26,6 +29,40 @@ BlockKind = Literal["check", "approvals", "conflict", "head_missing"]
 ReactionTrigger = Literal["pr_opened", "checks_green", "review_requested"]
 """Événements de PR qui déclenchent une réaction du collègue simulé (AD-8) : l'ouverture
 de la PR, et le passage au vert de tous ses checks obligatoires."""
+
+
+_NUM = r"(?:0|[1-9][0-9]*)"
+_IDENT = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+_SEMVER = re.compile(
+    rf"v?({_NUM})\.({_NUM})\.({_NUM})(?:-{_IDENT}(?:\.{_IDENT})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+
+
+def is_semver(name: str) -> bool:
+    """Nom conforme à SemVer 2.0 (MAJEUR.MINEUR.CORRECTIF, pré-release et build admis), avec le
+    préfixe `v` d'usage pour un tag. `v1.2`, `1.2.0-` ou `release` ne le sont pas."""
+    return _SEMVER.fullmatch(name) is not None
+
+
+def semver_key(name: str) -> tuple[int, int, int, int] | None:
+    """Clé de tri d'un tag SemVer (une pré-version passe avant sa version) ; `None` sinon."""
+    found = _SEMVER.fullmatch(name)
+    if found is None:
+        return None
+    major, minor, patch = (int(part) for part in found.groups())
+    release = 0 if "-" in name.split("+", 1)[0] else 1
+    return major, minor, patch, release
+
+
+def next_patch(tag: str) -> str | None:
+    """Version suivante d'un tag SemVer publié : le correctif + 1 (`v1.2.0` -> `v1.2.1`)."""
+    found = _SEMVER.fullmatch(tag)
+    if found is None:
+        return None
+    major, minor, patch = (int(part) for part in found.groups())
+    prefix = "v" if tag.startswith("v") else ""
+    return f"{prefix}{major}.{minor}.{patch + 1}"
 
 
 class _Model(BaseModel):
@@ -214,16 +251,117 @@ class PullRequest(_Model):
         return sum(1 for state in last.values() if state == "approved")
 
 
+# --- Livraison (AD-21) -------------------------------------------------------------------------
+
+BuildState = Literal["running", "success", "failure", "error"]
+ProbeState = Literal["success", "failure", "error"]
+DeliveryAction = Literal["requested", "approved", "changes_requested"]
+EnvAction = Literal["deploy", "promote", "rollback"]
+EnvName = Literal["staging", "prod"]
+
+
+class Build(_Model):
+    """Build d'une version taguée (`uv build --wheel --offline`), sortie gardée verbatim."""
+
+    state: BuildState = "running"
+    output: str = ""
+    """Sortie de l'outil, verbatim (hors empreinte)."""
+    exit_code: int | None = None
+
+
+class Artifact(_Model):
+    """Roue construite, copiée par `github_sim` dans `artifacts/<tag>/`."""
+
+    path: str = Field(min_length=1)
+    """Chemin posix relatif à la racine de l'espace : `artifacts/v1.2.0/<roue>`."""
+    file_name: str = Field(min_length=1)
+    sha256: str = Field(pattern=SHA256_PATTERN)
+    """Empreinte de la roue (hors empreinte de l'espace)."""
+
+
+class DeliveryReview(_Model):
+    """Entrée du journal d'approbation d'une version (10.3)."""
+
+    n: int = Field(ge=1)
+    author: str = Field(min_length=1)
+    action: DeliveryAction
+    body: str = ""
+    at: str | None = None
+    """Horodatage ISO 8601 (hors empreinte)."""
+
+
+class Release(_Model):
+    """Une version taguée dont le build a été demandé."""
+
+    tag: str = Field(min_length=1)
+    commit_sha: str = Field(pattern=SHA_PATTERN)
+    project_version: str = Field(min_length=1)
+    build: Build = Field(default_factory=Build)
+    artifact: Artifact | None = None
+    reviews: list[DeliveryReview] = Field(default_factory=list)
+
+    @property
+    def element(self) -> str:
+        return element_id("artifact", self.tag)
+
+
+class EnvHistoryEntry(_Model):
+    """Une version servie par un environnement (la plus récente en dernier)."""
+
+    tag: str = Field(min_length=1)
+    action: EnvAction
+    retired: bool = False
+    at: str | None = None
+    """Horodatage ISO 8601 (hors empreinte)."""
+
+
+class Probe(_Model):
+    """Dernière sonde d'un environnement (AD-21, 10.3)."""
+
+    tag: str = Field(min_length=1)
+    state: ProbeState
+    output: str = ""
+    """Sortie de la sonde, verbatim (hors empreinte)."""
+    duration_ms: int | None = Field(default=None, ge=0)
+    """Durée de la sonde (hors empreinte)."""
+
+
+class DeliveryEnvironment(_Model):
+    """Un environnement simulé : la version servie, son historique, sa dernière sonde."""
+
+    serving: str | None = None
+    history: list[EnvHistoryEntry] = Field(default_factory=list)
+    probe: Probe | None = None
+
+
+class Environments(_Model):
+    staging: DeliveryEnvironment = Field(default_factory=DeliveryEnvironment)
+    prod: DeliveryEnvironment = Field(default_factory=DeliveryEnvironment)
+
+
+class Deliveries(_Model):
+    """`deliveries` de `github.json` (AD-21) : versions et environnements, par `github_sim`."""
+
+    approvals_required: int = Field(default=1, ge=0)
+    releases: list[Release] = Field(default_factory=list)
+    environments: Environments = Field(default_factory=Environments)
+
+    def release(self, tag: str) -> Release | None:
+        return next((r for r in self.releases if r.tag == tag), None)
+
+
 class GithubState(_Model):
     """Contenu de `github.json`."""
 
-    schema_version: Literal[1] = GITHUB_SCHEMA_VERSION
+    schema_version: Literal[2] = GITHUB_SCHEMA_VERSION
     next_number: int = Field(default=1, ge=1)
     """Numéro de la prochaine PR : jamais réutilisé dans l'espace."""
     protections: list[BranchProtection] = Field(default_factory=list)
     pulls: list[PullRequest] = Field(default_factory=list)
     reactions: list[Reaction] = Field(default_factory=list)
     """Réactions du collègue simulé, dans l'ordre de déclaration (ordre de jeu)."""
+    deliveries: Deliveries = Field(default_factory=Deliveries)
+    """Livraison (AD-21, version 2)."""
 
     def protection(self, branch: str) -> BranchProtection | None:
         return next((p for p in self.protections if p.branch == branch), None)

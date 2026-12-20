@@ -37,6 +37,7 @@ from devsecops_dojo.contracts.remote import (
     SbomVulnRow,
 )
 from devsecops_dojo.gitio import Git, GitError
+from devsecops_dojo.projections.delivery import announce_delivery, build_delivery
 from devsecops_dojo.projections.spans import Linker
 from devsecops_dojo.wsfs import Layout
 
@@ -378,6 +379,7 @@ def build_remote(
         state = github_sim.load(layout)
         heads = github_sim.origin_branches(git, layout) if layout.origin.is_dir() else {}
         branches = _branches(git, layout, state, heads)
+        delivery_tab, delivery = build_delivery(git, layout, state)
     except AppError as error:
         return RemoteView(error_text=f"{error.cause_text} {error.action_text}")
     except GitError:
@@ -397,7 +399,7 @@ def build_remote(
     ]
     order = {"open": 0, "merged": 1, "closed": 2}
     cards.sort(key=lambda c: (not c.current, order[c.state], -c.number))
-    return RemoteView(branches=branches, pulls=cards)
+    return RemoteView(branches=branches, pulls=cards, delivery_tab=delivery_tab, delivery=delivery)
 
 
 def previous_remote(views: Mapping[str, Any] | None) -> RemoteView | None:
@@ -429,4 +431,7 @@ def announce_remote(before: RemoteView, after: RemoteView) -> str:
             )
         if prev is not None and prev.review.approvals != card.review.approvals:
             parts.append(f"PR n°{card.number} : {card.review.counter_text}.")
+    delivered = announce_delivery(before.delivery, after.delivery)
+    if delivered:
+        parts.append(delivered)
     return " ".join(parts)
