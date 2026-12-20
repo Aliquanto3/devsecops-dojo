@@ -3,6 +3,7 @@ import { setOffline } from "./actions.js";
 import { loadCatalogue, openMode, renderCatalogue, workspacePath } from "./catalogue.js";
 import { renderBadge, refreshBadge, renderDiagnosticPage } from "./diagnostic.js";
 import { initDisplayMenu } from "./display.js";
+import { showSheet } from "./fiche.js";
 import { loadGlossary, renderVocabulary } from "./glossary.js";
 import { STOPPED_MESSAGE, watchHealth } from "./health.js";
 import { currentSurface, renderNav } from "./nav.js";
@@ -144,6 +145,9 @@ async function start() {
   } else if (current && current.key === "vocabulaire") {
     if (badgeLink) refreshBadge(badgeLink);
     renderVocabulary(container, await loadGlossary());
+  } else if (current && current.key === "fiche") {
+    if (badgeLink) refreshBadge(badgeLink);
+    await showSheet(container);
   } else if (current && current.key === "diagnostic") {
     await renderDiagnosticPage(container, {
       onReport: (report) => badgeLink && renderBadge(badgeLink, report),

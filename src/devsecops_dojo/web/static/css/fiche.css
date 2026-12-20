@@ -1,0 +1,62 @@
+/* Page Fiche (Story 11.4) : tableau barrière → risque → preuve → correspondances. */
+.barrier-sheet {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sheet-scroll {
+  overflow-x: auto;
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-small, 0.9rem);
+}
+
+.sheet-table th,
+.sheet-table td {
+  padding: var(--space-2);
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--color-line-strong);
+}
+
+.sheet-mapping-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-mapping {
+  margin-bottom: var(--space-1);
+}
+
+.sheet-tag-explicit {
+  border-bottom: 2px solid currentColor;
+}
+
+.sheet-tag-interpretation {
+  border-bottom: 2px dashed currentColor;
+}
+
+.sheet-proof-missing {
+  color: var(--color-ink-soft);
+}
+
+.sheet-privacy,
+.sheet-legend {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sheet-error {
+  padding: var(--space-2);
+  border-left: 4px solid var(--color-danger);
+}
