@@ -158,7 +158,8 @@
     --color-line: #CED5DF;
     --color-surface: #F6F8FB;
     --color-surface-raised: #FFFFFF;
-    --color-warning: #E8892A;
+    /* warning-rule (DESIGN.md) : bordures d'avertissement seulement, 3:1 sur les fonds clairs. */
+    --color-warning: #B45F06;
     --color-warning-soft: #FDEBDA;
     --color-danger: #B3261E;
     --color-danger-soft: #FCE4E1;
@@ -208,7 +209,8 @@
   --color-line: #CED5DF;
   --color-surface: #F6F8FB;
   --color-surface-raised: #FFFFFF;
-  --color-warning: #E8892A;
+  /* warning-rule (DESIGN.md) : bordures d'avertissement seulement, 3:1 sur les fonds clairs. */
+  --color-warning: #B45F06;
   --color-warning-soft: #FDEBDA;
   --color-danger: #B3261E;
   --color-danger-soft: #FCE4E1;
