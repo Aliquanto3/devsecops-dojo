@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-18-2026 16:55
-last_updated: 10-18-2026 17:30
+last_updated: 12-20-2026 10:01
 project: devsecops_dojo
 project_key: NOKEY
 tracking_system: file-system
@@ -45,7 +45,7 @@ development_status:
   1-7-installer-l-application-sous-macos-et-linux-sans-droits-admi: done
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-préparer-un-bac-à-sable-déterministe-à-partir-d-un-yaml: done
   2-2-faire-passer-chaque-action-par-la-file-d-opérations-de-l-esp: done
   2-3-afficher-la-disposition-principale-et-gérer-les-volets: done
@@ -59,7 +59,7 @@ development_status:
   2-11-préparer-les-gabarits-d-exercice-des-deux-parcours: done
   epic-2-retrospective: optional
 
-  epic-3: in-progress
+  epic-3: done
   3-1-tenir-un-modèle-de-pr-complet-prêt-pour-les-stations: done
   3-2-ouvrir-une-pr-et-la-merger: done
   3-3-voir-le-distant-et-les-pr-dans-la-vue-distant-pr: done
@@ -67,7 +67,7 @@ development_status:
   3-5-protéger-une-branche-pour-de-vrai-par-un-hook-pre-receive: done
   epic-3-retrospective: optional
 
-  epic-4: in-progress
+  epic-4: done
   4-1-valider-une-étape-sur-l-état-réel-du-dépôt: done
   4-2-enregistrer-les-faits-du-premier-passage: done
   4-3-prendre-des-instantanés-et-rétablir-un-état-exact: done
@@ -77,7 +77,7 @@ development_status:
   4-7-lire-le-bilan-à-la-fin-d-un-scénario: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
+  epic-5: done
   5-1-rejouer-les-actes-de-l-agent-b-de-façon-déterministe: done
   5-2-corriger-une-désignation-côté-serveur-en-un-seul-essai: done
   5-3-désigner-un-élément-dans-les-vues: done
@@ -99,7 +99,7 @@ development_status:
   6-7-publier-la-release-v0-1-0-et-la-faire-tester-par-deux-collèg: review
   epic-6-retrospective: optional
 
-  epic-7: in-progress
+  epic-7: done
   7-1-provisionner-les-outils-de-la-chaîne-pour-un-usage-hors-lign: done
   7-2-lancer-ruff-et-pytest-dans-le-terminal-station-1-poste-local: done
   7-3-être-protégé-par-le-hook-pre-commit-gitleaks: done
@@ -108,7 +108,7 @@ development_status:
   7-6-lire-le-même-pipeline-en-github-actions-jenkins-et-gitlab-ci: done
   epic-7-retrospective: optional
 
-  epic-8: in-progress
+  epic-8: done
   8-1-bloquer-une-pr-sur-du-code-vulnérable-avec-bandit-sast: done
   8-2-servir-une-base-de-vulnérabilités-locale-et-figée: done
   8-3-bloquer-une-pr-sur-une-dépendance-vulnérable-et-lire-le-sbom: done
