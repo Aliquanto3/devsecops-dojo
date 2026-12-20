@@ -13,7 +13,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # CI allégée (2026-12-20) : une PR ou un push dont tous les fichiers sont « sans code » (SANS_CODE,
+  # hors EXCEPTIONS) saute la suite complète et ne joue que le job `sans-code`. Au moindre doute (lancement manuel,
+  # nouvelle branche, historique introuvable, liste vide), tout tourne. Un fichier de code, de
+  # configuration ou de workflow touché : tout tourne, comme avant.
+  changements:
+    name: Fichiers touchés
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.tri.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Trier les fichiers modifiés
+        id: tri
+        shell: bash
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          AVANT: ${{ github.event.before }}
+          # Expressions régulières étendues, appliquées au chemin de chaque fichier modifié.
+          SANS_CODE: '^(_bmad-output/|docs/|CHANGELOG\.md$)'
+          EXCEPTIONS: '\.(py|pyi|ts|tsx|js|mjs|cjs|ps1|psm1|sh|bat|cmd)$'
+        run: |
+          fichiers=""
+          if [ "$EVENEMENT" = pull_request ]; then
+            fichiers=$(git diff --no-renames --name-only "origin/$BASE...HEAD") || fichiers=""
+          elif [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+            fichiers=$(git diff --no-renames --name-only "$AVANT" "$GITHUB_SHA") || fichiers=""
+          fi
+          code=true
+          if [ -n "$fichiers" ]; then
+            printf '%s\n' "$fichiers"
+            code=$(printf '%s\n' "$fichiers" | awk '$0 !~ ENVIRON["SANS_CODE"] || (ENVIRON["EXCEPTIONS"] != "" && $0 ~ ENVIRON["EXCEPTIONS"]) { c = 1 } END { print (c ? "true" : "false") }')
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   tests:
+    needs: changements
+    if: ${{ !cancelled() && (needs.changements.result != 'success' || needs.changements.outputs.code != 'false') }}
     name: ruff + pytest (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -115,6 +157,8 @@ jobs:
         run: shellcheck -s sh install.sh
 
   installeur-unix:
+    needs: changements
+    if: ${{ !cancelled() && (needs.changements.result != 'success' || needs.changements.outputs.code != 'false') }}
     name: install.sh réel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -161,6 +205,8 @@ jobs:
           "$@" "$DEVSECOPS_DOJO_DATA_DIR/app/.venv/bin/python" .github/scripts/verifier_hors_ligne.py
 
   installeur-windows:
+    needs: changements
+    if: ${{ !cancelled() && (needs.changements.result != 'success' || needs.changements.outputs.code != 'false') }}
     name: install.ps1 réel (windows-latest)
     runs-on: windows-latest
     steps:
@@ -187,3 +233,20 @@ jobs:
           cat "$DEVSECOPS_DOJO_DATA_DIR/install.json"
           "$DEVSECOPS_DOJO_DATA_DIR/tools/gitleaks/gitleaks.exe" version
           "$DEVSECOPS_DOJO_DATA_DIR/app/.venv/Scripts/python.exe" .github/scripts/verifier_hors_ligne.py
+
+  # PR sans code : les tests qui lisent `_bmad-output/` (DESIGN.md de l'UX, versions de
+  # l'ARCHITECTURE-SPINE). Le README reste du code : les tests de l'installeur lisent sa commande.
+  sans-code:
+    name: Contrôles des fichiers sans code
+    needs: changements
+    if: needs.changements.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --group chain
+      - name: Tests qui lisent _bmad-output
+        run: uv run pytest -q --tb=short tests/test_shell_ui.py tests/test_stack_versions.py
