@@ -189,6 +189,7 @@ def _run_git(ctx: OpContext, command: GitCommand, allow: Allowlist) -> int:
                 ctx.submit_evidence(barrier)  # la sortie de l'outil s'est affichée (AD-14)
     if code and command.sub == "push" and not killed:
         _explain_protection(ctx, tool, command, allow)
+        _explain_published_tag(ctx, tool, command)
     if code == 0 and command.sub == "push" and not killed:
         if _pushed_semver_tag(tool, ctx, command):
             ctx.submit_evidence(TAG_BARRIER)  # le tag annoté est sur origin (AD-14)
@@ -308,6 +309,41 @@ def _explain_protection(
             ctx.data[REFUSED_KEY] = branch  # valide l'étape « push direct refusé » (7.5)
             ctx.submit_evidence(PROTECTION_BARRIER)  # la preuve de la protection s'affiche
             return
+
+
+DELETE_OPTIONS = frozenset({"-d", "--delete"})
+
+
+def _explain_published_tag(ctx: OpContext, tool: gitio.Git, command: GitCommand) -> None:
+    """Après un `push` en échec : si git a transmis à `origin` le déplacement forcé ou la
+    suppression d'un tag déjà publié, dit que le GitHub simulé l'a refusé (AD-21), après la
+    sortie de git. Sans hook `pre-receive` posé, rien n'est refusé par lui : rien n'est dit.
+
+    Lu dans les refs (AD-2), jamais dans la sortie de git."""
+    if not (ctx.layout.hooks / "pre-receive").is_file():
+        return
+    published = github_sim.origin_tags(tool, ctx.layout)
+    deleting = bool(command.options & DELETE_OPTIONS)
+    forced = bool(command.options & FORCE_OPTIONS)
+    said: set[str] = set()
+    for spec in command.positionals[1:]:
+        plus = spec.startswith("+")
+        source, colon, dest = spec.removeprefix("+").rpartition(":")
+        if not colon:
+            source = dest
+        name = dest.removeprefix("refs/tags/")
+        tag = published.get(name)
+        if tag is None or name in said:
+            continue
+        removed = deleting or not source
+        if not (removed or forced or plus):
+            continue  # sans force, git refuse lui-même un tag existant, avant tout hook
+        if not removed:
+            local = tool.run("rev-parse", "-q", "--verify", f"{source}", cwd=ctx.layout.repo)
+            if not local.ok or local.stdout.strip() == tag.object_sha:
+                continue
+        said.add(name)
+        ctx.output(github_sim.published_tag_refusal(name).strip(), "app")
 
 
 TAG_BARRIER = "tag-semver"

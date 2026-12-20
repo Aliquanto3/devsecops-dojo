@@ -349,6 +349,77 @@ def test_un_tag_publie_ne_se_deplace_ni_ne_se_supprime(settings: Settings, git_p
     assert git.run("push", "origin", "v1.2.1", cwd=repo).ok  # un nouveau tag passe
 
 
+@pytest.mark.slow
+def test_au_terminal_la_sortie_de_git_est_suivie_du_refus(
+    settings: Settings, git_path: Path
+) -> None:
+    from devsecops_dojo.terminal import TerminalLine, build_terminal_line
+
+    layout, git = _prepare(settings, git_path)
+    env = {
+        f"GIT_{who}_{what}": value
+        for who in ("AUTHOR", "COMMITTER")
+        for what, value in (("NAME", "t"), ("EMAIL", "t@exemple.test"))
+    }
+    git.internal("commit", "-q", "--allow-empty", "-m", "suite", cwd=layout.repo, extra_env=env)
+    git.internal("tag", "-f", "-a", "-m", "déplacé", "v1.2.0", cwd=layout.repo, extra_env=env)
+    refusal = github_sim.published_tag_refusal("v1.2.0").strip()
+    manager = _manager(settings, git_path)
+    events: list = []
+    try:
+        engine = manager.get(WS)
+        manager.events(WS).attach(None, events.append)
+        outputs = {}
+        for line in (
+            "git push -f origin v1.2.0",
+            "git push origin :v1.2.0",
+            "git push origin v1.2.0",
+        ):
+            op = build_terminal_line(engine, TerminalLine(line=line))
+            assert engine.submit(op).result(WAIT).code != 0
+            outputs[line] = [
+                (e.payload["stream"], e.payload["text"])
+                for e in events
+                if e.kind == Kind.TERMINAL_OUTPUT and e.op_id == op.op_id
+            ]
+    finally:
+        manager.close()
+    for line in ("git push -f origin v1.2.0", "git push origin :v1.2.0"):
+        streams = outputs[line]
+        assert streams[-1] == ("app", refusal), streams  # après la sortie réelle de git
+        assert any(refusal in text for stream, text in streams if stream != "app")  # remote:
+    # Sans force, git refuse lui-même (« already exists ») : le GitHub simulé n'y est pour rien.
+    assert ("app", refusal) not in outputs["git push origin v1.2.0"]
+
+
+# --- Instantanés : `artifacts/` copié, hors empreinte (AD-6) ------------------------------------
+
+
+def test_artifacts_copie_dans_les_instantanes_et_retire_a_la_restauration(
+    settings: Settings, git_path: Path, tmp_path: Path
+) -> None:
+    from devsecops_dojo.engine.fingerprint import fingerprint
+    from devsecops_dojo.engine.snapshots import restore_snapshot, take_snapshot
+
+    layout, git = _prepare(settings, git_path)
+    github_sim.start_build(layout, github_sim.build_candidate(git, layout, "v1.2.0"))
+    wheel = tmp_path / "dist" / WHEEL
+    wheel.parent.mkdir()
+    wheel.write_bytes(b"roue")
+    release = github_sim.record_build(layout, "v1.2.0", "success", exit_code=0, wheel=wheel)
+    assert release.artifact.sha256 == hashlib.sha256(b"roue").hexdigest()
+    digest = fingerprint(layout, git)
+    (layout.artifacts / "v1.2.0" / WHEEL).write_bytes(b"autre")
+    assert fingerprint(layout, git) == digest  # la roue est hors de l'empreinte
+    built = take_snapshot(layout, git, settings, reason="essai")
+    assert (built.path / "artifacts" / "v1.2.0" / WHEEL).read_bytes() == b"autre"
+    restore_snapshot(layout, git, settings, 0)  # instantané du setup : aucune version construite
+    assert not layout.artifacts.exists()
+    assert github_sim.load(layout).deliveries.releases == []
+    restore_snapshot(layout, git, settings, built.snapshot_id)
+    assert (layout.artifacts / "v1.2.0" / WHEEL).read_bytes() == b"autre"
+
+
 # --- Ops de setup ---------------------------------------------------------------------------------
 
 

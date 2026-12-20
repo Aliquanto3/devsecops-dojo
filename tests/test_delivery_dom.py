@@ -100,7 +100,10 @@ def _js(tmp_path: Path, snapshots: dict, body: str) -> dict:
 def test_projection_de_l_onglet(snapshots: dict) -> None:
     assert snapshots["tagged"]["remote"]["delivery_tab"] is True
     assert snapshots["notag"]["remote"]["delivery_tab"] is False
-    assert "v1.2.0 construite : `inventory-1.2.0-py3-none-any.whl`." in snapshots["built"]["announce_text"]
+    assert (
+        "v1.2.0 construite : `inventory-1.2.0-py3-none-any.whl`."
+        in snapshots["built"]["announce_text"]
+    )
 
 
 @pytest.mark.slow
@@ -201,7 +204,11 @@ done({
     assert running["other"] == ["true"]  # v1.3.0 reste inactif
     assert out["stillRunning"] == 0
     assert out["classes"] == "build-artifact is-success"
-    assert (out["glyph"], out["state"], out["file"]) == ("✓", "Réussi", "inventory-1.2.0-py3-none-any.whl")
+    assert (out["glyph"], out["state"], out["file"]) == (
+        "✓",
+        "Réussi",
+        "inventory-1.2.0-py3-none-any.whl",
+    )
     assert out["meta"].startswith("tag v1.2.0 · commit ")
     assert out["digest"].startswith("sha256:") and len(out["digest"]) == len("sha256:") + 12
     assert out["meta"].endswith(out["digest"])
@@ -267,7 +274,12 @@ done({ failed, errored, vide, notabs: $$('[role="tab"]').length, prShown: Boolea
 """,
     )
     failed = out["failed"]
-    assert (failed["glyph"], failed["state"], failed["file"], failed["digest"]) == ("✗", "Échec", 0, 0)
+    assert (failed["glyph"], failed["state"], failed["file"], failed["digest"]) == (
+        "✗",
+        "Échec",
+        0,
+        0,
+    )
     assert failed["none"] == (
         "Aucun artefact n'a été créé. Corrigez, puis publiez une nouvelle version (v1.2.1) : "
         "une version publiée ne se réécrit pas."
