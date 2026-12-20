@@ -23,7 +23,7 @@ chain = [
 # intégré à uv (`uv build --wheel --offline`). `package = false` garde l'environnement de travail
 # sans installer le projet, et le `uv.lock` inchangé.
 [build-system]
-requires = ["uv_build>=0.11,<0.13"]
+requires = ["uv_build>=0.11"]
 build-backend = "uv_build"
 
 [tool.uv]

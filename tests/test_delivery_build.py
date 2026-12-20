@@ -487,12 +487,36 @@ def test_les_gabarits_se_construisent_sans_changer_leur_lock() -> None:
     content = ROOT.parent / "content" / "exercise"
     for track in ("llm", "no_ai"):
         text = (content / track / "pyproject.toml").read_text(encoding="utf-8")
-        assert (
-            '[build-system]\nrequires = ["uv_build>=0.11,<0.13"]\nbuild-backend = "uv_build"'
-            in text
-        )
+        assert '[build-system]\nrequires = ["uv_build>=0.11"]\nbuild-backend = "uv_build"' in text
         assert "[tool.uv]\npackage = false" in text
         assert (content / track / "src" / "inventory" / "health.py").is_file()
+
+
+def test_la_version_de_uv_en_cours_satisfait_le_backend_des_gabarits() -> None:
+    """Le backend `uv_build` intégré à uv ne sert que si la version de uv en cours satisfait
+    `build-system.requires` ; sinon uv irait chercher `uv_build` sur le réseau, et le build
+    hors ligne échouerait. La plage doit admettre toute version de uv de la table Stack."""
+    import tomllib
+
+    from packaging.requirements import Requirement
+
+    from devsecops_dojo.registry import load_registry
+    from devsecops_dojo.toolrun import resolve
+
+    status = resolve("uv", Settings())
+    if not status.ok:
+        pytest.skip(f"uv indisponible : {status.reason}")
+    minimum = load_registry(settings=Settings()).get("uv").min_version
+    content = ROOT.parent / "content" / "exercise"
+    for track in ("llm", "no_ai"):
+        data = tomllib.loads((content / track / "pyproject.toml").read_text(encoding="utf-8"))
+        [requirement] = [Requirement(r) for r in data["build-system"]["requires"]]
+        assert requirement.name in {"uv_build", "uv-build"}
+        assert requirement.specifier.contains(status.version, prereleases=True), (
+            f"uv {status.version} hors de « {requirement} » ({track}) : le build hors ligne "
+            "irait chercher uv_build sur le réseau"
+        )
+        assert requirement.specifier.contains(minimum), (track, minimum)
 
 
 # --- Projection : l'onglet Livraison -------------------------------------------------------------
