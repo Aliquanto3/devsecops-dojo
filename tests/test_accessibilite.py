@@ -274,13 +274,6 @@ BORDER_PROPS = tuple(p for p in MARK_PROPS if p.startswith("border")) + (
 )
 # Filets de séparation : décor, jamais seul porteur d'un sens (1.4.11 ne les vise pas).
 DECORATIVE_BORDER_TOKENS = {"line"}
-# Bordures d'un encart dont le sens est dit par son titre : 1.4.11
-# ne vise pas la bordure d'un conteneur non interactif (couleur `warning` à 2,45:1 en clair).
-DECORATIVE_BORDERS = {
-    ".quiz-banner": "bandeau « quiz altéré » : le titre dit l'état",
-    ".quiz-explanation": "filet de l'explication du quiz, sous son titre",
-    ".notice-card.notice-warning": "carte d'avertissement : son titre (h3) porte le sens",
-}
 # Fond des volets et des cartes : là où sont posés les champs et boutons bordés sans fond propre.
 PAGE_GROUNDS = {"surface", "surface-raised"}
 TERMINAL_GROUNDS = {"terminal-bg", "ink-fill"}
@@ -303,7 +296,7 @@ def _low_marks(rules: list, palette: dict[str, str]) -> list[str]:
             if not mark or mark.startswith("shadow"):
                 continue
             border = prop.startswith("border")
-            if border and (mark in DECORATIVE_BORDER_TOKENS or selector in DECORATIVE_BORDERS):
+            if border and mark in DECORATIVE_BORDER_TOKENS:
                 continue
             if border and mark == own:
                 continue  # bordure fondue dans l'aplat : c'est l'aplat qui marque, pas elle
@@ -325,7 +318,7 @@ def test_anneaux_et_marques_a_3_pour_1(rules: list, palettes: dict, theme: str) 
 
 def test_une_marque_en_bordure_sous_3_pour_1_est_relevee(palettes: dict) -> None:
     probes = [
-        ("x.css", "", ".probe", {"border": "1px solid var(--color-warning)"}),
+        ("x.css", "", ".probe", {"border": "1px solid var(--color-danger-soft)"}),
         ("x.css", "", ".probe-2", {"border-left-color": "var(--color-terminal-accent)"}),
         (
             "x.css",
@@ -344,6 +337,17 @@ def test_une_marque_en_bordure_sous_3_pour_1_est_relevee(palettes: dict) -> None
     ]
     low = _low_marks(probes, palettes["clair"])
     assert {line.split()[0] for line in low} == {".probe", ".probe-2", ".probe-4"}
+
+
+def test_bordure_warning_ancien_jeton_relevee_nouveau_jeton_accepte(palettes: dict) -> None:
+    rule = {"border": "1px solid var(--color-warning)"}
+    probes = [("x.css", "", ".probe", rule)]
+    old = {**palettes["clair"], "warning": "#E8892A"}
+    assert {line.split()[0] for line in _low_marks(probes, old)} == {".probe"}
+    assert palettes["clair"]["warning"] == "#B45F06"
+    assert _low_marks(probes, palettes["clair"]) == []
+    assert _ratio("#B45F06", palettes["clair"]["surface-raised"]) >= 3
+    assert _ratio("#B45F06", palettes["clair"]["warning-soft"]) >= 3
 
 
 def test_anneau_de_focus_partout() -> None:

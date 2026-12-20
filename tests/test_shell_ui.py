@@ -343,7 +343,10 @@ CONTRAST_PAIRS = (
     ("on-status", "state-active", 4.5),
     ("on-status", "accent", 4.5),
     ("on-status", "primary", 4.5),
-    ("on-vivid", "warning", 4.5),
+    # `warning` ne sert qu'aux bordures d'avertissement (C3, DESIGN.md `warning-rule`) : 3:1.
+    ("warning", "surface", 3),
+    ("warning", "surface-raised", 3),
+    ("warning", "warning-soft", 3),
     ("primary-deep", "primary-soft", 4.5),
     ("muted", "surface-raised", 3),
     ("danger", "surface-raised", 3),
