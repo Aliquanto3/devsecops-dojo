@@ -293,3 +293,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 11:03 · 11.5 · dev · lancé en préparation parallèle (dev-story Sonnet, wt-12-3, branche story/11-5-release-v0-3-0, base provisoire main + 10.4 + 11.3 ; rebase en dernier) · —
 - 2026-12-21 11:04 · 13.3 · review · lot 1, passe 1 : 0 Important ; medium 1 déclassé et couvert par des tests hors simulation (somme fausse sur vraie archive), low 5 et 6 corrigés, 2 et 4 rejetés, 3 reporté ; CI verte (run 50774027116) · 63403f4
 - 2026-12-21 11:04 · 13.3 · pile · lot 1 empilé sur integ/pile-10 (base main e94d5a8), CI de la pile lancée (run 50776187414) · ad6278f
+- 2026-12-21 11:13 · 13.3 · décision · Anaël, dans la session : « Oui, en parallèle » : la règle « 13.3 jamais en parallèle d'une story qui touche ses fichiers » est levée pour le lot 2, lancé en parallèle de 10.5 (conflits attendus dans chain.yaml, STATION_ORDER, glossaire et empreintes, résolus à l'empilement) ; la release v0.3.0 ne l'attend pas · —
+- 2026-12-21 11:13 · 13.3 · dev · lot 2 lancé (dev-story Opus, wt-11-1, branche story/13-3b-trivy-scenario, base provisoire main + 13.3 lot 1 + 10.4 + 11.3) · —
