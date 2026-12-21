@@ -1,0 +1,56 @@
+{
+  "facts": [
+    {
+      "at": "2026-12-21T12:56:36+01:00",
+      "barrier_id": "",
+      "correct": false,
+      "epoch": 1,
+      "kind": "quiz_first_attempt",
+      "mode": "A",
+      "op_id": "4cc56677452d4ffc",
+      "scenario_id": "reprise",
+      "step_id": "annuler",
+      "track": "llm",
+      "workspace_id": "llm.reprise.A"
+    },
+    {
+      "at": "2026-12-21T12:56:37+01:00",
+      "barrier_id": "",
+      "epoch": 2,
+      "kind": "step_validated",
+      "mode": "A",
+      "op_id": "65b6a609ddfe4014",
+      "scenario_id": "reprise",
+      "step_id": "annuler",
+      "track": "llm",
+      "workspace_id": "llm.reprise.A"
+    },
+    {
+      "at": "2026-12-21T12:56:37+01:00",
+      "barrier_id": "",
+      "epoch": 2,
+      "kind": "step_validated",
+      "mode": "A",
+      "op_id": "edd4ba73358a4770",
+      "scenario_id": "reprise",
+      "step_id": "ensuite",
+      "track": "llm",
+      "workspace_id": "llm.reprise.A"
+    },
+    {
+      "at": "2026-12-21T12:56:37+01:00",
+      "barrier_id": "",
+      "epoch": 2,
+      "kind": "scenario_completed",
+      "mode": "A",
+      "op_id": "edd4ba73358a4770",
+      "scenario_id": "reprise",
+      "step_id": "",
+      "track": "llm",
+      "workspace_id": "llm.reprise.A"
+    }
+  ],
+  "first_launch_at": "2026-12-21T12:56:36+01:00",
+  "installed_at": null,
+  "schema_version": 1
+}

@@ -1,0 +1,17 @@
+{
+    "schema_version":  1,
+    "installed_at":  "2026-12-21T12:56:12.7538800+01:00",
+    "updated_at":  "2026-12-21T12:56:12.7538800+01:00",
+    "run_count":  1,
+    "duration_s":  0.2,
+    "method":  "clone",
+    "app_dir":  "C:\\Users\\apprenant\\AppData\\Local\\DevSecOpsDojo\\app",
+    "versions":  {
+                     "trivy":  "0.77.0",
+                     "git_source":  "provisioned",
+                     "git":  "2.56.0.windows.2",
+                     "uv":  "0.13.1",
+                     "app":  "git:main@simulation0000000000000000000000000000000000",
+                     "gitleaks":  "8.30.1"
+                 }
+}

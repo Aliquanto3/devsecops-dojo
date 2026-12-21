@@ -381,6 +381,13 @@ def test_une_migration_de_github_json_s_applique_au_chargement(
     `test_delivery_build.py` ; ce test s'arrête avant la validation du modèle."""
     _, layout = _place(tmp_path, version)
     before = layout.github_json.read_bytes()
+    if json.loads(before)["schema_version"] >= 2:
+        # Écrit après la migration 1 -> 2 (v0.3.0) : déjà à jour, la lecture le rend tel quel.
+        data = github_sim._read_raw(layout)
+        assert data is not None
+        assert (data["schema_version"], len(data["pulls"])) == (2, 1)
+        assert data["deliveries"] == json.loads(before)["deliveries"]
+        return
     monkeypatch.setattr(github_sim, "GITHUB_SCHEMA_VERSION", 2)
     monkeypatch.setattr(github_sim, "MIGRATIONS", {1: lambda d: {**d, "deliveries": []}})
 
