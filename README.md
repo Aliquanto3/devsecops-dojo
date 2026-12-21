@@ -25,6 +25,7 @@ La version 0.3.0 couvre le socle git et les quatre stations de la chaîne DevSec
   pytest, protection de `main` et revue obligatoire, bandit (code vulnérable), pip-audit et SBOM
   (dépendance vulnérable), `uv lock --check`, quality gate de 80 % de couverture du nouveau code.
 - **Station 4 · Livraison** (v0.3) : poser un tag SemVer annoté, construire la version, la déployer en staging, la promouvoir après approbation, revenir en arrière par un rollback (scénarios `promotion-sans-approbation` et `version-defaillante`).
+- **Trivy au terminal** (v0.3) : scénario `conteneur-en-root` (station 3, deux parcours) : `trivy config` au terminal, hors ligne (règles embarquées trivy-checks 2.3.1 figées avec Trivy 0.77.0, aucune base téléchargée, télémétrie coupée), constat d'un conteneur qui tourne en root, corrigé par `USER app` ; barrière `container-config` (12 barrières). Seules la sous-commande `config` et `--severity` sont admises ; les autres usages de Trivy sont refusés avec une explication.
 - **Savoir en parler à un RSSI** (v0.3) : scénario d'entretien, puis fiche barrière → risque → preuve exportable en HTML et en CSV.
 - **Mise à jour** (v0.3) : votre progression est conservée d'une version à l'autre ; les gabarits d'exercice sont épinglés (actions par SHA, image et `uv` par version).
 
