@@ -6,14 +6,15 @@
 stages: [ruff, pytest, gitleaks, bandit, pip_audit, uv_lock, quality_gate]
 
 default:
-  image: python:3.14
+  # Python 3.14.11, relevé du 2026-12-21 (index multi-architecture de python:3.14).
+  image: python:3.14@sha256:bc8edbf3f626229631e7e47125380d510ac0388948aba83a9bfa0da98d4452a8
 
 # dojo:job ruff
 ruff:
   # Lint (ruff)
   stage: ruff
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
     - uv sync --frozen
   script:
     - uv run ruff check .
@@ -24,7 +25,7 @@ pytest:
   # Tests (pytest)
   stage: pytest
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
     - uv sync --frozen
   script:
     - uv run pytest -q --tb=short
@@ -45,7 +46,7 @@ bandit:
   # Analyse de sécurité (bandit)
   stage: bandit
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
     - uv sync --frozen
   script:
     # Le code de l'application (src/), sans les exemptions « # nosec ».
@@ -58,7 +59,7 @@ pip_audit:
   # Dépendances (pip-audit)
   stage: pip_audit
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
     - uv sync --frozen
   script:
     # Dépendances épinglées de requirements.txt, sans résolution ; {osv_url} : adresse du point OSV (dans DevSecOps Dojo : le point local, base figée).
@@ -70,7 +71,7 @@ uv_lock:
   # Verrou des dépendances (uv)
   stage: uv_lock
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
   script:
     # Échoue si uv.lock ne correspond plus à pyproject.toml : `uv sync --frozen` ne le voit pas.
     - uv lock --check
@@ -84,7 +85,7 @@ quality_gate:
     # L'historique complet : diff-cover compare aux lignes modifiées depuis la base de la MR.
     GIT_DEPTH: "0"
   before_script:
-    - pip install uv
+    - pip install uv==0.13.1
     - uv sync --frozen
   script:
     # Mesure de la couverture ; {config} : réglages de coverage hors de votre dépôt, {reports} : dossier des rapports du pipeline.
