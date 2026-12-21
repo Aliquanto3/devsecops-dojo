@@ -1,6 +1,6 @@
 # DevSecOps Dojo
 
-> 🟢 **Version 0.2.1** : les fonctions de la v0.2 (socle git et stations 1 à 3 de la chaîne DevSecOps, dans les deux parcours, hors ligne) avec l'interface à la charte graphique générique v2.1 (thèmes sombre et clair). Notes de version : [docs/releases/v0.2.1.md](docs/releases/v0.2.1.md).
+> 🟢 **Version 0.3.0** : socle git, stations 1 à 4 de la chaîne DevSecOps (la station 4 est la livraison : tag, build, staging, promotion, rollback), entretien avec le RSSI et fiche barrière → risque → preuve, dans les deux parcours, hors ligne. Notes de version : [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
 
 Application pédagogique locale pour apprendre git et GitHub, puis la chaîne CI/CD et les
 concepts DevSecOps, pensée pour les personnes qui codent avec des agents (vibe coding) et
@@ -9,7 +9,7 @@ doivent comprendre ce que l'agent fait sur leur dépôt. Pédagogie inspirée de
 
 ## Ce que l'application propose
 
-La version 0.2.1 couvre le socle git et les stations 1 à 3 de la chaîne DevSecOps. La station 4 (livraison) arrive ensuite (voir [Jalons](#jalons)).
+La version 0.3.0 couvre le socle git et les quatre stations de la chaîne DevSecOps, puis l'entretien avec le RSSI (voir [Jalons](#jalons)).
 
 - **Du vrai git, hors ligne** : un dépôt bac à sable, un dépôt distant local et un GitHub
   simulé (PR, revue, merge, commits d'un collègue), dans des vues synchronisées.
@@ -24,7 +24,9 @@ La version 0.2.1 couvre le socle git et les stations 1 à 3 de la chaîne DevSec
 - **Barrières de la v0.2**, chacune avec un scénario où elle bloque : gitleaks (secret), ruff et
   pytest, protection de `main` et revue obligatoire, bandit (code vulnérable), pip-audit et SBOM
   (dépendance vulnérable), `uv lock --check`, quality gate de 80 % de couverture du nouveau code.
-- **Savoir en parler à un RSSI** : scénario d'entretien et fiche barrière → risque → preuve. (v0.3)
+- **Station 4 · Livraison** (v0.3) : poser un tag SemVer annoté, construire la version, la déployer en staging, la promouvoir après approbation, revenir en arrière par un rollback.
+- **Savoir en parler à un RSSI** (v0.3) : scénario d'entretien, puis fiche barrière → risque → preuve exportable en HTML et en CSV.
+- **Mise à jour** (v0.3) : votre progression est conservée d'une version à l'autre ; les gabarits d'exercice sont épinglés (actions par SHA, image et `uv` par version).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/media/charte-v2/catalogue-clair.png">
@@ -111,7 +113,7 @@ chronométrée de la v0.1.0 est consignée dans les [notes de version](docs/rele
 
 ## Jalons
 
-`v0.1` socle git (version 0.1.0) → `v0.2` stations 1 à 3 (version 0.2.0) → `v0.3` livraison → `v1.0` présentation.
+`v0.1` socle git (version 0.1.0) → `v0.2` stations 1 à 3 (version 0.2.0) → `v0.3` station 4 (livraison) et entretien RSSI (version 0.3.0) → `v1.0` présentation.
 
 ## Documents
 
