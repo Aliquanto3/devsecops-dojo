@@ -126,5 +126,5 @@ def test_link_dir_lie_un_dossier_et_reste_idempotent(tmp_path: Path) -> None:
     wsfs.link_dir(target, link)  # déjà là : sans effet, sans erreur
     assert (link / "f.txt").read_text(encoding="utf-8") == "a"
     # Supprimer le lien ne touche pas la cible.
-    wsfs.remove_tree(link)
+    wsfs.remove_entry(link)
     assert (target / "f.txt").exists()

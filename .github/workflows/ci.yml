@@ -143,6 +143,11 @@ jobs:
       - name: Empreintes sur un clone core.autocrlf=true
         if: runner.os == 'Windows'
         shell: bash
+        # Les empreintes des scénarios de livraison construisent de vraies versions (AD-21) : elles
+        # ont besoin du cache uv préchargé, comme l'étape pytest.
+        env:
+          DEVSECOPS_DOJO_EXERCISE_UV: "1"
+          DEVSECOPS_DOJO_EXERCISE_DATA: ${{ runner.temp }}/wds-exercise
         run: |
           git config core.autocrlf true
           mkdir -p .git/info
