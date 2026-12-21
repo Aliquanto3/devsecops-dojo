@@ -231,3 +231,9 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:20 · 11.3 · dev · lancé (dev-story Sonnet, wt-11-2) · —
 - 2026-12-21 09:20 · 13.1 · dev · lancé (dev-story Sonnet, wt-c3) · —
 - 2026-12-21 09:20 · 13.2 · dev · lancé (cadrage, agent Opus, wt-11-1, branche docs/13-2-cadrage-trivy) · —
+- 2026-12-21 09:24 · 13.1 · dev · fini (actions par SHA comme la CI du dépôt, uv 0.13.1 des deux côtés, image python:3.14@sha256:bc8edbf3… = 3.14.11 relevée le 2026-12-21, test_template_pinning 14 tests, fiche trivy-litellm réalignée, 20 empreintes régénérées ; ciblés verts) · 1b93545
+- 2026-12-21 09:24 · 13.1 · second-avis · lancé (Haiku) · 1b93545
+- 2026-12-21 09:32 · 13.1 · second-avis · 1 medium (relevé du digest non consigné dans la fiche : fiche d'état, remplie par l'orchestrateur), 3 low (commentaire de l'image non testé, table Stack non comparée, formes pip3 et mapping non couvertes) ; empreinte indépendante du venv vérifiée · 1b93545
+- 2026-12-21 09:35 · 11.3 · dev · fini (scénario entretien-rssi : setup tag v1.0.0 + build + approbation, préparation push/PR/gitleaks au terminal, 7 rssi_question sur 7 barrières distinctes, « Ouvrir la fiche » ; alias dynamiques @check:, @check-output:, @output: ; étape tool_run ; gitleaks au terminal ; section « Savoir en parler » en v0.3 ; 31 rapides + 3 slow verts) · 837b696
+- 2026-12-21 09:35 · 11.3 · second-avis · lancé (Haiku) · 837b696
+- 2026-12-21 09:39 · — · pause · Anaël redémarre le PC (poste saturé) : agents priés de commiter et pousser leur travail en cours ; CI de branche de 13.1 (run 50759644030) et 11.3 (run 50761355349) laissées tourner sur GitHub · —

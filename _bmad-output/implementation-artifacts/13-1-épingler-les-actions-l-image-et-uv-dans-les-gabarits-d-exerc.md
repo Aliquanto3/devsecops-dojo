@@ -33,7 +33,18 @@ Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichie
 
 ## Livré
 
+Commit 1b93545 (branche `story/13-1-epinglage-gabarits`).
+
+- Gabarits `llm` et `no_ai` : `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`, `astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0` (mêmes SHA que la CI du dépôt), `version: "0.13.1"` ; GitLab : `image: python:3.14@sha256:bc8edbf3f626229631e7e47125380d510ac0388948aba83a9bfa0da98d4452a8`, `pip install uv==0.13.1`. `Jenkinsfile` inchangé.
+- `tests/test_template_pinning.py` (14 tests, messages en français, cas négatifs sur copies altérées, uv égal à `tools.toml`).
+- `docs/fiches/trivy-litellm.md` : exercice éclair réaligné (critère 5).
+- `content/fingerprints.json` régénéré (20 changements). L'échec « Python ==3.14.* introuvable » du `uv sync` d'exercice pendant la régénération est sans effet : `cache/venv` est exclu de l'empreinte (`engine/fingerprint.py:16`), vérifié au second avis.
+
 ## Décisions
+
+- Relevé du digest le 2026-12-21 (dev-story) : jeton anonyme `https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/python:pull`, puis `HEAD https://registry-1.docker.io/v2/library/python/manifests/3.14` ; `Content-Type` `application/vnd.oci.image.index.v1+json` (index multi-architecture), digest lu dans `Docker-Content-Digest` ; l'API de tags de Docker Hub montre que `3.14.11` porte le même digest. À refaire à la main à chaque release (le digest change à chaque patch de Python).
+- Commentaire « Python 3.14.11, relevé du 2026-12-21 » sur la ligne au-dessus d'`image:` (dev-story).
+- Version d'uv : celle de `tools.toml` et de la table Stack du spine (0.13.1).
 
 ## Reports
 
