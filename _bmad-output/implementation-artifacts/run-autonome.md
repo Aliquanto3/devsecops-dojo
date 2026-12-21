@@ -291,3 +291,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 11:01 · 10.5 · dev · lancé (dev-story Sonnet, wt-12-2, branche story/10-5-station-4) · —
 - 2026-12-21 11:02 · 11.5 · décision · Anaël, dans la session : « Je t'autorise aussi la publication en anticipé » : tag v0.3.0 et release GitHub autorisés sans nouvel accord, à la condition de la règle 9 (CI de main verte sur les trois OS sur le commit tagué) · —
 - 2026-12-21 11:03 · 11.5 · dev · lancé en préparation parallèle (dev-story Sonnet, wt-12-3, branche story/11-5-release-v0-3-0, base provisoire main + 10.4 + 11.3 ; rebase en dernier) · —
+- 2026-12-21 11:04 · 13.3 · review · lot 1, passe 1 : 0 Important ; medium 1 déclassé et couvert par des tests hors simulation (somme fausse sur vraie archive), low 5 et 6 corrigés, 2 et 4 rejetés, 3 reporté ; CI verte (run 50774027116) · 63403f4
+- 2026-12-21 11:04 · 13.3 · pile · lot 1 empilé sur integ/pile-10 (base main e94d5a8), CI de la pile lancée (run 50776187414) · ad6278f

@@ -109,3 +109,14 @@ Tranchées à la relecture de la fiche (2026-12-21), décisions techniques de ba
 - **Question de produit** listée à part (1), non tranchée.
 
 ## Revue
+
+### Lot 1, passe 1 (2026-12-21, SHA revu 6f6a794 après rebase sur 5ab5811 ; Opus)
+
+CI verte sur 63403f4 (run 50774027116 : trois OS, trois installeurs réels, tests sh exécutés sous Linux et macOS). Aucun constat Important.
+
+- Medium du second avis 1, déclassé en Nit et corrigé (63403f4) : tests hors simulation de `Install-Trivy` et `install_trivy` sur une vraie archive (somme fausse → rien installé, archive et `trivy.new` supprimés, avertissement ; bonne somme → exécutable et LICENSE seuls, entrée `../evil` ignorée) ; mutation vérifiée. Code correct.
+- Low 5 (tar BSD) corrigé par le même ajout ; low 6 corrigé (`verify_sigstore` : OSError et délai → `UpdateError`, « Rien n'a été modifié »).
+- Low 2 rejeté (binaire posé par l'installeur après vérification, dossier de l'utilisateur ; même schéma que gitleaks) ; low 4 rejeté (défaut du poste, déjà fatal plus tôt).
+- Low 3 reporté au premier changement de version de Trivy (ancien binaire gardé après un échec de mise à jour).
+- Report : `NOTICE` ne cite pas les autres outils téléchargés (gitleaks, uv, PortableGit, pixi) : story de licences à part.
+
