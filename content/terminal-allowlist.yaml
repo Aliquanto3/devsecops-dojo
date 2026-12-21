@@ -85,8 +85,9 @@ messages:
     de secrets. Retirez le secret du fichier, ajoutez-le de nouveau et committez sans cette
     option.
   trivy_offline: >-
-    Dans ce dojo, Trivy n'analyse que la configuration, hors ligne : « trivy {sub} » demanderait
-    une base de vulnérabilités téléchargée. Tapez « trivy config . ».
+    Dans ce dojo, Trivy n'analyse que la configuration, hors ligne, avec ses règles embarquées :
+    « trivy {sub} » demanderait une base de vulnérabilités, des règles ou un serveur en ligne.
+    Tapez « trivy config . ».
   pre_commit_install: >-
     « pre-commit {sub} » est refusé : les hooks sont posés par le scénario, pas par vous. Le
     hook pre-commit se lance tout seul à chaque « git commit ».

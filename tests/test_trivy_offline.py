@@ -124,6 +124,7 @@ def test_environnement_sans_variable_trivy(tmp_path: Path, monkeypatch: pytest.M
         ("trivy config --server http://127.0.0.1:4954 .", "--server"),
         ("trivy config --db-repository=exemple/db .", "--db-repository"),
         ("trivy config --scanners vuln .", "--scanners"),
+        ("trivy config --checks-bundle-repository=exemple/checks .", "--checks-bundle-repository"),
     ],
 )
 def test_refus_explique_de_ce_qui_demande_une_base(line: str, word: str) -> None:
@@ -132,8 +133,9 @@ def test_refus_explique_de_ce_qui_demande_une_base(line: str, word: str) -> None
         parse_line(line, allow)
     text = str(caught.value)
     assert text.startswith(
-        f"Dans ce dojo, Trivy n'analyse que la configuration, hors ligne : « trivy {word} »"
-        " demanderait une base de vulnérabilités téléchargée. Tapez « trivy config . »."
+        "Dans ce dojo, Trivy n'analyse que la configuration, hors ligne, avec ses règles"
+        f" embarquées : « trivy {word} » demanderait une base de vulnérabilités, des règles ou"
+        " un serveur en ligne. Tapez « trivy config . »."
     ), text
 
 
@@ -162,6 +164,17 @@ def test_trivy_config_accepte() -> None:
         barrier_id="container-config",
         write=False,
     )
+
+
+def test_aucune_option_imposee_n_est_tapable(tmp_path: Path) -> None:
+    """Garde-fou : l'argv imposé précède les arguments de l'apprenant ; pflag garde la dernière
+    occurrence d'une option (et cumule les listes). Une option imposée, ou une de l'exécution
+    machine, ajoutée un jour à `options` deviendrait un contournement d'AD-22."""
+    spec = get_allowlist(Settings()).tools["trivy"]
+    imposed = toolrun.tool_args("trivy", ["config"], Settings(data_dir=tmp_path))
+    flags = {a for a in imposed if a.startswith("-")} | {"--format", "--output", "-f", "-o"}
+    assert flags.isdisjoint(spec.options), flags & set(spec.options)
+    assert set(spec.options) == {"--severity"}
 
 
 def test_liste_blanche_refuse_un_refus_sans_texte(tmp_path: Path) -> None:
@@ -197,6 +210,22 @@ def test_parseur_cas_limites(tmp_path: Path) -> None:
         }
     )
     assert machine.parse_trivy(outside, tmp_path).lines == {"a/Dockerfile": frozenset()}
+    # Formes inattendues : ni exception (collect n'attrape que OSError) ni constat inventé.
+    assert machine.parse_trivy('{"Results": 3}', tmp_path).error
+    odd = json.dumps(
+        {
+            "Results": [
+                {"Target": "b/Dockerfile", "Misconfigurations": 3},
+                {"Target": 7, "Misconfigurations": []},
+                {"Target": "c/Dockerfile", "Misconfigurations": [{"CauseMetadata": "x"}]},
+            ]
+        }
+    )
+    assert machine.parse_trivy(odd, tmp_path).lines == {}
+    infinite = '{"Results": [{"Target": "d/Dockerfile", "Misconfigurations": '
+    infinite += '[{"CauseMetadata": {"StartLine": Infinity}}, '
+    infinite += '{"CauseMetadata": {"StartLine": 4}}]}]}'
+    assert machine.parse_trivy(infinite, tmp_path).lines == {"d/Dockerfile": frozenset({4})}
 
 
 # ------------------------------------------------------------------ texte du scénario

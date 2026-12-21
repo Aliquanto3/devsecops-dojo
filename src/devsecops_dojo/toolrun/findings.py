@@ -101,18 +101,21 @@ def parse_trivy(report: str, repo: Path) -> Findings:
         return Findings(error="le rapport machine de trivy est inattendu")
     lines: dict[str, set[int]] = {}
     whole: set[str] = set()
-    for result in data.get("Results") or []:
+    results = data.get("Results") or []
+    if not isinstance(results, list):
+        return Findings(error="le rapport machine de trivy est inattendu")
+    for result in results:
         try:
             path = relative_posix(result["Target"], repo)
             items = result.get("Misconfigurations") or []
         except AttributeError, KeyError, TypeError:
             continue
-        if path is None:
+        if path is None or not isinstance(items, list):
             continue
         for item in items:
             try:
                 start = int((item.get("CauseMetadata") or {}).get("StartLine") or 0)
-            except AttributeError, TypeError, ValueError:
+            except AttributeError, OverflowError, TypeError, ValueError:
                 continue
             if start > 0:
                 lines.setdefault(path, set()).add(start)
