@@ -20,4 +20,4 @@ Fichier compagnon de `run-autonome.md` (règle 8) : une décision par section, a
    - *Proposé : (a).* On pourra passer à un job plus tard, sans rien refaire.
 3. **Quelle version ?** Trivy 0.77.0, publiée le 2026-12-01 après la compromission de mars, avec sommes et signature Sigstore vérifiées. *Proposé : 0.77.0.*
 
-**Statut :** en attente d'Anaël. 13.3 (V8) ne démarre qu'après sa réponse. Elle réalignera d'abord ses critères sur l'option retenue, avec la date de la décision. Ni la release v0.3.0 ni les autres stories n'attendent cette décision.
+**Statut :** tranché par Anaël le 2026-12-21 dans la session : « 1 B ; 2 a ; 3 ok » (option B, terminal dans un nouveau scénario de la station 3, Trivy 0.77.0). Avant la réponse : 13.3 (V8) ne démarre qu'après sa réponse. Elle réalignera d'abord ses critères sur l'option retenue, avec la date de la décision. Ni la release v0.3.0 ni les autres stories n'attendent cette décision.
