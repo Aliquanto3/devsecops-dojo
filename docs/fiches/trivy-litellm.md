@@ -72,17 +72,32 @@ Considérez le pipeline comme compromis et renouvelez tous les secrets (recomman
 
 ## Exercice éclair (2 min)
 
-Dans une copie de `content/exercise/no_ai/.github/workflows/ci.yml`, qui utilise `actions/checkout@v4` et `astral-sh/setup-uv@v6`, remplacez chaque étiquette par le SHA de commit correspondant, avec la version en commentaire.
+Voici des lignes de départ non épinglées, telles qu'un pipeline les écrit souvent :
 
-Pour obtenir le SHA, utilisez par exemple `git ls-remote https://github.com/actions/checkout 'refs/tags/v4*'` (guillemets simples obligatoires sous PowerShell, doubles sous cmd). Pour une étiquette annotée, la sortie contient aussi une ligne terminée par `^{}` : c'est son SHA qu'il faut retenir, celui du commit.
+```yaml
+# GitHub Actions
+- uses: actions/checkout@v4
+- uses: astral-sh/setup-uv@v6
+```
+
+```yaml
+# GitLab CI
+image: python:3.14
+before_script:
+  - pip install uv
+```
+
+Réécrivez-les : chaque action par le SHA de commit correspondant, avec la version en commentaire ; l'image par son digest ; uv en version exacte.
+
+Pour obtenir le SHA, utilisez par exemple `git ls-remote https://github.com/actions/checkout 'refs/tags/v4*'` (guillemets simples obligatoires sous PowerShell, doubles sous cmd). Pour une étiquette annotée, la sortie contient aussi une ligne terminée par `^{}` : c'est son SHA qu'il faut retenir, celui du commit. Pour le digest de l'image, `docker buildx imagetools inspect python:3.14` affiche celui de l'index multi-architecture.
 
 Puis répondez à la question : « qui peut encore changer ce qui s'exécute dans ce pipeline ? »
 
 <details>
 <summary>Éléments de réponse</summary>
 
+- Corrigé : les gabarits d'exercice du dojo sont épinglés (`content/exercise/no_ai/.github/workflows/ci.yml` pour les actions et la version d'uv, `content/exercise/no_ai/.gitlab-ci.yml` pour l'image `python:3.14@sha256:…` et `pip install uv==<version>`). Comparez votre réécriture à ces fichiers.
 - Le contenu d'un SHA ne change pas, mais l'action peut télécharger d'autres choses au moment de l'exécution.
-- Il reste l'image `python:3.14` et le `pip install uv` sans version dans le `.gitlab-ci.yml` du même exercice.
 - Il reste le runner lui-même.
 
 </details>
