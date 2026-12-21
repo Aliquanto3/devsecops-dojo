@@ -96,6 +96,11 @@ jobs:
       - name: Poser gitleaks pour le test du hook pre-commit
         run: uv run python .github/scripts/provisionner_gitleaks.py "${{ runner.temp }}/wds-exercise"
 
+      # Story 13.3 : Trivy (archive officielle, somme lue dans tools.toml comme les installeurs)
+      # dans `<data>/tools/trivy/`, pour les tests qui lancent le vrai binaire.
+      - name: Poser Trivy pour les tests du vrai binaire
+        run: uv run python .github/scripts/provisionner_trivy.py "${{ runner.temp }}/wds-exercise"
+
       # AD-3 : git parle français quand une locale française existe. Sans elle, le test du
       # terminal en français est ignoré ; on la génère sous Linux pour qu'il tourne.
       - name: Locale française (git en français)
@@ -193,6 +198,8 @@ jobs:
           cat "$DEVSECOPS_DOJO_DATA_DIR/install.json"
           "$DEVSECOPS_DOJO_DATA_DIR/tools/bin/git" --version
           "$DEVSECOPS_DOJO_DATA_DIR/tools/gitleaks/gitleaks" version
+          "$DEVSECOPS_DOJO_DATA_DIR/tools/trivy/trivy" --version
+          grep -q '"trivy":' "$DEVSECOPS_DOJO_DATA_DIR/install.json"
           test -f "$DEVSECOPS_DOJO_DATA_DIR/app/pyproject.toml"
 
       # Story 7.1 : la chaîne fonctionne réseau coupé depuis le uv-cache préchargé (sous Linux,
@@ -238,6 +245,8 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           cat "$DEVSECOPS_DOJO_DATA_DIR/install.json"
           "$DEVSECOPS_DOJO_DATA_DIR/tools/gitleaks/gitleaks.exe" version
+          "$DEVSECOPS_DOJO_DATA_DIR/tools/trivy/trivy.exe" --version
+          grep -q '"trivy":' "$DEVSECOPS_DOJO_DATA_DIR/install.json"
           "$DEVSECOPS_DOJO_DATA_DIR/app/.venv/Scripts/python.exe" .github/scripts/verifier_hors_ligne.py
 
   # PR sans code : les tests qui lisent `_bmad-output/` (DESIGN.md de l'UX, versions de

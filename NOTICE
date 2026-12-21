@@ -3,3 +3,17 @@ Copyright 2026 Anaël Yahi
 https://github.com/Aliquanto3/devsecops-dojo
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Outils tiers téléchargés par l'installeur, non redistribués
+-----------------------------------------------------------
+
+DevSecOps Dojo ne contient ni ne redistribue les outils ci-dessous : l'installeur
+(install.ps1, install.sh) télécharge leur archive officielle sur le poste de l'apprenant,
+vérifie sa somme SHA-256 et la place dans le dossier tools/ des données de l'application.
+
+- Trivy (Aqua Security), https://github.com/aquasecurity/trivy
+  Licence Apache-2.0. Le fichier LICENSE de l'archive est gardé à côté du binaire.
+  Trivy embarque ses règles d'analyse de configuration, trivy-checks
+  (https://github.com/aquasecurity/trivy-checks), sous licence MIT.
+  Le dojo n'utilise aucune base de vulnérabilités de Trivy : aucune donnée de
+  vulnérabilité n'est téléchargée ni redistribuée.
