@@ -287,3 +287,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 10:47 · 10.4 · review · lancée (Opus, passe 1, avec le second avis et le risque rmtree sur le cache uv lié) · ffbc4fb
 - 2026-12-21 10:47 · 13.3 · CI · lot 1 vert sur les trois OS et les trois installeurs réels (run 50770474290) · 6c7dd56
 - 2026-12-21 10:47 · 13.3 · review · lancée sur le lot 1 (Opus, passe 1) · 6c7dd56
+- 2026-12-21 11:01 · 10.5 · décision · orchestrateur (technique, contrainte de temps : Anaël part à 15 h) : 10.5 lancée tout de suite sur une base provisoire main + 10.4 + 11.3 (branches en revue), rebasée sur main après leur fusion · —
+- 2026-12-21 11:01 · 10.5 · dev · lancé (dev-story Sonnet, wt-12-2, branche story/10-5-station-4) · —
