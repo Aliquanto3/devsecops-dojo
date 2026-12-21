@@ -398,6 +398,20 @@ class Promotion(_Model):
         return f"Promotion refusée par le GitHub simulé : {causes}."
 
 
+class Rollback(_Model):
+    """Rollback de la prod simulée vers la version servie avant l'actuelle, calculé par
+    `github_sim` (jamais écrit : il se déduit de l'historique, comme `Promotion`)."""
+
+    env: EnvName = "prod"
+    serving: str = ""
+    """Version que la prod simulée sert ; vide : aucune."""
+    target: str = ""
+    """Version précédente, cible du rollback ; vide : aucune."""
+    can_rollback: bool = False
+    reason_text: str = ""
+    """Pourquoi le rollback est refusé (vide si `can_rollback`)."""
+
+
 class GithubState(_Model):
     """Contenu de `github.json`."""
 

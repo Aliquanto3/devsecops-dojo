@@ -603,3 +603,204 @@ done({
     assert "merge-blocked" in out["gate"]  # la prod sert déjà la version : plus rien à promouvoir
     assert out["gateReasons"] == ["La prod simulée sert déjà v1.2.0."]
     assert out["problems"] == []
+
+
+# --- Story 10.4 : historique, « Rollback vers vX », confirmation en ligne ----------------------------
+
+
+@pytest.fixture(scope="module")
+def rollbacks(tmp_path_factory: pytest.TempPathFactory, git_path: Path) -> dict[str, dict]:
+    """Vues d'un espace aux versions v1.2.0 et v1.3.0 : la prod simulée sert v1.3.0 en échec
+    (`failing`), puis revient à v1.2.0 (`back`) ; staging a quatre entrées d'historique."""
+    from test_delivery_promote import _wheel
+    from test_delivery_rollback import BAD, GOOD, SECOND, live, serve
+
+    root = tmp_path_factory.mktemp("rollback")
+    settings = Settings(data_dir=root / "data")
+    prepared = prepare_workspace(
+        _loaded(TAGGED + SECOND), "no_ai", settings=settings, git_path=git_path
+    )
+    layout = prepared.layout
+    git = Git.for_workspace(git_path, layout.root, settings)
+    for tag in (GOOD, BAD):
+        github_sim.start_build(layout, github_sim.build_candidate(git, layout, tag))
+        github_sim.record_build(
+            layout, tag, "success", exit_code=0, wheel=_wheel(root / f"dist-{tag}", tag=tag)
+        )
+    live(layout)
+    serve(layout, GOOD, "staging")
+    serve(layout, BAD, "staging")  # quatre entrées à staging : trois visibles, puis « Voir tout »
+    failing = project(git, layout).views.model_dump(mode="json")
+    github_sim.rollback(layout, "prod")
+    github_sim.record_probe(layout, "prod", GOOD, "success", output="ok\n", duration_ms=400)
+    back = project(git, layout, failing).views.model_dump(mode="json")
+    return {"failing": failing, "back": back}
+
+
+def test_projection_de_l_annonce_du_rollback(rollbacks: dict) -> None:
+    assert "La prod simulée sert de nouveau v1.2.0." in rollbacks["back"]["announce_text"]
+
+
+@pytest.mark.slow
+def test_historique_trois_entrees_puis_voir_tout(tmp_path: Path, rollbacks: dict) -> None:
+    out = _js(
+        tmp_path,
+        rollbacks,
+        """
+load("failing");
+click(tab("delivery"));
+const lists = () => $$(".env-card").map((c) => [...c.querySelectorAll(".env-history-entry")].map((i) => i.textContent));
+const toggle = () => $('[data-action="toggle-history"]');
+const before = lists();
+const label = toggle().textContent;
+const expandedBefore = toggle().getAttribute("aria-expanded");
+click(toggle());
+const after = lists();
+const labelAfter = toggle().textContent;
+const expandedAfter = toggle().getAttribute("aria-expanded");
+click(toggle());
+done({
+  problems: store.state.problems,
+  before, after, label, labelAfter, expandedBefore, expandedAfter,
+  collapsed: lists()[0].length,
+  toggles: $$('[data-action="toggle-history"]').length,
+  names: $$(".env-history-list").map((l) => l.getAttribute("aria-label")),
+  focus: document.activeElement && document.activeElement.getAttribute("data-key"),
+});
+""",
+    )
+    assert out["problems"] == []
+    staging, prod = out["before"]
+    strip_time = lambda e: e.split(" UTC")[0].rsplit(" ", 1)[0]  # noqa: E731
+    # La plus récente en haut ; trois entrées visibles à staging (quatre au total).
+    assert [strip_time(e) for e in staging] == [
+        "v1.3.0 déployée",
+        "v1.2.0 déployée",
+        "v1.3.0 déployée",
+    ]
+    assert len(out["after"][0]) == 4 and out["collapsed"] == 3
+    assert [strip_time(e) for e in prod] == ["v1.3.0 promue", "v1.2.0 promue"]
+    assert out["toggles"] == 1  # la prod n'a que deux entrées : pas de « Voir tout »
+    assert out["label"] == "Voir tout l'historique" and out["labelAfter"] == "Réduire l'historique"
+    assert (out["expandedBefore"], out["expandedAfter"]) == ("false", "true")
+    assert out["names"] == ["Historique de Staging", "Historique de Prod simulée"]
+
+
+@pytest.mark.slow
+def test_le_bouton_de_rollback_nomme_sa_cible_et_la_confirmation_prend_le_focus(
+    tmp_path: Path, rollbacks: dict
+) -> None:
+    out = _js(
+        tmp_path,
+        rollbacks,
+        """
+load("failing");
+click(tab("delivery"));
+const button = () => $('[data-action="delivery-rollback"]');
+const info = {
+  label: button().textContent,
+  cls: button().className,
+  aria: button().getAttribute("aria-disabled"),
+  stagingHas: $('.env-card[data-env="staging"] [data-action="delivery-rollback"]') !== null,
+  confirmBefore: $(".rollback-confirm") === null,
+};
+click(button());
+const group = $(".rollback-confirm");
+const confirmed = {
+  role: group.getAttribute("role"),
+  question: document.getElementById(group.getAttribute("aria-labelledby")).textContent,
+  focusIsGroup: document.activeElement === group,
+  buttons: $$(".rollback-actions button").map((b) => [b.textContent, b.className]),
+  posts: posts.length,
+};
+// Échap l'annule et rend le focus au bouton.
+document.activeElement.dispatchEvent(makeEvent("keydown", { key: "Escape" }));
+const escaped = { gone: $(".rollback-confirm") === null, focusIsButton: document.activeElement === button(), posts: posts.length };
+// Annuler fait de même.
+click(button());
+click($('[data-action="rollback-cancel"]'));
+const cancelled = { gone: $(".rollback-confirm") === null, focusIsButton: document.activeElement === button(), posts: posts.length };
+// Confirmer envoie l'intention et referme la confirmation.
+click(button());
+click($('[data-action="rollback-confirm"]'));
+done({
+  info, confirmed, escaped, cancelled,
+  posted: posts.map((p) => [p.url, p.body]),
+  closed: $(".rollback-confirm") === null,
+  focusIsButton: document.activeElement === button(),
+  problems: store.state.problems,
+});
+""",
+    )
+    assert out["problems"] == []
+    assert out["info"] == {
+        "label": "Rollback vers v1.2.0",
+        "cls": "btn btn-danger",
+        "aria": None,
+        "stagingHas": False,
+        "confirmBefore": True,
+    }
+    confirmed = out["confirmed"]
+    assert confirmed["role"] == "group" and confirmed["focusIsGroup"] is True
+    assert confirmed["question"] == (
+        "Revenir à v1.2.0 en prod simulée ? v1.3.0 sera retirée de la prod ; "
+        "son artefact reste construit."
+    )
+    assert confirmed["buttons"] == [
+        ["Confirmer le rollback", "btn btn-danger"],
+        ["Annuler", "btn btn-secondary"],
+    ]
+    assert confirmed["posts"] == 0  # rien ne part avant la confirmation
+    assert out["escaped"] == {"gone": True, "focusIsButton": True, "posts": 0}
+    assert out["cancelled"] == {"gone": True, "focusIsButton": True, "posts": 0}
+    assert out["posted"] == [["/api/ws/w/delivery_rollback", {"env": "prod"}]]
+    assert out["closed"] is True and out["focusIsButton"] is True
+
+
+@pytest.mark.slow
+def test_apres_le_rollback_le_bouton_est_inactif_avec_sa_raison_et_v1_3_0_est_retiree(
+    tmp_path: Path, rollbacks: dict
+) -> None:
+    out = _js(
+        tmp_path,
+        rollbacks,
+        """
+load("back");
+click(tab("delivery"));
+const button = $('[data-action="delivery-rollback"]');
+const reason = document.getElementById(button.getAttribute("aria-describedby"));
+const info = {
+  label: button.textContent,
+  aria: button.getAttribute("aria-disabled"),
+  disabled: button.hasAttribute("disabled"),
+  reason: reason.textContent,
+  reasonClass: reason.className,
+  history: texts('.env-card[data-env="prod"] .env-history-entry'),
+  retired: texts(".env-history-retired"),
+  retiredClass: $(".env-history-entry.is-retired").className,
+};
+click(button);
+done({
+  info,
+  confirm: $(".rollback-confirm") === null,
+  alert: [$(".scenario-error").textContent, $(".scenario-error").getAttribute("role")],
+  posts: posts.length,
+  problems: store.state.problems,
+});
+""",
+    )
+    info = out["info"]
+    assert info["label"] == "Rollback" and info["aria"] == "true" and info["disabled"] is False
+    assert info["reason"] == (
+        "La prod simulée vient de revenir à v1.2.0. "
+        "Pour livrer de nouveau, promouvez une version corrigée depuis staging."
+    )
+    assert "rollback-reason" in info["reasonClass"]
+    words = [h.split(" UTC")[0].rsplit(" ", 1)[0].replace(" retirée", "") for h in info["history"]]
+    assert words == ["v1.2.0 rollback", "v1.3.0 promue", "v1.2.0 promue"]
+    assert info["retired"] == ["retirée"] and "retirée" in info["history"][1]
+    assert "is-retired" in info["retiredClass"]
+    # Le clic sur le bouton inactif ne lance rien : il annonce sa raison (role="alert").
+    assert out["confirm"] is True and out["posts"] == 0
+    assert out["alert"] == [info["reason"], "alert"]
+    assert out["problems"] == []

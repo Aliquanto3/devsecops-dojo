@@ -738,6 +738,69 @@
   font-weight: var(--font-weight-label);
 }
 
+/* Historique de l'env-card : filet ink-soft comme review-log, la plus récente en haut (10.4). */
+.env-history {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.env-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 var(--space-2);
+  list-style: none;
+  border-left: 2px solid var(--color-ink-soft);
+  font: var(--font-weight-body-sm) var(--font-size-body-sm) / var(--line-height-body-sm) var(--font-family-body-sm);
+}
+
+.env-history-tag {
+  font-family: var(--font-family-code);
+}
+
+.env-history-time,
+.env-history-retired {
+  color: var(--color-ink-soft);
+}
+
+/* Pied de la prod simulée : button-danger et rollback-confirm (en ligne, jamais modale). */
+.env-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.rollback-reason {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+.rollback-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-ink);
+  background: var(--color-danger-soft);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+}
+
+.rollback-question {
+  margin: 0;
+}
+
+.rollback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* promotion-gate : bloqué, la présentation de merge-blocked ; ouvert, success-soft. */
 .promotion-gate {
   display: flex;

@@ -276,6 +276,37 @@ class EnvProbe(_Model):
     a11y_name_text: str
 
 
+class EnvHistoryRow(_Model):
+    """Une version servie par un environnement, dans l'historique de l'`env-card` (10.4)."""
+
+    tag: str
+    action: Literal["deploy", "promote", "rollback"]
+    action_text: str
+    """« déployée », « promue », « rollback »."""
+    time_text: str = ""
+    """« 14:05 UTC » ; vide si l'heure n'est pas connue."""
+    retired: bool = False
+    retired_text: str = ""
+    """« retirée » quand la version a été quittée par un rollback."""
+    a11y_name_text: str
+
+
+class EnvRollback(_Model):
+    """Pied de l'`env-card` de la prod simulée : « Rollback vers v1.1.0 » (`button-danger`),
+    calculé par `github_sim.rollback_plan` : le front n'invente aucune règle (10.4)."""
+
+    target: str = ""
+    """Version cible ; vide quand le rollback n'a pas de cible à nommer."""
+    label_text: str
+    """« Rollback vers v1.1.0 » (« Rollback » sans cible)."""
+    can_rollback: bool = False
+    disabled_text: str = ""
+    """Pourquoi le bouton est inactif (« La prod simulée vient de revenir à v1.1.0. … »)."""
+    confirm_text: str = ""
+    """Question de `rollback-confirm` : « Revenir à v1.1.0 en prod simulée ? v1.2.0 sera
+    retirée de la prod ; son artefact reste construit. »."""
+
+
 class EnvCard(_Model):
     """`env-card` : un environnement simulé, sa version servie et sa dernière sonde."""
 
@@ -290,6 +321,11 @@ class EnvCard(_Model):
     """La version servie, ou « Aucune version servie »."""
     probe: EnvProbe | None = None
     """Sonde de la version servie ; `None` : pas encore de sonde."""
+    history: list[EnvHistoryRow] = []
+    """Versions servies, la plus récente d'abord (le front en montre trois, puis « Voir tout »)."""
+    rollback: EnvRollback | None = None
+    """Prod simulée seulement, une fois qu'elle sert une version : le bouton de rollback et sa
+    confirmation."""
     a11y_name_text: str
     designable: bool = True
     """Désignable à l'étape courante (`engine.designation.mark_views`)."""

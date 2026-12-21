@@ -23,6 +23,7 @@
     "llm/stash.A": "301578b9afa23596e8411f3b97114e62cf5f23fbc9552bec165ef839ca49de01",
     "llm/stash.B": "accc969cd7482cd3fb13a29c9188fe18e8f163ade8bdc243eb41a300be4580bb",
     "llm/test-casse.A": "da5216a3089a5d5b66ef2cecc02f772fb0d49ed45b6ffe34076c74ef997887ba",
+    "llm/version-defaillante.A": "b19a9bc66eb4fafcc3f8b4e59876707aca4d879d35f9148e0c83d0977e723ccf",
     "no_ai/add-commit.A": "e0ef907841f624e038cb9812fa438934b468c54598f65c084c6aae4d5693ee30",
     "no_ai/add-commit.B": "4056f1bbc2ea6d5c88eba21f64f84497bf1ec9433f330cc488dc57f9ed2e8316",
     "no_ai/bac-a-sable-libre.A": "45a4cd37a2617f1a374159521d5faaec9f38e4d0dc11d08bda44966cbaf20cf0",
@@ -45,7 +46,8 @@
     "no_ai/secret-dans-un-commit.A": "48af30bc29515b880f183e329c75f87ed0ba5a8e1d96dcc37cb16880417d4963",
     "no_ai/stash.A": "301578b9afa23596e8411f3b97114e62cf5f23fbc9552bec165ef839ca49de01",
     "no_ai/stash.B": "accc969cd7482cd3fb13a29c9188fe18e8f163ade8bdc243eb41a300be4580bb",
-    "no_ai/test-casse.A": "88c71cdb15491fe7a14b85df2307837bf32049c3b2e95bf5db4aafa88c9e0139"
+    "no_ai/test-casse.A": "88c71cdb15491fe7a14b85df2307837bf32049c3b2e95bf5db4aafa88c9e0139",
+    "no_ai/version-defaillante.A": "073f71943986b3d41ea3944c82db121a9a24410722dd832c29a8d4c64e348868"
   },
   "schema_version": 1
 }
