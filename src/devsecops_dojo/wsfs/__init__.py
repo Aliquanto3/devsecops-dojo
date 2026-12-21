@@ -277,6 +277,19 @@ def make_dirs(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
 
 
+def link_dir(target: Path, link: Path) -> None:
+    """Lie le dossier `link` vers le dossier `target` : jonction sous Windows (sans droit
+    particulier), lien symbolique ailleurs. Sans effet si `link` existe déjà."""
+    if link.exists() or link.is_symlink():
+        return
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 def iter_files(root: Path) -> list[str]:
     """Fichiers réguliers sous `root`, en chemins posix relatifs triés (dossier absent : [])."""
     if not root.is_dir():

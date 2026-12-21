@@ -47,8 +47,10 @@ STATION_ORDER: tuple[str, ...] = (
     # Station 3, parcours LLM (story 8.6)
     "cle-api-en-dur",
     "donnees-vers-le-cloud",
+    # Station 4 · Livraison (story 10.4)
+    "version-defaillante",
 )
-"""Ordre conseillé des scénarios de station, par `scenario_id` (station 1, puis 2, puis 3). Un
+"""Ordre conseillé des scénarios de station, par `scenario_id` (station 1 à 4). Un
 identifiant pas encore livré est absent du catalogue."""
 
 

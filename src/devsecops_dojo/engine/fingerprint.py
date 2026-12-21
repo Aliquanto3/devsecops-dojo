@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import tempfile
 from pathlib import Path
 
@@ -91,19 +90,10 @@ def share_uv_cache(source: Path, data_dir: Path) -> None:
     if not source.is_dir():
         return
     cache = data_dir / "uv-cache"
-    cache.mkdir(parents=True, exist_ok=True)
+    wsfs.make_dirs(cache)
     for entry in source.iterdir():
-        if not entry.is_dir() or entry.name == "interpreter-v4":
-            continue
-        link = cache / entry.name
-        if link.exists() or link.is_symlink():
-            continue
-        if os.name == "nt":
-            import _winapi
-
-            _winapi.CreateJunction(str(entry), str(link))
-        else:
-            link.symlink_to(entry, target_is_directory=True)
+        if entry.is_dir() and entry.name != "interpreter-v4":
+            wsfs.link_dir(entry, cache / entry.name)
 
 
 def compute_references(

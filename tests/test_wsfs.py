@@ -114,3 +114,17 @@ def test_element_id_aller_retour() -> None:
         element_id("inconnu", "x")
     with pytest.raises(ValueError):
         parse_element_id("commit")
+
+
+def test_link_dir_lie_un_dossier_et_reste_idempotent(tmp_path: Path) -> None:
+    target = tmp_path / "source"
+    target.mkdir()
+    (target / "f.txt").write_text("a", encoding="utf-8")
+    link = tmp_path / "lien"
+    wsfs.link_dir(target, link)
+    assert (link / "f.txt").read_text(encoding="utf-8") == "a"
+    wsfs.link_dir(target, link)  # déjà là : sans effet, sans erreur
+    assert (link / "f.txt").read_text(encoding="utf-8") == "a"
+    # Supprimer le lien ne touche pas la cible.
+    wsfs.remove_tree(link)
+    assert (target / "f.txt").exists()

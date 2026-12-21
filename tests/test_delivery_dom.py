@@ -673,7 +673,11 @@ done({
     staging, prod = out["before"]
     strip_time = lambda e: e.split(" UTC")[0].rsplit(" ", 1)[0]  # noqa: E731
     # La plus récente en haut ; trois entrées visibles à staging (quatre au total).
-    assert [strip_time(e) for e in staging] == ["v1.3.0 déployée", "v1.2.0 déployée", "v1.3.0 déployée"]
+    assert [strip_time(e) for e in staging] == [
+        "v1.3.0 déployée",
+        "v1.2.0 déployée",
+        "v1.3.0 déployée",
+    ]
     assert len(out["after"][0]) == 4 and out["collapsed"] == 3
     assert [strip_time(e) for e in prod] == ["v1.3.0 promue", "v1.2.0 promue"]
     assert out["toggles"] == 1  # la prod n'a que deux entrées : pas de « Voir tout »
