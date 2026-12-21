@@ -277,3 +277,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 10:14 · 13.3 · second-avis · lancé sur le lot 1 (Haiku) · a4aed47
 - 2026-12-21 10:18 · 13.3 · second-avis · lot 1 : 0 high, 1 medium (câblage réel de la somme fausse non testé, seule la fonction isolée l'est), 5 low (binaire déjà présent exécuté avant la somme, ancien binaire laissé après un échec de mise à jour, download qui arrête install.sh, tar BSD non exercé, FileNotFoundError sans uv) · a4aed47
 - 2026-12-21 10:19 · 10.5 · décision · fiche écrite (scénario promotion-sans-approbation, station 4 livrée dans chain.yaml, onglet Livraison par défaut, traçabilité vers tag et approbation) ; lancement après la fusion de V4 (catalogue et empreintes) · —
+- 2026-12-21 10:29 · 13.3 · CI · rouge (run 50767511197) : étape « Chaîne hors ligne » des trois installeurs réels (AssertionError), test_install_sh sous macOS (nom d'archive Linux attendu) ; renvoyé à dev-story 13.3 · a4aed47
+- 2026-12-21 10:29 · 13.1 · CI · verte sur les trois OS sur la pile 9 (run 50766389447) · 5817a7e
+- 2026-12-21 10:29 · 13.1 · fusion · pile 9 fusionnée dans main (merge --no-ff, main n'avait avancé que de fichiers d'état) ; main vérifié (story dans origin/main, digest présent dans les gabarits) ; 13.1 entre dans v0.3.0 · 29795f8
+- 2026-12-21 10:29 · 10.4 · CI · rouge (run 50766885244) : test_link_dir sous Linux et macOS, empreintes version-defaillante sans DEVSECOPS_DOJO_EXERCISE_DATA dans l'étape autocrlf sous Windows ; renvoyé à dev-story 10.4 · 6d3d7de

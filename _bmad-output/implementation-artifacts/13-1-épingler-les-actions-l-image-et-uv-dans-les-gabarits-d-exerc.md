@@ -2,7 +2,7 @@
 story: "13.1"
 key: 13-1-épingler-les-actions-l-image-et-uv-dans-les-gabarits-d-exerc
 title: Épingler les actions, l'image et uv dans les gabarits d'exercice
-status: in-progress
+status: done
 branch: story/13-1-epinglage-gabarits
 ad: [AD-7, AD-10, AD-18]
 ---
