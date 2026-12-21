@@ -304,3 +304,8 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 11:26 · 13.3 · fusion · pile 10 (lot 1) fusionnée dans main après CI verte (run 50776187414) ; arbre de main = pile hors _bmad-output · 590f74a
 - 2026-12-21 11:26 · 10.4 + 11.3 · pile · main (lot 1 de 13.3) fusionné dans integ/pile-11 sans conflit (ci.yml fusionné seul), 143 tests ciblés verts ; ancienne CI annulée, nouvelle lancée (run 50779993976) · e32f279
 - 2026-12-21 11:26 · 10.5 · second-avis · 3 medium (étape du tag jugée sans push ; refus « 0 sur 1 » jugé par aucune étape ; jugement du tag non couvert en E2E), 4 low ; revue Opus lancée, rebase sur integ/pile-11 · 0909fff
+- 2026-12-21 11:30 · 13.3 · dev · lot 2 fini (scénario conteneur-en-root, argv imposé et environnement nettoyé, allowlist avec refus, barrière container-config, AD-22 et AD-4, terme iac ; 875 ciblés + 30 de test_trivy_offline dont vrai Trivy : 0 connexion, témoin télémétrie, {DS-0002}) ; écart : prepare_environment ne lance plus uv sync pour gitleaks et trivy · 69d4c8b
+- 2026-12-21 11:30 · 13.3 · second-avis · lot 2 lancé (Haiku, commit 69d4c8b seul) · 69d4c8b
+- 2026-12-21 11:33 · 13.3 · second-avis · lot 2 : 0 high, 0 medium, 5 low + 1 signalement (hors ligne sous Windows garanti par drapeaux et env seulement) ; liste blanche sans contournement trouvé ; revue Opus lancée, rebase sur integ/pile-11 · 69d4c8b
+- 2026-12-21 11:44 · 10.4 + 11.3 · CI · pile 11 verte sur les trois OS et les trois installeurs réels (run 50779993976), empreintes entretien-rssi comprises sous unshare -n · e32f279
+- 2026-12-21 11:44 · 10.4 + 11.3 · fusion · pile 11 fusionnée dans main ; arbre de main = pile hors _bmad-output · —

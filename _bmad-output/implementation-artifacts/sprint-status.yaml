@@ -130,14 +130,14 @@ development_status:
   10-1-poser-un-tag-semver-annoté: done
   10-2-construire-la-version-taguée: done
   10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio: done
-  10-4-revenir-à-la-version-précédente-par-un-rollback: review
+  10-4-revenir-à-la-version-précédente-par-un-rollback: done
   10-5-les-scénarios-de-la-station-4-livraison-dans-les-deux-parcou: in-progress
   epic-10-retrospective: optional
 
   epic-11: in-progress
   11-1-décrire-les-barrières-leurs-risques-et-leurs-correspondances: done
   11-2-répondre-à-une-question-du-rssi-avec-une-réponse-et-une-preu: done
-  11-3-passer-l-entretien-rssi: in-progress
+  11-3-passer-l-entretien-rssi: done
   11-4-exporter-la-fiche-barrière-risque-preuve: done
   11-5-publier-la-release-v0-3-0: in-progress
   epic-11-retrospective: optional
