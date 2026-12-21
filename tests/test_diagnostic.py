@@ -10,6 +10,7 @@ import pytest
 from devsecops_dojo import diagnostic, gitio, procs, toolrun
 from devsecops_dojo.config import Settings, read_proxy_environment
 from devsecops_dojo.diagnostic import check_proxy, load_texts, mask_proxy
+from devsecops_dojo.registry import load_registry
 
 GIT = shutil.which("git")
 
@@ -145,6 +146,7 @@ def test_diagnostic_reel_emet_chaque_resultat(tmp_path: Path) -> None:
 
 CHAIN = (
     "gitleaks",
+    "trivy",
     "ruff",
     "pytest",
     "pytest-cov",
@@ -183,3 +185,42 @@ def test_ecart_avec_uv_lock_environnement_abime(
     assert ruff.status_text == "Environnement abîmé" and ruff.blocking
     assert "uv sync" in ruff.what_to_do_text
     assert ruff.unavailable_scenarios == ["station-1-ruff"]
+
+
+# --- Story 13.3 : Trivy, sa version et la date de ses règles embarquées ------------------
+
+
+def _trivy_check(state: toolrun.State, texts: dict) -> diagnostic.DiagnosticCheck:
+    tool = load_registry(settings=Settings()).get("trivy")
+    if state == "ok":
+        status = toolrun.ToolStatus("trivy", "ok", "0.77.0", Path("trivy"), "provisioned")
+    else:
+        status = toolrun.ToolStatus("trivy", state, reason="trivy n'est pas installé")
+    return diagnostic._tool_check(tool, status, texts)
+
+
+def test_trivy_pret_affiche_ses_regles_embarquees(texts: dict) -> None:
+    check = _trivy_check("ok", texts)
+    assert check.label_text == "Trivy"
+    assert check.detail_text == (
+        "Trivy 0.77.0 (installé par l'application). Règles embarquées : trivy-checks 2.3.1 "
+        "(commit 671ed08f, 2026-11-30), Trivy 0.77.0."
+    )
+    assert check.required_version == "≥ 0.77.0" and check.milestone == "station-3"
+
+
+def test_trivy_absent_dit_de_relancer_l_installeur(texts: dict) -> None:
+    check = _trivy_check("missing", texts)
+    assert (check.status, check.blocking) == ("missing", True)
+    assert "Relancez l'installeur" in check.what_to_do_text
+    assert "uv sync" not in check.what_to_do_text  # pas le texte des paquets Python
+    assert "règles embarquées" not in check.detail_text.lower()
+    old = _trivy_check("too_old", texts)
+    assert "version de Trivy attendue" in old.what_to_do_text
+
+
+def test_outil_sans_regles_embarquees_inchange(texts: dict) -> None:
+    tool = load_registry(settings=Settings()).get("gitleaks")
+    status = toolrun.ToolStatus("gitleaks", "ok", "8.30.1", Path("g"), "provisioned")
+    detail = diagnostic._tool_check(tool, status, texts).detail_text
+    assert detail == "gitleaks 8.30.1 (installé par l'application)."

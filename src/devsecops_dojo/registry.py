@@ -17,6 +17,9 @@ from devsecops_dojo.config import Settings, get_settings
 
 Resolution = Literal["host-or-provisioned", "host", "provisioned", "uv-lock"]
 Family = Literal["windows", "posix"]
+# Plateformes des archives d'un outil provisionné (`<os>_<arch>`, valeurs d'install.sh).
+Platform = Literal["windows_x64", "macos_x64", "macos_arm64", "linux_x64", "linux_arm64"]
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class Tool(BaseModel):
@@ -35,6 +38,10 @@ class Tool(BaseModel):
     version_regex: str = r"(\d+(?:\.\d+)+)"
     network: bool
     network_switch: str = ""
+    sha256: dict[Platform, str] = Field(default_factory=dict)
+    """Sommes SHA-256 des archives, lues par les installeurs (AD-15) ; vide si non provisionné."""
+    bundled_rules: str = ""
+    """Règles embarquées dans le binaire (version et date), affichées par le diagnostic."""
 
     @model_validator(mode="after")
     def _coherent(self) -> Tool:
@@ -44,6 +51,9 @@ class Tool(BaseModel):
             raise ValueError(f"{self.id} : `paths` est requis pour une résolution dans tools/")
         if self.network and not self.network_switch:
             raise ValueError(f"{self.id} : un outil qui sort déclare le réglage qui le coupe")
+        for platform, digest in self.sha256.items():
+            if not _SHA256.match(digest):
+                raise ValueError(f"{self.id} : somme SHA-256 invalide pour {platform}")
         try:
             re.compile(self.version_regex)
         except re.error as exc:

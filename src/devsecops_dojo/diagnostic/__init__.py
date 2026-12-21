@@ -70,6 +70,11 @@ def _tool_check(
         detail = texts["tool_detail"]["ok"].format(
             label=label, version=status.version, source_text=source_text
         )
+        if tool.bundled_rules:
+            # Règles figées dans le binaire : leur version et leur date (story 13.3).
+            detail += " " + texts["tool_detail"]["bundled_rules"].format(
+                rules=tool.bundled_rules, label=label, version=status.version
+            )
         todo = ""
     else:
         detail = texts["tool_detail"]["problem"].format(label=label, reason=status.reason)

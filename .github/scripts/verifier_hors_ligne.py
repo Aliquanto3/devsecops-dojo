@@ -39,6 +39,10 @@ def main() -> int:
     gitleaks = toolrun.resolve("gitleaks", settings)
     print(f"gitleaks : {gitleaks.state} {gitleaks.version} ({gitleaks.path})")
     assert gitleaks.ok and gitleaks.source == "provisioned", gitleaks.reason
+    # Story 13.3 : Trivy provisionné par l'installeur, sa sonde `--version` répond hors ligne.
+    trivy = toolrun.resolve("trivy", settings)
+    print(f"trivy : {trivy.state} {trivy.version} ({trivy.path})")
+    assert trivy.ok and trivy.source == "provisioned", trivy.reason
     for argv in (["ruff", "check", "."], ["pytest", "-q"]):
         ran = toolrun.run_tool(
             argv[0], argv[1:], cwd=repo, settings=settings, venv=venv, timeout=300
@@ -47,9 +51,12 @@ def main() -> int:
         assert ran.ok, f"{argv[0]} a échoué"
     # Diagnostic de l'application installée : outils de la chaîne prêts (uv sync, groupe chain).
     checks = {c.check_id: c for c in run_diagnostic(settings, environ={})}
-    for tool_id in (*CHAIN, "pre-commit", "gitleaks"):
+    for tool_id in (*CHAIN, "pre-commit", "gitleaks", "trivy"):
         check = checks[f"tool.{tool_id}"]
         assert check.status == "ok", f"{tool_id} : {check.detail_text}"
+    # La ligne de Trivy cite ses règles embarquées et leur date (tools.toml, bundled_rules).
+    print(checks["tool.trivy"].detail_text)
+    assert "règles embarquées" in checks["tool.trivy"].detail_text
     shutil.rmtree(workspace, ignore_errors=True)
     print("Chaîne hors ligne vérifiée.")
     return 0

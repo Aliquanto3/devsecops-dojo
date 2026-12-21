@@ -428,3 +428,108 @@ def test_somme_lue_dans_le_fichier_de_la_release(tmp_path: Path) -> None:
     assert _lib(f"Get-ExpectedChecksum '{sums}' 'a.zip'", tmp_path) == "abc123"
     assert _lib(f"Get-ExpectedChecksum '{sums}' 'b.zip'", tmp_path) == "def456"
     assert _lib(f"[string](Get-ExpectedChecksum '{sums}' 'c.zip')", tmp_path) == ""
+
+
+# --- Story 13.3 (lot 1) : Trivy épinglé par la somme de tools.toml (AD-15, AD-16) ----------
+
+TRIVY = load_registry(ROOT / "tools.toml").get("trivy")
+TRIVY_ARCHIVE = "trivy_0.77.0_windows-64bit.zip"
+TRIVY_URL = f"https://github.com/aquasecurity/trivy/releases/download/v0.77.0/{TRIVY_ARCHIVE}"
+
+
+def test_sommes_de_trivy_lues_comme_python(tmp_path: Path) -> None:
+    # D2 : sous-table `[tool.sha256]` et clés à chiffres (`linux_arm64`) lues par le lecteur.
+    keys = sorted(TRIVY.sha256)
+    assert len(keys) == 5
+    reads = "; ".join(f"$t['sha256_{key}']" for key in keys)
+    out = _lib(
+        f"$t = (Read-ToolsRegistry '{ROOT / 'tools.toml'}')['trivy']; {reads}; "
+        "$t['bundled_rules']; $t['version_regex']; Get-ProvisionedVersion $t",
+        tmp_path,
+    ).splitlines()
+    assert out[: len(keys)] == [TRIVY.sha256[key] for key in keys]
+    assert out[len(keys) :] == [TRIVY.bundled_rules, TRIVY.version_regex, "0.77.0"]
+
+
+def test_comparaison_de_somme_sur_un_vrai_fichier(tmp_path: Path) -> None:
+    sample = tmp_path / "archive.zip"
+    sample.write_bytes(b"trivy")
+    good = hashlib.sha256(b"trivy").hexdigest()
+    cases = {good: "True", good.upper(): "True", "0" * 64: "False", "": "False", "abc": "False"}
+    for expected, result in cases.items():
+        assert _lib(f"Test-Sha256 '{sample}' '{expected}'", tmp_path) == result, expected
+    # Windows ARM64 : l'archive x64, comme gitleaks (Trivy ne publie pas d'archive ARM64).
+    assert _lib("Get-TrivyArchiveName '0.77.0'", tmp_path) == TRIVY_ARCHIVE
+
+
+@pytest.mark.slow
+def test_trivy_verifie_par_la_somme_de_tools_toml_et_relance(tmp_path: Path) -> None:
+    out = _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT="2.43.0")
+    assert out.returncode == 0, out.stdout + out.stderr
+    log = _log(tmp_path)
+    assert f"download {TRIVY_URL}" in log
+    verify = log.index(f"trivy-verify {TRIVY_ARCHIVE} {TRIVY.sha256['windows_x64']}")
+    assert log.index(f"trivy-extract {TRIVY_ARCHIVE}") > verify
+    assert not any("trivy" in line and "checksums" in line for line in log)
+    assert (tmp_path / "tools" / "trivy" / "trivy.exe").exists()
+    assert (tmp_path / "tools" / "trivy" / "LICENSE").exists()
+    assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))
+    assert json.loads((tmp_path / "install.json").read_text("utf-8"))["versions"]["trivy"] == (
+        "0.77.0"
+    )
+    assert "Avertissement" not in out.stdout
+    # Relancé : Trivy déjà à la bonne version, aucun second téléchargement.
+    out = _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT="2.43.0")
+    assert out.returncode == 0 and "Trivy 0.77.0 déjà présent." in out.stdout
+    log = _log(tmp_path)
+    assert sum(line == f"download {TRIVY_URL}" for line in log) == 1
+    assert sum(line.startswith("trivy-extract") for line in log) == 1
+
+
+@pytest.mark.parametrize(
+    ("failure", "cause"),
+    [
+        (
+            "trivy-checksum",
+            f"la somme SHA-256 de « {TRIVY_ARCHIVE} » ne correspond pas à celle de tools.toml",
+        ),
+        ("trivy-download", f"Le téléchargement de {TRIVY_ARCHIVE} a échoué"),
+    ],
+)
+def test_echec_de_trivy_installation_terminee_sans_lui(
+    tmp_path: Path, failure: str, cause: str
+) -> None:
+    # Décision du 2026-12-21 : un échec de Trivy n'arrête pas l'installation (gitleaks, si).
+    env = {"DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT": "2.43.0"}
+    out = _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=failure, **env)
+    assert out.returncode == 0, out.stdout + out.stderr
+    warning = f"Avertissement : Trivy n'est pas installé : {cause}"
+    # Affiché à l'étape, puis rappelé après « Installation terminée ».
+    assert out.stdout.count(warning) == 2
+    assert out.stdout.index("Installation terminée") < out.stdout.rindex(warning)
+    assert "station 3" in out.stdout and "Relancez la même commande" in out.stdout
+    assert not (tmp_path / "tools" / "trivy").exists()
+    assert not (tmp_path / "tools" / "trivy.new").exists()
+    assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))
+    versions = json.loads((tmp_path / "install.json").read_text("utf-8"))["versions"]
+    assert "trivy" not in versions and versions["gitleaks"] == "8.30.1"
+    # Relance sans échec : Trivy est installé.
+    assert _install(tmp_path, **env).returncode == 0
+    assert (tmp_path / "tools" / "trivy" / "trivy.exe").exists()
+    versions = json.loads((tmp_path / "install.json").read_text("utf-8"))["versions"]
+    assert versions["trivy"] == "0.77.0"
+
+
+def test_trivy_sans_somme_dans_tools_toml_n_est_pas_telecharge(tmp_path: Path) -> None:
+    registry = tmp_path / "tools.toml"
+    text = (ROOT / "tools.toml").read_text("utf-8")
+    line = f'windows_x64 = "{TRIVY.sha256["windows_x64"]}"\n'
+    registry.write_text(text.replace(line, ""), "utf-8")
+    data = tmp_path / "d"
+    out = _lib(
+        f"$script:Simulate = $true; $t = (Read-ToolsRegistry '{registry}')['trivy']; "
+        f"$v = Install-Trivy '{data}' $t; \"[$v]\"",
+        tmp_path,
+    )
+    assert out.endswith("[]") and "ne donne pas de somme SHA-256 valide" in out
+    assert not (data / "tools" / "trivy").exists()

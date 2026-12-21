@@ -27,6 +27,17 @@ tools:
         contrôle et le place dans le dossier tools/. Seule la station 1 en a besoin.
       too_old: >-
         Relancez l'installeur de DevSecOps Dojo pour obtenir la version de gitleaks attendue.
+  trivy:
+    label: "Trivy"
+    todo:
+      missing: >-
+        Relancez l'installeur de DevSecOps Dojo : il télécharge Trivy, vérifie sa somme de
+        contrôle (celle du registre de l'application) et le place dans le dossier tools/. Seul
+        le scénario Trivy de la station 3 en a besoin. Derrière un proxy, réglez `HTTPS_PROXY`
+        avant de relancer.
+      too_old: >-
+        Relancez l'installeur de DevSecOps Dojo pour obtenir la version de Trivy attendue : ses
+        règles embarquées en dépendent.
   _python_package:
     todo:
       missing: "Lancez `uv sync` pour installer les outils de la chaîne."
@@ -43,6 +54,8 @@ statuses:
 tool_detail:
   ok: "{label} {version} ({source_text})."
   problem: "{label} : {reason}."
+  # Outil qui embarque ses règles (tools.toml, bundled_rules) : ajouté à la ligne « ok ».
+  bundled_rules: "Règles embarquées : {rules}, {label} {version}."
 sources:
   host: "outil de votre poste"
   provisioned: "installé par l'application"
