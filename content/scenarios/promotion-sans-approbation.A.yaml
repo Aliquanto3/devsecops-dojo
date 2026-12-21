@@ -89,43 +89,46 @@ steps:
     title_text: Étiqueter la version 1.2.0
     instruction_text: >-
       Le dernier commit de `main`, « Version 1.2.0 », a passé la version du projet à 1.2.0.
-      Posez dessus le tag annoté `v1.2.0` (`git tag -a v1.2.0 -m "Version 1.2.0"`), puis
-      envoyez-le sur `origin` (`git push origin v1.2.0`). Dans l'onglet « Livraison », la
-      ligne `v1.2.0` s'ajoute.
+      Posez dessus le tag annoté `v1.2.0` (`git tag -a v1.2.0 -m "Version 1.2.0"`) : le tag à
+      encoche apparaît dans le graphe.
     explanation_text: >-
       Le tag annoté fixe le numéro de version sur un commit précis : c'est lui qui dira, plus
-      tard, quel code tourne en production. Tant qu'il n'est pas poussé, le GitHub simulé ne le
-      connaît pas et ne peut rien construire. Une version publiée ne se réécrit pas : un tag
-      déjà sur `origin` ne se déplace plus.
+      tard, quel code tourne en production. Pour l'instant, il n'existe que sur votre poste.
     expect:
       tags:
         - name: v1.2.0
           annotated: true
     hints:
-      lead_text: >-
-        Un tag annoté se pose avec `git tag -a`, un message avec `-m` ; il se pousse comme une
-        branche, par son nom.
-      partial_text: git tag -a v___ -m "Version ___", puis git push origin v___
-      solution_text: git tag -a v1.2.0 -m "Version 1.2.0", puis git push origin v1.2.0
+      lead_text: Un tag annoté se pose avec `git tag -a`, son message avec `-m`.
+      partial_text: git tag -a v___ -m "Version ___"
+      solution_text: git tag -a v1.2.0 -m "Version 1.2.0"
 
   - step_id: construire_la_version
     type: delivery_state
-    title_text: Construire la version taguée
+    title_text: Publier et construire la version taguée
     instruction_text: >-
-      Dans l'onglet « Livraison » de la vue « Distant + PR », cliquez « Construire la version
-      taguée » sur la ligne `v1.2.0`. Attendez quelques secondes : l'artefact
+      Envoyez le tag sur `origin` (`git push origin v1.2.0`) : dans l'onglet « Livraison » de la
+      vue « Distant + PR », la ligne `v1.2.0` s'ajoute. Cliquez « Construire la version taguée »
+      sur cette ligne. Attendez quelques secondes : l'artefact
       `inventory-1.2.0-py3-none-any.whl` apparaît avec son tag et son commit.
     explanation_text: >-
-      Le build part du commit du tag, pas de votre poste : la roue porte le numéro de la version
-      et s'obtient de la même façon à chaque fois. C'est cet artefact, et lui seul, qui sera
-      déployé puis promu.
+      Tant que le tag n'est pas poussé, le GitHub simulé ne le connaît pas et ne peut rien
+      construire ; une fois sur `origin`, il ne se déplace plus : une version publiée ne se
+      réécrit pas. Le build part du commit du tag, pas de votre poste : la roue porte le numéro
+      de la version et s'obtient de la même façon à chaque fois. C'est cet artefact, et lui
+      seul, qui sera déployé puis promu.
     tag: v1.2.0
     built: success
     hints:
-      lead_text: Le bouton est sur la ligne de la version, dans l'onglet « Livraison ».
-      partial_text: "Onglet « Livraison » : ligne v___, bouton « Construire la version taguée »"
+      lead_text: >-
+        Un tag se pousse comme une branche, par son nom ; le bouton est ensuite sur la ligne de
+        la version, dans l'onglet « Livraison ».
+      partial_text: >-
+        git push origin v___, puis onglet « Livraison » : ligne v___, bouton « Construire la
+        version taguée »
       solution_text: >-
-        Onglet « Livraison » : ligne `v1.2.0`, bouton « Construire la version taguée ».
+        git push origin v1.2.0, puis onglet « Livraison » : ligne `v1.2.0`, bouton « Construire
+        la version taguée ».
 
   - step_id: deployer_en_staging
     type: delivery_state

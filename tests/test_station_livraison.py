@@ -32,9 +32,10 @@ from devsecops_dojo.engine import (
 from devsecops_dojo.engine.fingerprint import load_references, reference_key, share_uv_cache
 from devsecops_dojo.gitio import Git
 from devsecops_dojo.progress.facts import ProgressStore
+from devsecops_dojo.projections.state import read_repo_state
 from devsecops_dojo.scenarios import PERSONAS, load_scenario
 from devsecops_dojo.scenarios.order import STATION_ORDER
-from devsecops_dojo.scenarios.steps import delivery_state
+from devsecops_dojo.scenarios.steps import delivery_state, repo_state
 from devsecops_dojo.scenarios.steps._base import StepContext
 from devsecops_dojo.web.catalogue import chain_body
 from devsecops_dojo.web.glossary import (
@@ -185,7 +186,10 @@ def test_de_bout_en_bout_flow_6_promotion_refusee_puis_approuvee(
         for who in ("AUTHOR", "COMMITTER")
         for what, value in (("NAME", "Camille"), ("EMAIL", "camille@exemple.test"))
     }
+    tag_step = StepContext(step=steps["tagger_la_version"], layout=layout)
+    assert repo_state.check(read_repo_state(git, layout.repo), tag_step).status != "passed"
     git.internal("tag", "-a", "-m", "Version 1.2.0", "v1.2.0", cwd=layout.repo, extra_env=env)
+    assert repo_state.check(read_repo_state(git, layout.repo), tag_step).status == "passed"
     assert git.run("push", "origin", "v1.2.0", cwd=layout.repo).ok
     manager = _manager(settings, git_path)
     events: list = []
@@ -296,6 +300,19 @@ done(r);
     assert out["delivery"] is True and out["refs"] is False
     assert out["afterChoice"] == [["pr", "true"], ["delivery", "false"]]
     assert out["afterRedraw"] == [["pr", "true"], ["delivery", "false"]]
+
+
+def test_la_station_de_livraison_est_la_meme_cote_serveur_et_cote_navigateur(monkeypatch) -> None:
+    from devsecops_dojo import toolrun
+
+    monkeypatch.setattr(toolrun, "resolve", _resolve_without("aucun"))
+    js = CONTENT.parent / "src" / "devsecops_dojo" / "web" / "static" / "js" / "remote.js"
+    remote_js = js.read_text(encoding="utf-8")
+    assert f"const DELIVERY_STATION = {DELIVERY_STATION};" in remote_js
+    chain = chain_body(DELIVERY_STATION)
+    assert chain is not None
+    station = {s["number"]: s for s in chain["stations"]}[DELIVERY_STATION]
+    assert station["name"] == "Livraison"
 
 
 @pytest.mark.skipif(NODE is None, reason="Node absent : comportement JS non exécuté")
