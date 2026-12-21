@@ -60,3 +60,14 @@ Non vérifié : E2E slow, `contracts/migrations.py`/`check_registry`, import `en
 - `/api/open` ouvre le scénario avant v0.3 par appel direct ; vérifications navigateur à faire.
 
 ## Revue
+
+### Passe 1 (2026-12-21, SHA revu 52e678f après rebase ; Opus)
+
+CI : sur be1e17b (run 50764793704), Windows, macOS et installeurs verts ; Ubuntu rouge à l'étape « unshare -n » sur `test_empreinte_de_reference[llm|no_ai/entretien-rssi.A]` (build de v1.0.0 sans cache uv), cause portée par `share_uv_cache` de 10.4, qui couvre ce setup d'après la lecture du code : à confirmer sur la CI de la pile 10.4 + 11.3.
+
+- **Important**, medium (second avis 1), corrigé dans be1e17b : `gitleaks dir .` au terminal reçoit désormais `--ignore-gitleaks-allow --config {ci_config}/gitleaks.toml` comme le job du pipeline (`terminal/tools.forced_args`) ; test `test_gitleaks_au_terminal_garde_les_regles_du_check`.
+- Low (second avis 2), corrigé : le lint exige l'outil d'une étape `tool_run` dans `tools` (`test_tool_run_exige_l_outil_dans_tools`).
+- Low 3, 4, 5 rejetés (pas de restauration intermédiaire ; une seule PR dans le scénario ; rendu DOM déjà testé).
+- Points non vérifiés du second avis vérifiés sans défaut (faux outils à la frontière externe, clé additive de `run.json`, AD-1, `gitleaks dir`, formats d'`element_id`).
+- Reports acceptés : pas de question `review`/`protection`/`delivery-approval` (7 questions sur 7 barrières suffisent) ; `/api/open` ouvert avant v0.3 (local, sans enjeu).
+
