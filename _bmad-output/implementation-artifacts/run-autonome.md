@@ -237,3 +237,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:35 · 11.3 · dev · fini (scénario entretien-rssi : setup tag v1.0.0 + build + approbation, préparation push/PR/gitleaks au terminal, 7 rssi_question sur 7 barrières distinctes, « Ouvrir la fiche » ; alias dynamiques @check:, @check-output:, @output: ; étape tool_run ; gitleaks au terminal ; section « Savoir en parler » en v0.3 ; 31 rapides + 3 slow verts) · 837b696
 - 2026-12-21 09:35 · 11.3 · second-avis · lancé (Haiku) · 837b696
 - 2026-12-21 09:39 · — · pause · Anaël redémarre le PC (poste saturé) : agents priés de commiter et pousser leur travail en cours ; CI de branche de 13.1 (run 50759644030) et 11.3 (run 50761355349) laissées tourner sur GitHub · —
+- 2026-12-21 09:40 · 11.3 · second-avis · 1 medium (gitleaks du terminal sans --config ni --ignore-gitleaks-allow, preuve divergente du check), 4 low ; interrompu par la pause (E2E slow non relus) · 837b696
+- 2026-12-21 09:40 · 10.4 · dev · en pause, presque fini (commit WIP poussé, tests à relancer après les dernières retouches ; reste listé dans la fiche, section « Reprise ») · 0641acb

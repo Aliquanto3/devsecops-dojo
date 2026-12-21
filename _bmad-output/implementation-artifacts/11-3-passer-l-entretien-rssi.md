@@ -38,8 +38,25 @@ Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichie
 
 ## Livré
 
+Commit 837b696 (branche `story/11-3-entretien-rssi`), d'après le compte rendu de dev-story : setup tag `v1.0.0` + `build_release` + `approve_delivery` (`release_manager`) + protection de `main`, branche `test-quantite` ; préparation push, PR (pipeline réel, 7 checks), `gitleaks dir .` au terminal ; 7 `rssi_question` (`secret-scan`, `lint`, `tests`, `static-analysis`, `dependencies`, `coverage`, `tag-semver`) ; bilan + « Ouvrir la fiche » (`sheet_link`, `summary.sheet`, `summary.js`) ; section « Savoir en parler » à partir de v0.3 (Vocabulaire et Fiche reliés) ; +2 empreintes.
+
 ## Décisions
 
+- Alias dynamiques (dev-story) : un `@alias` avec `:` est résolu à la correction par `designation.dynamic_resolver` : `@check:<job>` (check de la tête de la dernière PR ouverte), `@check-output:<job>`, `@output:<outil>` (dernière sortie terminal, `run.json["terminal_outputs"]`, clé ajoutée sans migration) ; forme inconnue refusée au lint.
+- Nouveau type d'étape `tool_run` ; gitleaks ajouté à `content/terminal-allowlist.yaml` (`dir`, `--no-banner`, `--redact`).
+
+## Second avis (2026-12-21, Haiku, interrompu par la pause, E2E slow non lancés)
+
+1. medium : `content/terminal-allowlist.yaml:144-147` lance `gitleaks dir .` sans `--config` ni `--ignore-gitleaks-allow`, contrairement au job du pipeline (`content/pipeline.yaml:88-93`) : la sortie du terminal, acceptée comme preuve de `secret-scan`, peut différer du check.
+2. low : `scenarios/steps/tool_run.py:21-25` ne vérifie pas au lint que `tool` est dans l'allowlist.
+3. low : `run.json` hors des instantanés : `terminal_outputs` périmé après une restauration (Recommencer le remet à zéro).
+4. low : plusieurs PR ouvertes non testé pour `dynamic_resolver`.
+5. low : assertion faible sur les liens de la section dans `tests/test_entretien_rssi.py`.
+Non vérifié : E2E slow, `contracts/migrations.py`/`check_registry`, import `engine` → `github_sim` (AD-1), support de `gitleaks dir` par la version épinglée, CI.
+
 ## Reports
+
+- Pas de question `review`, `protection` ni `delivery-approval` (l'approbation n'est visible qu'après déploiement, `approval` hors `PROOF_KINDS`). À trancher en revue.
+- `/api/open` ouvre le scénario avant v0.3 par appel direct ; vérifications navigateur à faire.
 
 ## Revue

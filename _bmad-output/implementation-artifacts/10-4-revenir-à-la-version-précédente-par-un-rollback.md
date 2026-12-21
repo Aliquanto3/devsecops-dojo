@@ -32,6 +32,12 @@ Source : `epics.md` « Story 10.4 » (l. 2461, critères à suivre mot pour mot)
 Garde-fous du dépôt : `tests/test_fingerprints.py`, `tests/test_element_id.py`, `tests/test_accessibilite.py`, lint de contenu des scénarios (`tests/test_scenarios*.py`). Chercher (grep) dans `tests/` et `scripts/` les textes et fichiers modifiés avant de conclure.
 Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichiers ciblés>` ; pas de suite complète (la CI de branche la joue).
 
+## Reprise après la pause du 2026-12-21 (travail en cours, commit WIP 0641acb poussé)
+
+Fait (compte rendu de dev-story) : `github_sim` `rollback_plan`/`rollback_candidate`/`rollback`/`rollback_text`, modèle `Rollback` (`contracts/github.py`), cible `history[-2]` ; `ci/delivery.py` `rollback_release` (`serve_release` inchangé en signature, sonde extraite `_probe_served`) ; intention `delivery_rollback{env}` (`env: Literal["staging","prod"]`, staging refusé « Le rollback ne vise que la prod simulée. ») ; preuve `rollback` seulement si la sonde répond ; projection `EnvCard.history`/`EnvCard.rollback` ; front historique, `btn-danger`, `rollback-confirm` ; scénario `version-defaillante.A.yaml` (`ALERT_THRESHOLDS` dans `health.py`, `uv.lock` mis à jour) et 2 empreintes ; `engine/fingerprint.py` `share_uv_cache` (cache uv lié dossier par dossier sous Windows) ; tests `test_delivery_rollback.py`, 3 DOM, `test_fingerprints.py`, `unshare -n` de la CI. Ciblés verts avant le dernier formatage.
+
+Reste : 1) relancer les tests des fichiers touchés avec `DEVSECOPS_DOJO_EXERCISE_DATA` ; 2) lancer les tests qui énumèrent les scénarios (`ls tests/` pour les vrais noms : catalogue, restart, pipeline_files, setup, llm_scenarios, stations_pr, rssi_question) ; 3) `uv run ruff check .` et `uv run python .claude/cost-kit/controle_rapide.py` ; 4) grep `Rollback`, `env-card`, `history` dans `tests/` et `scripts/` ; 5) empreintes régénérées (`DEVSECOPS_DOJO_DATA_DIR` avec `uv-cache`, ~3 min) ; 6) commit `feat(10.4)` et push. Non vérifié sous Linux et macOS : empreinte du scénario, `share_uv_cache` (liens), qui touche le calcul des empreintes de tous les scénarios : à surveiller par la CI et en revue.
+
 ## Livré
 
 ## Décisions
