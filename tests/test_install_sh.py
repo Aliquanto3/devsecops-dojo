@@ -594,7 +594,11 @@ def test_echec_de_trivy_installation_terminee_sans_lui(
     tmp_path: Path, failure: str, cause: str
 ) -> None:
     # Décision du 2026-12-21 : un échec de Trivy n'arrête pas l'installation (gitleaks, si).
-    env = {"DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT": "2.43.0"}
+    # Plateforme fixée : le nom de l'archive attendu ne dépend pas du poste qui lance le test.
+    env = {
+        "DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT": "2.43.0",
+        "DEVSECOPS_DOJO_INSTALL_SIMULATE_ARCH": "x86_64",
+    }
     out = _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=failure, **env)
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Installation terminée" in out.stdout
