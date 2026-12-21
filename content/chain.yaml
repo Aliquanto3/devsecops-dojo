@@ -84,6 +84,7 @@ stations:
     tools:
       - {id: bandit, label: "bandit"}
       - {id: pip-audit, label: "pip-audit"}
+      - {id: trivy, label: "Trivy"}
     barriers:
       - id: static-analysis
         label: "Analyse statique"
@@ -95,10 +96,29 @@ stations:
         links:
           - {kind: check, label: "Audit des dépendances"}
           - {kind: term, label: "CVE"}
+      - id: container-config
+        label: "Conteneur sans root"
+        links:
+          - {kind: term, label: "Infrastructure en code"}
   - number: 4
     name: "Livraison"
     description: "Le passage de la CI à la mise à disposition."
-    delivered: false
-    milestone: "v0.3"
-    tools: []
-    barriers: []
+    delivered: true
+    tools:
+      - {id: git, label: "git tag"}
+      - {id: uv, label: "uv build"}
+    barriers:
+      - id: tag-semver
+        label: "Version étiquetée (tag SemVer)"
+        links:
+          - {kind: hook, label: "pre-receive : tag publié immuable"}
+          - {kind: term, label: "Traçabilité"}
+      - id: delivery-approval
+        label: "Approbation de livraison"
+        links:
+          - {kind: check, label: "Approbation de livraison"}
+          - {kind: term, label: "Quatre yeux"}
+      - id: rollback
+        label: "Retour arrière (rollback)"
+        links:
+          - {kind: check, label: "Sonde de la prod simulée"}

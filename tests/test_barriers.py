@@ -187,7 +187,7 @@ def test_lint_refuse_une_barriere_retiree_de_barriers_yaml(tmp_path: Path) -> No
         yaml.safe_dump(data, allow_unicode=True, sort_keys=False), "utf-8"
     )
     known = barrier_ids(Settings(content_dir=content))
-    assert "review" not in known and len(known) == 10
+    assert "review" not in known and len(known) == 11
     assert unknown_barriers(known, {}, src_citations(SRC)) == [
         "barrière inconnue de barriers.yaml : « review » (engine/pr_intents.py)"
     ]
@@ -205,8 +205,8 @@ def _catalogue() -> BarrierCatalogue:
 def test_les_neuf_barrieres_de_la_fiche_et_les_deux_de_la_chaine() -> None:
     catalogue = _catalogue()
     assert [b.id for b in catalogue.sheet()] == ADDENDUM
-    assert catalogue.ids() == frozenset([*ADDENDUM, "lint", "tests"])
-    assert len(catalogue.barriers) == 11
+    assert catalogue.ids() == frozenset([*ADDENDUM, "lint", "tests", "container-config"])
+    assert len(catalogue.barriers) == 12
     assert tuple(catalogue.frameworks) == FRAMEWORKS
 
 
@@ -246,10 +246,12 @@ def test_correspondances_de_l_addendum() -> None:
     assert catalogue.get("inconnue") is None
 
 
-def test_les_barrieres_de_la_station_4_ne_sont_pas_livrees_dans_la_chaine() -> None:
+def test_les_barrieres_de_la_station_4_sont_livrees_dans_la_chaine() -> None:
+    """Story 10.5 : la station 4 porte ses trois barrières, toutes décrites dans la fiche."""
     chain = yaml.safe_load((CONTENT / "chain.yaml").read_text("utf-8"))
-    in_chain = {b["id"] for s in chain["stations"] for b in s.get("barriers", [])}
-    assert in_chain.isdisjoint({"tag-semver", "delivery-approval", "rollback"})
+    by_station = {s["number"]: [b["id"] for b in s.get("barriers", [])] for s in chain["stations"]}
+    assert by_station[4] == ["tag-semver", "delivery-approval", "rollback"]
+    in_chain = {b for ids in by_station.values() for b in ids}
     assert in_chain <= _catalogue().ids()
 
 

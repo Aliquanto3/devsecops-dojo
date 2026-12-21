@@ -1,5 +1,18 @@
 # Journal des changements
 
+## 0.3.0
+
+### Ajouté : station 4, entretien RSSI, fiche
+
+- **Station 4 (livraison)**, deux parcours : tag SemVer annoté, build réel hors ligne, staging,
+  promotion avec approbation, rollback. Scénarios `promotion-sans-approbation` et `version-defaillante`.
+- **Trivy provisionné** par les installeurs (0.77.0, somme SHA-256 vérifiée) ; un échec termine
+  l'installation sans Trivy, avec un avertissement. Scénario `conteneur-en-root` (station 3, deux parcours) : `trivy config` au terminal, hors ligne (règles embarquées trivy-checks 2.3.1 figées avec Trivy 0.77.0, aucune base téléchargée, télémétrie coupée), constat d'un conteneur qui tourne en root, corrigé par `USER app` ; barrière `container-config` (12 barrières). Seules la sous-commande `config` et `--severity` sont admises ; les autres usages de Trivy sont refusés avec une explication.
+- **Entretien RSSI** et **fiche barrière, risque, preuve** (export HTML et CSV).
+- **Mise à jour sans perte** : migrations communes des fichiers d'état, testées sur les versions v0.1.0 et v0.2.0.
+- **Contrôle d'accessibilité automatique**, lecture robuste des fichiers d'état sous Windows, gabarits
+  d'exercice épinglés. Détail : `docs/releases/v0.3.0.md`.
+
 ## 0.2.1
 
 ### Changé : charte générique v2.1

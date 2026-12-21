@@ -606,7 +606,7 @@ def test_echec_de_trivy_installation_terminee_sans_lui(
     assert "Installation terminée" in out.stdout
     warning = f"Avertissement : Trivy n'est pas installé : {cause}"
     assert warning in out.stderr and warning in out.stdout  # affiché, puis rappelé à la fin
-    assert "station 3" in out.stderr and "Relancez la même commande" in out.stderr
+    assert "resteront indisponibles" in out.stderr and "Relancez la même commande" in out.stderr
     assert not (tmp_path / "tools" / "trivy").exists()
     assert not (tmp_path / "tools" / "trivy.new").exists()
     assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))

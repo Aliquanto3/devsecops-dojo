@@ -170,10 +170,19 @@ def test_station_livree_pas_d_etiquette_et_scenario_en_lien() -> None:
     }
 
 
-def test_station_4_annonce_son_jalon() -> None:
+def test_station_4_est_livree_sans_jalon() -> None:
+    """Story 10.5 : `delivered` est la seule source ; plus de « Arrive en v0.3 » ni de « Bientôt »."""
     chain = load_chain_texts(Settings())
     (station,) = [s for s in chain.stations if s.number == 4]
-    assert station.delivered is False and station.milestone == "v0.3"
+    assert station.delivered is True and station.milestone == ""
+    assert [b.id for b in station.barriers] == ["tag-semver", "delivery-approval", "rollback"]
+
+
+def test_station_4_non_livree_garde_son_jalon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le mécanisme de l'encart reste piloté par `delivered` : une station 4 repliée annonce v0.3."""
+    _chain_with(monkeypatch, 2, delivered=False, milestone="v0.3")
+    (item,) = blockers_body(_scenario("push-pull.B"), Settings())["items"]
+    assert item["delivered"] is False and item["soon_text"] == "Arrive en v0.3"
 
 
 def test_sans_declaration_aucun_encart() -> None:

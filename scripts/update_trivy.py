@@ -256,7 +256,7 @@ def main(
         return 1
     print(f"Trivy {release.version}, {release.bundled_rules} : tools.toml et spine à jour.")
     print("À revoir à la main avant de committer :")
-    print("  - le texte du scénario Trivy de la station 3 (version et date des règles) ;")
+    print("  - le scénario Trivy, content/scenarios/conteneur-en-root.A.yaml (version, date) ;")
     print("  - les empreintes : uv run python scripts/update_fingerprints.py ;")
     print("  - le constat attendu du test « Constat exact » (règles changées) et NOTICE.")
     return 0

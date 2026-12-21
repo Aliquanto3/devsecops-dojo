@@ -508,7 +508,7 @@ def test_echec_de_trivy_installation_terminee_sans_lui(
     # Affiché à l'étape, puis rappelé après « Installation terminée ».
     assert out.stdout.count(warning) == 2
     assert out.stdout.index("Installation terminée") < out.stdout.rindex(warning)
-    assert "station 3" in out.stdout and "Relancez la même commande" in out.stdout
+    assert "resteront indisponibles" in out.stdout and "Relancez la même commande" in out.stdout
     assert not (tmp_path / "tools" / "trivy").exists()
     assert not (tmp_path / "tools" / "trivy.new").exists()
     assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))

@@ -6,7 +6,8 @@
 # blanche, constantes de `src/`) qui manque ici.
 #
 # `addendum: true` : une des neuf barrières de la fiche (addendum du PRD, « Correspondances
-# réglementaires »). `lint` et `tests` sont des barrières de la chaîne hors fiche.
+# réglementaires »). `lint`, `tests` et `container-config` (13.3) sont des barrières de la chaîne
+# hors fiche.
 # `mention` : « explicite » (le texte le dit) ou « interprétation » (lecture raisonnable, à
 # défendre). Les contrôles ISO sont cités par leur numéro et un intitulé court, jamais par le texte
 # de la norme. « IR » : règlement d'exécution NIS2 2024/2690 ; « RTS » : règlement délégué DORA
@@ -15,7 +16,8 @@
 # À RELIRE (story 12.5) : correspondances reprises de l'addendum, numéros ISO non vérifiés en ligne
 # (norme payante), intitulés courts rédigés ici. L'addendum marque « S/I » la revue obligatoire en
 # ISO : 8.28 y est lu « explicite », 5.3 et 8.32 « interprétation ». Les correspondances de `lint`
-# et `tests` ne viennent pas de l'addendum : toutes « interprétation ».
+# et `tests` ne viennent pas de l'addendum : toutes « interprétation ». Celles de `container-config`
+# non plus (fiche 13.3, D10).
 schema_version: 1
 
 frameworks:
@@ -262,3 +264,22 @@ barriers:
       nis2: []
       dora: []
       cra: []
+
+  # Story 13.3 (AD-22) : `trivy config` sur un Dockerfile, règles embarquées, hors ligne.
+  # « explicite » seulement pour un texte qui vise la configuration ; le reste est interprétation.
+  - id: container-config
+    name_text: "Configuration du conteneur (Trivy)"
+    addendum: false
+    risk_text: >-
+      Un conteneur lancé en root donne tous les droits sur le conteneur à qui exploite une faille
+      de l'application, et rapproche d'une évasion vers la machine hôte.
+    evidence_text: >-
+      La sortie de `trivy config` qui nomme la règle DS-0002 et le `Dockerfile` en cause.
+    mappings:
+      iso27001:
+        - {ref: "8.9", title: "Gestion de la configuration", mention: explicite}
+      nis2:
+        - {ref: "art. 21§2 (e)", title: "Sécurité du développement et de la maintenance", mention: interprétation}
+      dora: []
+      cra:
+        - {ref: "P.I 2(b)", title: "Configuration sécurisée par défaut", mention: explicite}

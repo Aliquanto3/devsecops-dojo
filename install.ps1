@@ -672,7 +672,7 @@ function Get-TrivyArchiveName([string]$Version) {
 }
 
 function Skip-Trivy([string]$Cause) {
-    Write-Warn ("Trivy n'est pas installé : $Cause L'installation continue sans lui : seul le scénario Trivy de la station 3 sera indisponible, " +
+    Write-Warn ("Trivy n'est pas installé : $Cause L'installation continue sans lui : le dojo fonctionne sans Trivy, les scénarios qui l''utilisent resteront indisponibles, " +
         'et la page Diagnostic de l''application en dira la raison. Relancez la même commande plus tard pour l''ajouter.')
     return $null
 }

@@ -390,6 +390,64 @@ def resolve(
     return too_old or ToolStatus(tool.id, "missing", reason=" ; ".join(reasons))
 
 
+TRIVY_OFFLINE_ARGS: tuple[str, ...] = (
+    "--skip-check-update",
+    "--skip-version-check",
+    "--disable-telemetry",
+    "--quiet",
+    "--misconfig-scanners",
+    "dockerfile",
+    "--exit-code",
+    "1",
+)
+"""Options imposées à `trivy config` (AD-22), juste après la sous-commande.
+
+Les trois premières coupent le réseau (mesure du 2026-12-21 : sans `--disable-telemetry`, Trivy
+0.77.0 contacte `check.trivy.dev` à chaque analyse) ; `--quiet` masque la ligne « Falling back
+to embedded checks » ; `--misconfig-scanners dockerfile` écarte Terraform et Helm ;
+`--exit-code 1` rend un code non nul sur constat, ce qui déclenche l'exécution machine (AD-10).
+`--skip-vex-repo-update` n'y est pas : `trivy config` de la 0.77.0 ne l'accepte pas."""
+
+TRIVY_ENV_PREFIX = "TRIVY_"
+"""Variables héritées retirées de l'environnement de Trivy (dépôt de règles, serveur, options)."""
+
+
+def trivy_cache(settings: Settings) -> Path:
+    """`<data>/cache/trivy/` : cache de Trivy et ses fichiers d'options vides, hors du dépôt."""
+    return settings.resolved_data_dir() / "cache" / "trivy"
+
+
+def tool_args(tool_id: str, args: Sequence[str], settings: Settings) -> list[str]:
+    """Arguments réellement transmis : pour `trivy config`, l'argv imposé d'AD-22 en tête.
+
+    `--config` et `--ignorefile` désignent deux fichiers vides du dojo (créés au besoin) : un
+    `trivy.yaml` ou un `.trivyignore` du bac à sable ne change ni les options ni les constats.
+    Les autres outils, et `trivy --version`, gardent leurs arguments."""
+    args = list(args)
+    if tool_id != "trivy" or not args or args[0] != "config":
+        return args
+    cache = trivy_cache(settings)
+    cache.mkdir(parents=True, exist_ok=True)
+    config, ignore = cache / "trivy.yaml", cache / "trivyignore"
+    for empty in (config, ignore):
+        if not empty.is_file() or empty.stat().st_size:
+            empty.write_text("", encoding="utf-8")
+    forced = ["--cache-dir", str(cache), "--config", str(config), "--ignorefile", str(ignore)]
+    return ["config", *TRIVY_OFFLINE_ARGS, *forced, *args[1:]]
+
+
+def tool_environment(
+    tool_id: str, settings: Settings | None = None, base: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """Environnement d'un outil : `base` (par défaut `offline_environment`) et `NO_COLOR=1` ;
+    pour Trivy, toute variable `TRIVY_*` retirée (AD-22)."""
+    env = offline_environment(settings) if base is None else dict(base)
+    env["NO_COLOR"] = "1"
+    if tool_id == "trivy":
+        env = {k: v for k, v in env.items() if not k.upper().startswith(TRIVY_ENV_PREFIX)}
+    return env
+
+
 def run_tool(
     tool_id: str,
     args: Sequence[str],
@@ -408,9 +466,12 @@ def run_tool(
     status = resolve(tool_id, settings, venv=venv)
     if not status.ok or status.path is None:
         return procs.ProcResult(returncode=None, error=status.reason or f"{tool_id} indisponible")
+    env = offline_environment(settings) if env is None else env
+    if tool_id == "trivy":
+        env = tool_environment(tool_id, settings, base=env)  # `TRIVY_*` retirées (AD-22)
     return procs.run(
-        [status.path, *args],
-        env=offline_environment(settings) if env is None else env,
+        [status.path, *tool_args(tool_id, args, settings)],
+        env=env,
         cwd=cwd,
         timeout=timeout,
     )
@@ -548,14 +609,14 @@ def spawn_tool(
     status = resolve(tool_id, settings, venv=venv)
     if not status.ok or status.path is None:
         raise ToolUnavailable(status)
-    env = offline_environment(settings)
-    env["NO_COLOR"] = "1"
+    env = tool_environment(tool_id, settings)
     if tool_id == "pre-commit":
         env = hook_environment(env, venv, settings)
     elif tool_id == "diff-cover":
         # diff-cover lance `git diff` : le git que résout le registre, pas celui du PATH du poste.
         env = with_tools_on_path(env, ("git",), settings)
-    return procs.spawn([status.path, *args], env=env, cwd=cwd, timeout=timeout)
+    argv = [status.path, *tool_args(tool_id, args, settings)]
+    return procs.spawn(argv, env=env, cwd=cwd, timeout=timeout)
 
 
 def hook_environment(env: dict[str, str], venv: Path, settings: Settings) -> dict[str, str]:

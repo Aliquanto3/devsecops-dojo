@@ -53,6 +53,9 @@ class GlossaryTerm(_Strict):
     trace_text: str = ""
     trace_link_text: str = ""
     """Libellé du lien vers les PR et les checks de l'espace ouvert (story 9.6)."""
+    trace_delivery_link_text: str = ""
+    """Libellé du lien quand l'espace ouvert est un scénario de la Station 4 (tag SemVer et
+    approbation de livraison, story 10.5) ; vide : `trace_link_text`."""
     trace_none_text: str = ""
     """Phrase sans espace ouvert : jamais de lien mort, elle invite à ouvrir un scénario."""
 
@@ -113,15 +116,20 @@ def _barriers(settings: Settings) -> dict[str, dict[str, Any]]:
     }
 
 
-def open_station_workspace(
+DELIVERY_STATION = 4
+"""Station dont les scénarios ouvrent l'onglet « Livraison » : tag SemVer, approbation (10.5)."""
+
+
+def last_station_workspace(
     settings: Settings, workspace_exists: Callable[[str], bool]
-) -> str | None:
-    """Espace du dernier scénario de station ouvert, s'il existe encore sur disque.
+) -> tuple[str, int] | None:
+    """`(espace, station)` du dernier scénario de station ouvert, s'il existe encore sur disque.
 
     Seul un scénario de station qui passe par le pipeline (`pipeline: true`) a des PR et des checks
-    à montrer ; un scénario du socle, un scénario de station sans pipeline (poste local, push
-    direct), un espace disparu ou un `progress.json` illisible ne donnent pas de lien (jamais de
-    lien mort, et la page Vocabulaire reste servie).
+    à montrer, et seule la Station 4 a un tag SemVer et une approbation (onglet « Livraison ») ;
+    un scénario du socle, un scénario de station sans l'un ni l'autre (poste local, push direct),
+    un espace disparu ou un `progress.json` illisible ne donnent pas de lien (jamais de lien mort,
+    et la page Vocabulaire reste servie).
     """
     try:
         last = ProgressStore.for_dir(settings.resolved_data_dir()).last_opened()
@@ -131,35 +139,55 @@ def open_station_workspace(
         for loaded in load_catalogue(settings):
             scenario = loaded.scenario
             if scenario.catalogue and scenario.scenario_id == scenario_id and scenario.mode == mode:
-                if not (scenario.station and scenario.pipeline):
+                if not scenario.station or not (
+                    scenario.pipeline or scenario.station == DELIVERY_STATION
+                ):
                     return None
                 workspace_id = workspace_id_for(track, scenario.key)
-                return workspace_id if workspace_exists(workspace_id) else None
+                if not workspace_exists(workspace_id):
+                    return None
+                return workspace_id, scenario.station
     except AppError as exc:  # progress.json illisible, parcours ou identifiant invalide
         log.warning("glossaire : espace ouvert introuvable (%s)", exc)
     return None
+
+
+def open_station_workspace(
+    settings: Settings, workspace_exists: Callable[[str], bool]
+) -> str | None:
+    """Espace du dernier scénario de station ouvert qui a de quoi tracer (voir ci-dessus)."""
+    found = last_station_workspace(settings, workspace_exists)
+    return found[0] if found else None
 
 
 TRACE_PANE = "remote"
 """Vue que le lien « traçabilité » montre à l'ouverture de l'espace (paramètre `vue`)."""
 
 
-def _trace(term: GlossaryTerm, open_workspace: str | None) -> dict[str, Any] | None:
+def _trace(
+    term: GlossaryTerm, open_workspace: str | None, *, delivery: bool = False
+) -> dict[str, Any] | None:
     if not term.trace_text:
         return None
     if open_workspace:
-        # `?vue=remote` : l'espace s'ouvre sur la vue Distant + PR (ses PR et ses checks).
+        # `?vue=remote` : l'espace s'ouvre sur la vue Distant + PR (ses PR et ses checks) ; un
+        # scénario de la Station 4 y ouvre l'onglet « Livraison » (tag SemVer, approbation).
         href = f"/espace/{open_workspace}?vue={TRACE_PANE}"
-        return {"link": {"href": href, "text": term.trace_link_text}}
+        text = (delivery and term.trace_delivery_link_text) or term.trace_link_text
+        return {"link": {"href": href, "text": text}}
     return {"link": None, "none_text": term.trace_none_text}
 
 
 def glossary_body(
-    settings: Settings | None = None, open_workspace: str | None = None
+    settings: Settings | None = None,
+    open_workspace: str | None = None,
+    *,
+    delivery: bool = False,
 ) -> dict[str, Any]:
     """Termes, barrière et scénario résolus ; sans fichier valide, une liste vide.
 
-    `open_workspace` : espace de station ouvert ; il donne au terme de traçabilité son lien."""
+    `open_workspace` : espace de station ouvert ; il donne au terme de traçabilité son lien
+    (`delivery` : cet espace est un scénario de la Station 4)."""
     settings = settings or get_settings()
     glossary = load_glossary(settings)
     if glossary is None:
@@ -186,7 +214,7 @@ def glossary_body(
                 "definition_text": term.definition_text,
                 "named_only": term.named_only,
                 "trace_text": term.trace_text,
-                "trace": _trace(term, open_workspace),
+                "trace": _trace(term, open_workspace, delivery=delivery),
                 "barrier": barrier,
                 "scenario": (
                     {
@@ -207,7 +235,10 @@ def install_glossary_routes(app: FastAPI, settings: Settings, manager: Any = Non
         return manager is not None and manager.layout(workspace_id).root.is_dir()
 
     def build() -> dict[str, Any]:
-        return glossary_body(settings, open_station_workspace(settings, exists))
+        found = last_station_workspace(settings, exists)
+        if found is None:
+            return glossary_body(settings)
+        return glossary_body(settings, found[0], delivery=found[1] == DELIVERY_STATION)
 
     @app.get("/api/glossary")
     async def glossary() -> Response:
