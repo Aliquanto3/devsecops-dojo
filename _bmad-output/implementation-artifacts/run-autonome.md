@@ -250,3 +250,9 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:40 · 10.4 · dev · en pause, presque fini (commit WIP poussé, tests à relancer après les dernières retouches ; reste listé dans la fiche, section « Reprise ») · 0641acb
 - 2026-12-21 09:41 · 13.2 · dev · en pause (brouillon complet poussé : Trivy 0.77.0 vérifié par sommes et Sigstore, base 157 Mo / 2,02 Go, réseau coupé prouvé avec --disable-telemetry ; recommandation B au terminal ; durées macOS à reprendre du run 50761345164 ; branche spike/trivy-mesure gardée jusque-là) · 72ae78c
 - 2026-12-21 09:41 · — · pause · aucun agent ni tâche de fond actifs ; état de reprise consigné (section « Reprise après le redémarrage ») ; PC prêt à redémarrer · —
+- 2026-12-21 09:46 · — · reprise · après redémarrage : pool non paginé 0,89 Go, 22,2 Go libres, worktree prune fait, main 9eab258 vérifié · —
+- 2026-12-21 09:46 · 13.1 · CI · verte sur les trois OS (run 50759644030) · 1b93545
+- 2026-12-21 09:46 · 13.1 · review · lancée (Opus, passe 1, rebase sur main) · 1b93545
+- 2026-12-21 09:46 · 10.4 · dev · relancé (dev-story Sonnet, reprise du WIP) · 0641acb
+- 2026-12-21 09:47 · 13.2 · fusion · note de cadrage finie (durées macOS du run 50761345164) et fusionnée dans main ; branche spike/trivy-mesure supprimée (locale et distante) · 2aa9e90
+- 2026-12-21 09:47 · 13.2 · attente humaine · option A/B/C/D, place et version de Trivy à trancher par Anaël (decisions-a-confirmer.md ; proposé : B, terminal, 0.77.0) ; 13.3 attend · —
