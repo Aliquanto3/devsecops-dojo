@@ -19,10 +19,12 @@ from __future__ import annotations
 import copy
 import logging
 import re
+from collections.abc import Callable
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
+from devsecops_dojo import github_sim
 from devsecops_dojo.contracts import AppError, RepoState, element_id, parse_element_id
 from devsecops_dojo.engine.intents import INTENTS, Intent, register_intent
 from devsecops_dojo.engine.operations import (
@@ -34,7 +36,7 @@ from devsecops_dojo.engine.operations import (
 from devsecops_dojo.engine.runfile import load_run, save_run
 from devsecops_dojo.events import Kind
 from devsecops_dojo.events.catalog import AnswerCorrected, ChoiceMark, SlotMark
-from devsecops_dojo.scenarios import Scenario
+from devsecops_dojo.scenarios import Scenario, dynamic_alias
 from devsecops_dojo.scenarios.steps.designate import ANSWER_KEY
 
 log = logging.getLogger("devsecops_dojo")
@@ -178,18 +180,83 @@ def _exists(element: str, state: RepoState | None) -> bool:
     return True
 
 
-def _resolve(value: str, aliases: dict[str, str]) -> str:
-    return aliases.get(value[1:], "") if value.startswith("@") else value
+Resolver = Callable[[str], str]
+"""Résout un alias dynamique (sans `@`, par exemple `check:gitleaks`) en `element_id` ; vide s'il
+n'y a (encore) rien à désigner."""
+OUTPUTS_KEY = "terminal_outputs"
+"""Clé de `run.json` : `outil -> op_id` de la dernière sortie de cet outil au terminal."""
+
+
+def remember_output(layout: Any, tool: str, op_id: str) -> None:
+    """Retient `op_id` comme dernière sortie de `tool` (story 11.3) : `@output:<tool>` s'y résout.
+
+    `run.json` n'a qu'un écrivain, le moteur : cette fonction ne tourne que dans une opération."""
+    try:
+        run = load_run(layout)
+    except AppError:
+        return  # pas d'espace jugé : rien à retenir
+    outputs = dict(run.get(OUTPUTS_KEY) or {})
+    outputs[tool] = op_id
+    save_run(layout, {**run, OUTPUTS_KEY: outputs})
+
+
+def dynamic_resolver(layout: Any) -> Resolver:
+    """Résolveur des alias dynamiques (`scenarios.dynamic_alias`) contre l'état réel de l'espace.
+
+    Le GitHub simulé n'est lu qu'à la première demande ; la PR visée est la dernière PR ouverte
+    (à défaut, la dernière), et le check celui de sa tête actuelle."""
+    cache: dict[str, Any] = {}
+
+    def pull() -> Any:
+        if "pull" not in cache:
+            pulls = github_sim.load(layout).pulls
+            opened = [p for p in pulls if p.state == "open"]
+            cache["pull"] = (opened or pulls or [None])[-1]
+        return cache["pull"]
+
+    def resolve(alias: str) -> str:
+        parts = dynamic_alias.split(alias)
+        if parts is None:
+            return ""
+        kind, name = parts
+        if kind == "output":
+            op_id = (load_run(layout).get(OUTPUTS_KEY) or {}).get(name)
+            return element_id("output", op_id) if op_id else ""
+        pr = pull()
+        check = (
+            next((c for c in pr.checks if c.job_id == name and c.head_sha == pr.head_sha), None)
+            if pr is not None
+            else None
+        )
+        if check is None:
+            return ""
+        if kind == "check":
+            return check.element(pr.number)
+        return element_id("output", f"check-{pr.number}-{check.job_id}-{check.head_sha}")
+
+    return resolve
+
+
+def _resolve(value: str, aliases: dict[str, str], resolver: Resolver | None = None) -> str:
+    if not value.startswith("@"):
+        return value
+    if dynamic_alias.is_dynamic(value[1:]):
+        return resolver(value[1:]) if resolver is not None else ""
+    return aliases.get(value[1:], "")
 
 
 def correct(
-    step: Any, aliases: dict[str, str], chosen: list[str], state: RepoState | None
+    step: Any,
+    aliases: dict[str, str],
+    chosen: list[str],
+    state: RepoState | None,
+    resolver: Resolver | None = None,
 ) -> AnswerCorrected:
     """Corrige `chosen` (un `element_id` par case) contre les bonnes réponses de `step`."""
     marks: list[SlotMark] = []
     for slot, element in zip(step.slots, chosen, strict=True):
-        accepted = [e for e in (_resolve(a, aliases) for a in slot.answers) if e]
-        primary = _resolve(slot.primary, aliases)
+        accepted = [e for e in (_resolve(a, aliases, resolver) for a in slot.answers) if e]
+        primary = _resolve(slot.primary, aliases, resolver)
         if not primary:
             raise OperationRefused(UNDEFINED_TEXT)
         ok = element in accepted
@@ -237,10 +304,15 @@ def correct(
 
 
 def correct_rssi(
-    step: Any, aliases: dict[str, str], choice_id: str, chosen: list[str], state: RepoState | None
+    step: Any,
+    aliases: dict[str, str],
+    choice_id: str,
+    chosen: list[str],
+    state: RepoState | None,
+    resolver: Resolver | None = None,
 ) -> AnswerCorrected:
     """Corrige une question du RSSI : la réponse choisie ET la preuve désignée (FR-34)."""
-    proof = correct(step, aliases, chosen, state)
+    proof = correct(step, aliases, chosen, state, resolver)
     choice = next(c for c in step.choices if c.choice_id == choice_id)
     expected = next(c for c in step.choices if c.correct)
     if choice.correct:
@@ -376,11 +448,14 @@ def build_answer_submit(engine: WorkspaceEngine, body: AnswerSubmit) -> Operatio
         if record is None:
             aliases = dict(run.get("aliases") or {})
             state = state_of(ctx.last_views)
+            resolver = dynamic_resolver(ctx.layout)
             try:
                 if step.type == "rssi_question":
-                    payload = correct_rssi(step, aliases, str(body.choice_id), body.slots, state)
+                    payload = correct_rssi(
+                        step, aliases, str(body.choice_id), body.slots, state, resolver
+                    )
                 else:
-                    payload = correct(step, aliases, body.slots, state)
+                    payload = correct(step, aliases, body.slots, state, resolver)
             except OperationRefused as refused:
                 ctx.output(refused.reason_text, "refused")
                 return EXIT_REFUSED

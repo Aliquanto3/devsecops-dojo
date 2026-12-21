@@ -57,6 +57,8 @@ MODE_TEXTS = {
 }
 
 
+SHEET_LABEL_TEXT = "Ouvrir la fiche"
+SHEET_PATH = "/fiche"
 NO_NEXT_TEXT = "Aucun autre scénario n'est disponible pour l'instant."
 CONTENT_CHANGED_TEXT = (
     "Ce scénario a été mis à jour depuis l'ouverture de votre espace : ses étapes ne "
@@ -401,6 +403,8 @@ class StepRunner:
             log.exception("Bilan de %s", scenario.key)
             return None
         summary["next"] = self._next_scenario(scenario, track)
+        if scenario.sheet_link:
+            summary["sheet"] = {"label_text": SHEET_LABEL_TEXT, "path": SHEET_PATH}
         summary["next_none_text"] = NO_NEXT_TEXT
         return summary
 

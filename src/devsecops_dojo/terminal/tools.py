@@ -15,6 +15,8 @@ import re
 from devsecops_dojo import toolrun
 from devsecops_dojo.contracts import element_id
 from devsecops_dojo.engine import OpContext
+from devsecops_dojo.engine.designation import remember_output
+from devsecops_dojo.scenarios.steps.tool_run import TOOL_RUN_KEY
 from devsecops_dojo.terminal.allowlist import Allowlist
 from devsecops_dojo.terminal.parse import ToolCommand
 from devsecops_dojo.toolrun import findings as machine
@@ -152,4 +154,7 @@ def run(ctx: OpContext, command: ToolCommand, allow: Allowlist) -> int:
     if text:
         # La preuve de la barrière s'est affichée (AD-14) ; le premier passage seul compte.
         ctx.submit_evidence(command.barrier_id)
+        # `@output:<outil>` (11.3) vise cette sortie ; l'étape `tool_run` y voit l'outil lancé.
+        remember_output(ctx.layout, command.name, ctx.op_id)
+        ctx.data[TOOL_RUN_KEY] = command.name
     return code if code is not None else EXIT_INTERRUPTED
