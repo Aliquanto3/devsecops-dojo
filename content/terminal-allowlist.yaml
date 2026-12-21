@@ -141,8 +141,9 @@ tools:
     barrier_id: tests
     options: ["-q", "--quiet", "-v", "--verbose", "-vv", "-x", "--exitfirst", "-k", "-m", "--tb", "--maxfail", "-r", "--no-header", "--disable-warnings", "-l", "--showlocals", "--collect-only", "--co"]
     value_options: ["-k", "-m", "--tb", "--maxfail", "-r"]
-  # Story 11.3 : `gitleaks dir .` au terminal, comme le check du pipeline (sans `--config` ni
-  # `--report-path` : ni configuration choisie, ni fichier écrit hors du dépôt).
+  # Story 11.3 : `gitleaks dir .` au terminal, comme le check du pipeline : `terminal/tools.py`
+  # ajoute `--ignore-gitleaks-allow --config {config}/gitleaks.toml` (story 8.6) ; l'apprenant ne
+  # choisit ni `--config` ni `--report-path` (aucun fichier écrit hors du dépôt).
   gitleaks:
     barrier_id: secret-scan
     subcommands: ["dir"]

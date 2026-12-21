@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from test_catalogue_dom import NODE
 from test_catalogue_dom import _js as catalogue_js
 from test_stations_pr import Box, Fakes, fakes, make_box  # noqa: F401 - fixtures partagées
@@ -45,6 +46,7 @@ from devsecops_dojo.wsfs import Layout
 TRACKS = ("llm", "no_ai")
 SCENARIO_ID = "entretien-rssi"
 SHA_A, SHA_B = "a" * 40, "b" * 40
+SCENARIO_PATH = Settings().scenarios_path() / f"{SCENARIO_ID}.A.yaml"
 
 
 def _load():  # noqa: ANN202
@@ -321,6 +323,31 @@ def test_la_liste_blanche_accepte_gitleaks_dir_et_refuse_le_reste() -> None:
         with pytest.raises(Refused) as refused:
             parse_line(line, allow)
         assert needle in refused.value.text, line
+
+
+def test_tool_run_exige_l_outil_dans_tools() -> None:
+    text = SCENARIO_PATH.read_text("utf-8").replace("tools: [git, gitleaks]", "tools: [git]")
+    with pytest.raises(ScenarioError) as info:
+        parse_scenario(text, SCENARIO_PATH.name)
+    assert any(
+        "l'outil « gitleaks » n'est pas déclaré dans `tools`" in e.message
+        for e in info.value.errors
+    )
+
+
+def test_gitleaks_au_terminal_garde_les_regles_du_check() -> None:
+    """Revue 11.3 : ni `.gitleaks.toml` du dépôt ni `gitleaks:allow` ne font taire le terminal."""
+    settings = Settings()
+    forced = tools.forced_args("gitleaks", settings)
+    job = next(
+        j
+        for j in yaml.safe_load(settings.pipeline_path().read_text("utf-8"))["jobs"]
+        if j["job_id"] == "gitleaks"
+    )
+    assert "--ignore-gitleaks-allow" in forced and "--ignore-gitleaks-allow" in job["human"]
+    config = Path(forced[forced.index("--config") + 1])
+    assert config.is_file() and config.name == "gitleaks.toml"
+    assert tools.forced_args("ruff", settings) == []
 
 
 # -------------------------------------------------------------------------- catalogue

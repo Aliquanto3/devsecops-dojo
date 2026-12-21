@@ -200,6 +200,15 @@ class Scenario(BaseModel):
                             f"l'alias « @{alias} » n'est défini par aucune op du setup",
                         )
                     )
+            tool = step.tool if step.type == "tool_run" else None
+            if tool is not None and tool not in self.tools:
+                errors.append(
+                    (
+                        ("steps", index, "tool"),
+                        f"l'outil « {tool} » n'est pas déclaré dans `tools` : le terminal le "
+                        "refuserait",
+                    )
+                )
             barrier = getattr(step, "barrier_id", None)
             if barrier is not None and sheet_barriers is not None and barrier not in sheet_barriers:
                 errors.append(
