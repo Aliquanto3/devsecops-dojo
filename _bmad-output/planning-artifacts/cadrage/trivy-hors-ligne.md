@@ -34,7 +34,7 @@ Les bases ont été figées le 2026-12-21 : base Trivy de schéma 2 (`UpdatedAt`
 | Base téléchargée | 156,8 Mo (`db.tar.gz`, manifeste GHCR `trivy-db:2` du 2026-12-21) [D] | **aucune** : règles embarquées dans le binaire (27 tests pour un Dockerfile) (trivy-checks, commit `671ed08f`, paquet 2.3.1 du 2026-11-30) [D go.mod v0.77.0] | 244,8 Mo (`.tar.zst`) [D en-tête HTTP] | — |
 | Base installée | **2,02 Go** (`trivy.db`) [T][CI] | 0 octet : rien n'est écrit dans `--cache-dir` [T] | **4,33 Go** [T][CI] | — |
 | Téléchargement de la base (maintenance) | 14 s [T], de 5 à 11 s [CI] | — | 2 min 21 s [T], de 52 à 84 s [CI] | de 5 à 11 s par run de CI du dépôt [CI] |
-| Durée d'un scan du gabarit | de 0,18 à 0,26 s [T], de 0,07 à 0,09 s sous Linux [CI], MACOS_A sous macOS [CI] | de 0,65 à 0,82 s [T], de 0,45 à 0,67 s sous Linux [CI], MACOS_B sous macOS [CI] | Syft de 1,0 à 1,3 s et Grype de 3,5 à 3,9 s [T] ; de 0,6 à 0,9 s et de 1,1 à 1,8 s sous Linux [CI] ; MACOS_C sous macOS [CI] | — |
+| Durée d'un scan du gabarit | de 0,18 à 0,26 s [T], de 0,07 à 0,09 s sous Linux [CI], de 0,12 à 0,29 s sous macOS [CI] | de 0,65 à 0,82 s [T], de 0,45 à 0,67 s sous Linux [CI], de 0,52 à 0,78 s sous macOS [CI] | Syft de 1,0 à 1,3 s et Grype de 3,5 à 3,9 s [T] ; de 0,6 à 0,9 s et de 1,1 à 1,8 s sous Linux [CI] ; Syft de 1,2 à 1,6 s et Grype de 9,6 à 10,1 s sous macOS [CI] | — |
 | Couplage entre l'outil et la base | Schéma 2 : Trivy refuse une base de schéma supérieur. Aucun engagement de stabilité du schéma n'a été trouvé dans la documentation [D trivy-db `SchemaVersion = 2`, `pkg/db` de Trivy 0.77.0] | Les règles changent avec le binaire : nouvelle version de Trivy, nouvelles règles | Schéma 6 (« Supported DB Schema: 6 », grype 0.124.0) ; base v6.1.11 [T] | — |
 | Travail du script de maintenance | Relever la version et les sommes. Vérifier la signature Sigstore. Télécharger la base, la reconditionner, calculer sa somme, la publier en fichier de release du dojo (157 Mo par version). Écrire l'attribution | Relever la version et les sommes. Vérifier la signature. Noter la version des règles | Comme A, pour deux binaires et une base de 245 Mo | Épingler un binaire dans la CI du dépôt, comme `provisionner_gitleaks.py` |
 | Données redistribuées | La base Trivy agrège 17 sources (vuln-list). Aucun fichier d'attribution n'est publié : le `NOTICE` de trivy-db ne couvre que le code [D, 2026-12-21]. Sur jinja2, chaque constat vient de GHSA (CC-BY 4.0), mais porte aussi les sévérités ou CVSS de NVD, Red Hat, Ubuntu, Alma, Amazon, Azure Linux, Oracle, Photon et Rocky [T] | Aucune donnée. Règles sous licence MIT (trivy-checks) [D] | 28 fournisseurs (`grype db providers`), dont des flux d'éditeurs (Chainguard, Docker Hardened Images, RapidFort, Echo, MinimOS…), EPSS (FIRST) et KEV (CISA). Aucune attribution consolidée [T][D] | Aucune |
@@ -128,19 +128,7 @@ Réponse attendue, par exemple : « 1 B ; 2 a ; 3 ok ».
   - les cinq sommes ci-dessus, par système et architecture.
 - **`NOTICE`** : Trivy (Apache-2.0) et trivy-checks (MIT), si le binaire est redistribué. Il n'est que téléchargé par l'installeur : à confirmer en 13.3.
 
-## À reprendre (pause du 2026-12-21, redémarrage du poste)
+## Limites du cadrage
 
-Brouillon : tout ce qui précède est mesuré ou sourcé, sauf les points suivants.
-
-1. **Durées des scans sous macOS** (`MACOS_A`, `MACOS_B`, `MACOS_C` dans le tableau). Le premier run (50760711987) a réussi, mais son script n'a pas affiché les durées sous macOS (calcul par `awk`). Le second run (50761345164), avec la correction (calcul en Python), était encore en file pour son job macOS au moment de la pause. Pour reprendre :
-   - récupérer les lignes `MESURE` du job « Mesures macos-latest » avec `gh run view 50761345164 --log | grep "Mesures macos-latest" | grep MESURE` ;
-   - remplacer les trois marqueurs ;
-   - puis supprimer la branche jetable : `git push origin --delete spike/trivy-mesure` et `git branch -D spike/trivy-mesure`.
-
-   Tous les autres résultats sous macOS sont acquis par le premier run : 0 tentative de connexion, constats identiques, base de 1,97 Go en 10,9 s, Grype en 76 s.
-2. **Relecture finale** de la note : tenue en une page, et chiffres recoupés avec les journaux des runs.
-3. **Hors du périmètre du cadrage, à faire en 13.3** : les licences source par source de la base Trivy, si l'option A ou C est retenue ; la variante A′ (base réduite aux paquets Python), non mesurée.
-
-Fichiers de mesure locaux, hors du dépôt, perdus si le dossier temporaire est vidé :
-- `C:\Users\Utilisateur\AppData\Local\Temp\claude\s\538392562836\scratchpad\trivy-cadrage\` contient `trivy\`, `grype\` et `syft\` (archives vérifiées, binaires, bases de 2 Go et 4,3 Go), `scripts\` (proxy espion, `mesure.sh`, workflow) et les sorties `out-*.txt`, `spy-*.log`, `a_*.json`, `b_*.json`, `c_*.json`.
-- Les copies des scripts sont aussi sur la branche `spike/trivy-mesure`, sous `spike-trivy/`.
+- Durées sous macOS relevées le 2026-12-21 par le run 50761345164 (job « Mesures macos-latest », trois passes par option ; témoin sans options hors ligne : 3 tentatives de connexion, toutes les autres : 0). Les autres résultats macOS viennent du run 50760711987 (constats identiques, base de 1,97 Go en 10,9 s, Grype en 76 s). La branche jetable `spike/trivy-mesure` est supprimée ; les journaux des deux runs restent sur GitHub (rétention de 90 jours).
+- Hors du périmètre, à faire en 13.3 si l'option A ou C est retenue : licences source par source de la base, et variante A′ (base réduite aux paquets Python), non mesurée.
