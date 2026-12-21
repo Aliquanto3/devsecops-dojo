@@ -40,3 +40,18 @@ Local : `uv run ruff check .` et `uv run pytest -q -m "not slow" -n auto <fichie
 ## Reports
 
 ## Revue
+
+## Décisions
+
+- Le refus de promotion sans approbation (Flow 6, étape 5) est une leçon montrée, pas une compétence à prouver : aucune étape ne l'exige. Le gate affiche « Approbation de livraison : 0 sur 1. » dès que staging sert v1.2.0, et l'instruction de `deployer_en_staging` invite à tenter la promotion. L'exiger demanderait une trace de refus nouvelle (intention ou `kind`), hors périmètre.
+- Le push du tag (Flow 6, étape 2) est validé par l'étape du build, pas par celle du tag : `repo_state` ne lit que les refs locales, et le build exige le tag sur origin.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu a785e9a = 0909fff rebasé sur integ/pile-11 ; Opus)
+
+CI de 186acb4 (run 50781223848) : verte sous Ubuntu (unshare -n compris) et Windows, installeurs verts, macOS en file au rendu. Empreintes inchangées.
+
+- **Important, medium** (second avis 1), corrigé (186acb4) : l'étape `tagger_la_version` demandait aussi le push sans le juger. L'étape 1 ne demande plus que le tag annoté ; le push passe dans `construire_la_version`, qui ne réussit qu'avec le tag sur origin.
+- **Important, medium** (second avis 3), corrigé (186acb4) : l'E2E réel vérifie le verdict de `tagger_la_version` sur le vrai `read_repo_state` (non passé avant le tag, passé après), dans les deux parcours.
+- Second avis 2 rejeté (voir Décisions) ; low 4 rejeté (onglet par défaut à l'ouverture de la page, voulu) ; low 5 corrigé (test de cohérence de `DELIVERY_STATION` entre Python et JS) ; low 6 rejeté (`delivered` seule source, rendu DOM couvert) ; low 7 rejeté (outils de chain.yaml = outils du poste sondés par tools.toml ; la sonde est un lien de la barrière `rollback`).

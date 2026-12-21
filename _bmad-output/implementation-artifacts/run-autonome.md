@@ -309,3 +309,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 11:33 · 13.3 · second-avis · lot 2 : 0 high, 0 medium, 5 low + 1 signalement (hors ligne sous Windows garanti par drapeaux et env seulement) ; liste blanche sans contournement trouvé ; revue Opus lancée, rebase sur integ/pile-11 · 69d4c8b
 - 2026-12-21 11:44 · 10.4 + 11.3 · CI · pile 11 verte sur les trois OS et les trois installeurs réels (run 50779993976), empreintes entretien-rssi comprises sous unshare -n · e32f279
 - 2026-12-21 11:44 · 10.4 + 11.3 · fusion · pile 11 fusionnée dans main ; arbre de main = pile hors _bmad-output · —
+- 2026-12-21 11:52 · 10.5 · review · passe 1 : 2 Important (medium) corrigés (push du tag jugé par l'étape du build ; verdict du tag en E2E), medium 2 rejeté et consigné en Décisions ; rebasée sur integ/pile-11 ; CI en cours (run 50781223848) ; passe 2 lancée (Sonnet, correctif seul) · 186acb4
+- 2026-12-21 11:52 · 11.5 · dev · reprise lancée : rebase des commits de story sur 10.5, notes de version complétées · —
