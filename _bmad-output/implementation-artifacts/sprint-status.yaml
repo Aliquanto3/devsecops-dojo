@@ -130,14 +130,14 @@ development_status:
   10-1-poser-un-tag-semver-annoté: done
   10-2-construire-la-version-taguée: done
   10-3-promouvoir-une-version-vers-la-prod-simulée-après-approbatio: done
-  10-4-revenir-à-la-version-précédente-par-un-rollback: backlog
+  10-4-revenir-à-la-version-précédente-par-un-rollback: in-progress
   10-5-les-scénarios-de-la-station-4-livraison-dans-les-deux-parcou: backlog
   epic-10-retrospective: optional
 
   epic-11: in-progress
   11-1-décrire-les-barrières-leurs-risques-et-leurs-correspondances: done
   11-2-répondre-à-une-question-du-rssi-avec-une-réponse-et-une-preu: done
-  11-3-passer-l-entretien-rssi: backlog
+  11-3-passer-l-entretien-rssi: in-progress
   11-4-exporter-la-fiche-barrière-risque-preuve: done
   11-5-publier-la-release-v0-3-0: backlog
   epic-11-retrospective: optional
@@ -153,8 +153,8 @@ development_status:
   12-8-publier-v1-0-0-et-la-présenter: backlog
   epic-12-retrospective: optional
 
-  epic-13: backlog
-  13-1-épingler-les-actions-l-image-et-uv-dans-les-gabarits-d-exerc: backlog
+  epic-13: in-progress
+  13-1-épingler-les-actions-l-image-et-uv-dans-les-gabarits-d-exerc: in-progress
   13-2-cadrer-trivy-hors-ligne-quelle-base-quel-usage-quel-poids: backlog
   13-3-intégrer-trivy-hors-ligne-épinglé-et-vérifié: backlog
   epic-13-retrospective: optional

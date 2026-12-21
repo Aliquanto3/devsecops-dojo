@@ -9,8 +9,8 @@ Préparé le 2026-12-20, sur la base de main `b4e7aac`.
 
 | Périmètre | Epics | Note |
 |---|---|---|
-| Dans le run | Epics 10 à 12 | Station 4 · Livraison, entretien RSSI, release v0.3.0 ; de l'Epic 12, seulement 12.2 (dev) et la partie agent de 12.3 (élargi le 2026-12-20 sur demande d'Anaël) |
-| Hors run | — | 12.1, 12.4 et 12.8 (mixtes, après v0.3.0), 12.5 à 12.7 (humaines) |
+| Dans le run | Epics 10 à 13 | Station 4 · Livraison, entretien RSSI, release v0.3.0 ; de l'Epic 12, seulement 12.2 (dev) et la partie agent de 12.3 (élargi le 2026-12-20 sur demande d'Anaël) ; Epic 13 (13.1 à 13.3, élargi le 2026-12-21 par Anaël) |
+| Hors run | Epics 6, 9 et 12 (en partie) | 6.7 et 9.5 (recettes en attente), 12.1, 12.4 et 12.8 (mixtes, après v0.3.0), 12.5 à 12.7 (humaines), audit manuel de 12.3 : jamais confiés à un agent |
 
 Au plus 3 stories en développement à la fois, chacune dans son worktree.
 Plafond global : 5 agents actifs à la fois sous Windows (développement, revue et rebase confondus).
@@ -70,7 +70,7 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 ## Brief
 
 - **Tâche du run** : implémenter les Epics 10 et 11 (Station 4 · Livraison, entretien RSSI) jusqu'à la release v0.3.0, sans Anaël sauf pour C1, les décisions de produit et la publication.
-- **Intention courante** : V3 close le 2026-12-20 (10.3 fusionnée, `8aa0472`) ; prochaine vague V4 (10.4 · 11.3). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, audit manuel en attente), C3, 10.2, 10.3.
+- **Intention courante** : V3 close le 2026-12-20 (10.3 fusionnée, `8aa0472`) ; reprise le 2026-12-21 sur V4 (10.4 · 11.3 · 13.1), puis V4bis (cadrage 13.2), V5 (10.5), V7 (11.5), V8 (13.3 après la décision d'Anaël sur 13.2). Fusionnées sur main : 10.1, 11.1, 12.2, 11.2, 11.4, C2, 12.3 (partie agent, audit manuel en attente), C3, 10.2, 10.3.
 - **Plan des vagues restantes** : V2 (10.2 · C3) → V3 (10.3) → V4 (10.4 · 11.3) → V5 (10.5) → V7 (11.5, release v0.3.0 avec accord d'Anaël). À la reprise : `git worktree prune`, relire la section « Préalable C1 » (décisions), AD-21 du spine et les reports des fiches 10.1, 11.2 (alias de checks pour 11.3), 12.2 (« Pour l'Epic 10 »). C3 se fait avant l'audit manuel de 12.3 (Anaël y verra les bordures foncées).
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
@@ -89,7 +89,17 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 | V4 | 10.4 · 11.3 | 10.4 ← 10.3 ; 11.3 ← 11.2, 10.3 | 10.4 rollback (`env-card`, `button-danger`), scénario « version défaillante » ; 11.3 scénario « Entretien RSSI », section « Savoir en parler » du catalogue, ops `tag` / `approve_delivery` réutilisées |
 | V5 | 10.5 | 10.5 ← 10.4, 11.3 | scénarios Station 4 dans les deux parcours, `content/chain.yaml`, bandeau, carte, catalogue, empreintes |
 | V6 | 12.3 (mixte) | 12.3 ← 11.2, 11.4 | contrôle automatique d'accessibilité en CI, corrections du front (CSS, ARIA) ; audit manuel par Anaël |
-| V7 | 11.5 (mixte) | Epics 10 à 11 ; 11.5 ← 12.2, 12.3 | `pyproject.toml` (0.3.0), `CURRENT_MILESTONE`, README, `docs/releases/v0.3.0.md` |
+| V7 | 11.5 (mixte) | Epics 10 à 11 ; 11.5 ← 12.2, 12.3 | `pyproject.toml` (0.3.0), `CURRENT_MILESTONE`, README, `docs/releases/v0.3.0.md` ; 13.1 y entre si elle est fusionnée avant, 13.2 et 13.3 ne retiennent pas la release |
+
+## Sprint 4 — Epic 13 (durcir la chaîne d'approvisionnement), ajouté le 2026-12-21
+
+| Vague | Stories en parallèle | Après | Fichiers ou écrans touchés |
+|---|---|---|---|
+| V4 | 13.1 | — | gabarits d'exercice (`content/exercise/{llm,no_ai}/.github/workflows/ci.yml` et `.gitlab-ci.yml`), `docs/fiches/trivy-litellm.md`, `tests/test_template_pinning.py` (nouveau), `content/fingerprints.json` (seul fichier partagé avec 10.4 et 11.3 : régénéré après rebase par `uv run python scripts/update_fingerprints.py`, jamais fusionné à la main) |
+| V4bis | 13.2 (cadrage, Opus) | — | note `_bmad-output/planning-artifacts/cadrage/trivy-hors-ligne.md` seulement, aucun `src/` ; ni second avis ni revue (documentation) ; mesures macOS et Linux par une branche jetable `spike/trivy-mesure`, supprimée après ; téléchargement de Trivy et de sa base permis (maintenance) ; choix A, B, C ou D à Anaël (`decisions-a-confirmer.md`) |
+| V8 | 13.3 ★ | 13.3 ← 13.2 (décision d'Anaël) | `tools.toml`, `install.ps1`, `install.sh`, diagnostic, `toolrun`, spine (AD-11 ou nouvel AD, table Stack), `NOTICE`, et selon l'option `content/pipeline.yaml`, les trois écritures des gabarits, les empreintes ; story à risque : fiche relue par `agent-cost-kit:reviewer` avant le code, critères réalignés sur l'option avec la date de la décision ; jamais en parallèle d'une story qui touche ces fichiers |
+
+Notes : V5 (10.5) passe après 13.1 si 13.1 n'est pas fusionnée avant (empreintes). Tests garde-fous de 13.1 : `tests/test_pipeline_files.py`, `tests/test_fingerprints.py`, `tests/test_restart.py`.
 
 Notes de planification :
 - 10.1 et 11.2 touchent toutes deux `web/static/js`, mais pas les mêmes fichiers (graphe contre panneau) : elles ne sont pas dans la même vague de toute façon.
@@ -215,3 +225,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 23:19 · 10.3 · pile · empilée sur integ/pile-8 (base main avec la PR #8), CI de la pile lancée (run 50687733229) ; fiche 10.3 remplie · 8aa0472
 - 2026-12-20 23:30 · 10.3 · CI · verte sur les trois OS sur la pile 8 (run 50687733229) · 8aa0472
 - 2026-12-20 23:30 · 10.3 · fusion · pile 8 en avance rapide sur main ; main vérifié (0fa9588 dans origin/main, delivery_probe_timeout_s présent) ; V3 close · 8aa0472
+- 2026-12-21 09:16 · — · décision · périmètre élargi par Anaël : Epic 13 (13.1 à 13.3) dans le run, en plus des Epics 10 à 12 (V4 10.4 · 11.3, V5 10.5, V7 11.5) ; hors run, jamais confiés à un agent : 6.7 et 9.5 (recettes en attente), 12.1, 12.4 et 12.8 (mixtes, après v0.3.0), 12.5 à 12.7 (humaines), audit manuel de 12.3 ; vagues V4 (10.4 · 11.3 · 13.1), V4bis (13.2), V5 (10.5), V7 (11.5), V8 (13.3) · e487e53
+- 2026-12-21 09:19 · — · reprise · V4 : worktree prune fait, pool non paginé 2,60 Go, 10,4 Go libres ; fiches 10.4, 11.3 et 13.1 écrites ; worktrees réutilisés (wt-10-3 → 10.4, wt-11-2 → 11.3, wt-c3 → 13.1) · —
