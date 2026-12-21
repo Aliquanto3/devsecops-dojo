@@ -49,3 +49,12 @@ Commit 1b93545 (branche `story/13-1-epinglage-gabarits`).
 ## Reports
 
 ## Revue
+
+### Passe 1 (2026-12-21, SHA revu 5b5189a, CI verte ; Opus)
+
+- Rejeté, medium (second avis 1) : relevé du digest déjà consigné par l'orchestrateur (section Décisions).
+- Corrigé, low (second avis 2) dans 0fd3669 : le commentaire `# Python 3.14.N, relevé du AAAA-MM-JJ` juste avant `image:` est exigé (`test_image_sans_commentaire_de_version_detectee`).
+- Rejeté, low (second avis 3) : `tests/test_stack_versions.py` confronte déjà `tools.toml` à la table Stack ; test renommé `test_version_uv_de_tools_toml`.
+- Corrigé, low (second avis 4) dans 0fd3669 : `pip3 install uv`, `pip install "uv"`, `python -m pip install 'uv>=…'`, image en mapping et `image:` vide détectés (tests paramétrés).
+- Second avis 5 à 9 confirmés ; critères 4 et 5 vérifiés. Aucun constat Important : pas de passe 2. CI de branche verte sur les trois OS (run 50763393436, 0fd3669).
+

@@ -264,3 +264,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:56 · 13.3 · décision · orchestrateur (technique) : une story, deux lots développés l'un après l'autre (13.3 lot a, puis lot b après 10.5), chacun avec second avis et revue · —
 - 2026-12-21 09:58 · 13.3 · décision · Anaël : échec du téléchargement de Trivy → installation terminée sans Trivy, avertissement, scénario indisponible avec sa raison (gitleaks garde son arrêt) · —
 - 2026-12-21 09:58 · 13.3 · dev · lancé, lot 1 seul (provisionnement ; dev-story Opus, wt-11-4, branche story/13-3-trivy) · —
+- 2026-12-21 10:06 · 13.1 · review · passe 1 : 0 Important ; low 2 et 4 corrigés (commentaire de l'image exigé, formes pip3/mapping détectées), medium 1 et low 3 rejetés ; CI verte sur les trois OS (run 50763393436) · 0fd3669
+- 2026-12-21 10:07 · 13.1 · pile · empilée sur integ/pile-9 (base main ad8f804), CI de la pile lancée (run 50766389447) · 5817a7e
