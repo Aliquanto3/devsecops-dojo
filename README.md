@@ -43,7 +43,10 @@ L'installeur place uv dans votre profil, récupère l'application dans
 `%LOCALAPPDATA%\DevSecOpsDojo\app` (clone avec `core.autocrlf=false`), installe PortableGit
 seulement si git est absent ou antérieur à 2.38, lance `uv sync`, précharge le cache uv
 (`uv-cache` : Python géré et paquets des exercices, pour travailler ensuite hors ligne), installe
-gitleaks (archive vérifiée par la somme SHA-256 de la release), puis écrit `install.json`.
+gitleaks (archive vérifiée par la somme SHA-256 de la release) et Trivy (archive vérifiée par
+la somme SHA-256 écrite dans `tools.toml`), puis écrit `install.json`. Si Trivy ne peut pas être
+téléchargé ou vérifié, l'installation se termine sans lui, avec un avertissement : seul son scénario
+de la station 3 est alors indisponible.
 Relancez la même commande pour mettre à jour : `progress.json` est conservé, et une
 installation interrompue reprend là où elle s'est arrêtée.
 
@@ -68,7 +71,9 @@ L'installeur (`sh` POSIX) place uv dans votre profil, récupère l'application d
 installe pixi 0.82.0 dans le profil puis git (conda-forge) ; sous macOS, il ne lance `/usr/bin/git`
 qu'après `xcode-select -p`, pour ne pas ouvrir la fenêtre d'installation des outils Xcode. Il lance `uv sync`,
 précharge le cache uv (`uv-cache` : Python géré et paquets des exercices, pour travailler ensuite hors ligne),
-installe gitleaks (archive vérifiée par la somme SHA-256 de la release), puis écrit `install.json`.
+installe gitleaks (archive vérifiée par la somme SHA-256 de la release) et Trivy (archive vérifiée
+par la somme SHA-256 écrite dans `tools.toml` ; en cas d'échec, l'installation se termine sans lui, avec un
+avertissement), puis écrit `install.json`.
 Relancez la même commande pour mettre à jour : `progress.json` est conservé, et une installation
 interrompue reprend là où elle s'est arrêtée.
 
@@ -83,7 +88,7 @@ interrompue reprend là où elle s'est arrêtée.
 
 L'application n'envoie aucune télémétrie et ne fait aucun appel réseau, sauf l'exécution facultative
 du code LLM (parcours LLM, sur confirmation de votre part) ; seules l'installation et sa mise à jour
-téléchargent (uv, git si besoin, les paquets, gitleaks). Le serveur n'écoute que sur `127.0.0.1`,
+téléchargent (uv, git si besoin, les paquets, gitleaks, Trivy). Le serveur n'écoute que sur `127.0.0.1`,
 et toute l'interface est servie par l'application elle-même, sans ressource externe.
 
 ## Lancer

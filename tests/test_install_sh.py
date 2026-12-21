@@ -9,11 +9,13 @@ pixi, le proxy et l'absence de droits administrateur ne se vérifient que sur un
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -512,3 +514,188 @@ def test_migration_de_l_ancien_dossier_de_donnees(tmp_path: Path) -> None:
 def test_ancienne_variable_d_installeur_en_repli(tmp_path: Path) -> None:
     out = _lib("printf '%s' \"$DEVSECOPS_DOJO_INSTALL_REF\"", tmp_path, WDS_INSTALL_REF="v9.9.9")
     assert out == "v9.9.9"
+
+
+# --- Story 13.3 (lot 1) : Trivy épinglé par les sommes de tools.toml (AD-15, AD-16) ---------
+
+TRIVY = load_registry(TOOLS).get("trivy")
+TRIVY_URL = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/"
+# (uname -s, uname -m) simulés -> clé de [tool.sha256], archive officielle.
+TRIVY_PLATFORMS = [
+    ("Linux", "x86_64", "linux_x64", "trivy_0.77.0_Linux-64bit.tar.gz"),
+    ("Linux", "aarch64", "linux_arm64", "trivy_0.77.0_Linux-ARM64.tar.gz"),
+    ("Darwin", "x86_64", "macos_x64", "trivy_0.77.0_macOS-64bit.tar.gz"),
+    ("Darwin", "arm64", "macos_arm64", "trivy_0.77.0_macOS-ARM64.tar.gz"),
+]
+
+
+def test_sommes_de_trivy_lues_comme_python() -> None:
+    # D2 : sous-table `[tool.sha256]` et clés à chiffres (`linux_arm64`) lues par le mini-lecteur.
+    assert _lib("tool_value trivy provisioned_version") == TRIVY.provisioned_version == "0.77.0"
+    assert len(TRIVY.sha256) == 5
+    for key, digest in TRIVY.sha256.items():
+        assert _lib(f"tool_value trivy {key} sha256") == digest, key
+    assert _lib("tool_value trivy bundled_rules") == TRIVY.bundled_rules
+    # Une clé de sous-table ne fuit pas vers l'entrée principale ni vers un autre outil.
+    assert _lib("tool_value trivy linux_x64") == ""
+    assert _lib("tool_value gitleaks linux_x64 sha256") == ""
+
+
+@pytest.mark.parametrize(("os_name", "arch", "key", "archive"), TRIVY_PLATFORMS)
+def test_trivy_verifie_par_la_somme_de_tools_toml(
+    tmp_path: Path, os_name: str, arch: str, key: str, archive: str
+) -> None:
+    out = _install(
+        tmp_path,
+        DEVSECOPS_DOJO_INSTALL_SIMULATE_OS=os_name,
+        DEVSECOPS_DOJO_INSTALL_SIMULATE_ARCH=arch,
+        DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT="2.43.0",
+        DEVSECOPS_DOJO_INSTALL_SIMULATE_UV="0.13.1",
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    log = _log(tmp_path)
+    assert f"download {TRIVY_URL}{archive}" in log
+    assert f"trivy-verify {archive} {TRIVY.sha256[key]}" in log
+    # Aucun fichier de sommes de la release n'est lu pour Trivy.
+    assert not any("trivy" in line and "checksums" in line for line in log)
+    verify = log.index(f"trivy-verify {archive} {TRIVY.sha256[key]}")
+    assert log.index(f"trivy-extract {archive}") > verify
+    assert (tmp_path / "tools" / "trivy" / "trivy").exists()
+    assert (tmp_path / "tools" / "trivy" / "LICENSE").exists()
+    assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))
+    versions = _record(tmp_path)["versions"]
+    assert isinstance(versions, dict) and versions["trivy"] == "0.77.0"
+    assert "Avertissement" not in out.stderr
+
+
+def test_trivy_deja_present_pas_de_second_telechargement(tmp_path: Path) -> None:
+    env = {"DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT": "2.43.0"}
+    assert _install(tmp_path, **env).returncode == 0
+    out = _install(tmp_path, **env)
+    assert out.returncode == 0
+    log = _log(tmp_path)
+    assert sum(line.startswith(f"download {TRIVY_URL}") for line in log) == 1
+    assert sum(line.startswith("trivy-extract") for line in log) == 1
+    assert "Trivy 0.77.0 déjà présent." in out.stdout
+    versions = _record(tmp_path)["versions"]
+    assert isinstance(versions, dict) and versions["trivy"] == "0.77.0"
+
+
+@pytest.mark.parametrize(
+    ("failure", "cause"),
+    [
+        (
+            "trivy-checksum",
+            "la somme SHA-256 de « trivy_0.77.0_Linux-64bit.tar.gz » ne correspond pas à celle "
+            "de tools.toml",
+        ),
+        ("trivy-download", "Le téléchargement de trivy_0.77.0_Linux-64bit.tar.gz a échoué"),
+    ],
+)
+def test_echec_de_trivy_installation_terminee_sans_lui(
+    tmp_path: Path, failure: str, cause: str
+) -> None:
+    # Décision du 2026-12-21 : un échec de Trivy n'arrête pas l'installation (gitleaks, si).
+    # Plateforme fixée : le nom de l'archive attendu ne dépend pas du poste qui lance le test.
+    env = {
+        "DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT": "2.43.0",
+        "DEVSECOPS_DOJO_INSTALL_SIMULATE_ARCH": "x86_64",
+    }
+    out = _install(tmp_path, DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=failure, **env)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "Installation terminée" in out.stdout
+    warning = f"Avertissement : Trivy n'est pas installé : {cause}"
+    assert warning in out.stderr and warning in out.stdout  # affiché, puis rappelé à la fin
+    assert "station 3" in out.stderr and "Relancez la même commande" in out.stderr
+    assert not (tmp_path / "tools" / "trivy").exists()
+    assert not (tmp_path / "tools" / "trivy.new").exists()
+    assert not list((tmp_path / "cache" / "downloads").glob("trivy_*"))
+    versions = _record(tmp_path)["versions"]
+    assert isinstance(versions, dict) and "trivy" not in versions
+    assert versions["gitleaks"] == "8.30.1"
+    # Relance sans échec : Trivy est installé.
+    assert _install(tmp_path, **env).returncode == 0
+    assert (tmp_path / "tools" / "trivy" / "trivy").exists()
+    versions = _record(tmp_path)["versions"]
+    assert isinstance(versions, dict) and versions["trivy"] == "0.77.0"
+
+
+def test_trivy_sans_somme_dans_tools_toml_n_est_pas_telecharge(tmp_path: Path) -> None:
+    registry = tmp_path / "tools.toml"
+    text = TOOLS.read_text("utf-8")
+    registry.write_text(text.replace(f'linux_x64 = "{TRIVY.sha256["linux_x64"]}"\n', ""), "utf-8")
+    out = _lib(
+        f"OS_NAME=linux; ARCH=x64; DATA_DIR='{(tmp_path / 'd').as_posix()}'; "
+        f"REGISTRY='{registry.as_posix()}'; install_trivy; echo \"[$TRIVY_VERSION]\"",
+        tmp_path,
+    )
+    assert out.endswith("[]")
+    assert not (tmp_path / "d" / "tools" / "trivy").exists()
+
+
+def test_nom_des_archives_de_trivy() -> None:
+    for _os, _arch, key, archive in TRIVY_PLATFORMS:
+        os_name, arch = key.split("_")
+        assert _lib(f"OS_NAME={os_name}; ARCH={arch}; trivy_archive 0.77.0") == archive
+
+
+def _trivy_tgz(tmp_path: Path) -> Path:
+    archive = tmp_path / "trivy.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        for name, content in (
+            ("trivy", b"binaire de test"),
+            ("LICENSE", b"Apache-2.0"),
+            ("README.md", b"ignore"),
+            ("../evil", b"hors du dossier"),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(content)
+            info.mode = 0o644
+            tf.addfile(info, io.BytesIO(content))
+    return archive
+
+
+def _trivy_real(
+    tmp_path: Path, archive: Path, digest: str | None
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """`install_trivy` hors simulation sur une vraie archive tar.gz (tar du poste : GNU sous
+    Linux, BSD sous macOS) : seul le transfert est remplacé (copie locale au lieu de GitHub) ;
+    somme, extraction et ménage sont ceux de l'installeur."""
+    registry = tmp_path / "tools.toml"
+    text = TOOLS.read_text("utf-8")
+    if digest is not None:
+        text = text.replace(TRIVY.sha256["linux_x64"], digest)
+    registry.write_text(text, "utf-8")
+    data = tmp_path / "d"
+    code = (
+        f". '{SCRIPT}'; SIMULATE=0; OS_NAME=linux; ARCH=x64; DATA_DIR='{data}'; "
+        f"REGISTRY='{registry}'; "
+        'download() { mkdir -p "$(dirname "$2")" && cp ' + f"'{archive}'" + ' "$2"; }; '
+        'install_trivy; echo "[$TRIVY_VERSION]"'
+    )
+    out = _sh(["-c", code], _env(data, DEVSECOPS_DOJO_INSTALL_LIBONLY="1"))
+    assert out.returncode == 0, out.stderr
+    assert not (tmp_path / "evil").exists() and not (data / "tools" / "evil").exists()
+    assert not list((data / "cache" / "downloads").glob("trivy_*"))
+    assert not (data / "tools" / "trivy.new").exists()
+    return out, data
+
+
+def test_trivy_vraie_archive_a_somme_fausse_rien_installe(tmp_path: Path) -> None:
+    # Somme de tools.toml (celle de la vraie release) contre une autre archive : refusée,
+    # sans simulation de la vérification.
+    out, data = _trivy_real(tmp_path, _trivy_tgz(tmp_path), None)
+    assert out.stdout.strip().endswith("[]"), out.stdout
+    assert "la somme SHA-256 de « trivy_0.77.0_Linux-64bit.tar.gz » ne correspond pas" in out.stderr
+    assert not (data / "tools" / "trivy").exists()
+
+
+def test_trivy_vraie_archive_a_bonne_somme_extraite(tmp_path: Path) -> None:
+    archive = _trivy_tgz(tmp_path)
+    out, data = _trivy_real(tmp_path, archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+    assert out.stdout.strip().endswith("[0.77.0]"), out.stdout + out.stderr
+    target = data / "tools" / "trivy"
+    assert (target / "trivy").read_bytes() == b"binaire de test"
+    assert os.access(target / "trivy", os.X_OK)
+    assert (target / "LICENSE").read_bytes() == b"Apache-2.0"
+    assert sorted(p.name for p in target.iterdir()) == ["LICENSE", "trivy"]

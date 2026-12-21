@@ -144,7 +144,7 @@ Règles de dépendance :
       progress.json                       # progress seul (AD-14)
       diagnostic_seen                     # web seul : marqueur du premier diagnostic (`web/app.py`)
       gitconfig                           # GIT_CONFIG_GLOBAL (AD-3)
-      tools/                              # git portable, gitleaks (AD-15)
+      tools/                              # git portable, gitleaks, trivy (AD-15)
       uv-cache/                           # UV_CACHE_DIR, préchargé à l'installation (AD-12)
       logs/                               # journaux de l'application
       workspaces/<parcours>/<scenario_id>.<mode>/
@@ -242,7 +242,7 @@ Règles de dépendance :
   - `toolrun` résout chaque outil par le registre d'AD-16, jamais par le PATH.
   - Environnement : `UV_OFFLINE=1`, `UV_CACHE_DIR=<data>/uv-cache`, `UV_PYTHON_DOWNLOADS=never`, `UV_PYTHON_PREFERENCE=only-managed`, `PIP_NO_INDEX=1`, `NO_PROXY` et `no_proxy` à `127.0.0.1,localhost`, `HTTP(S)_PROXY` et `ALL_PROXY` retirés, `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, `RUFF_CACHE_DIR`, `COVERAGE_FILE` et `PRE_COMMIT_HOME` dans `cache/`, `PYTEST_ADDOPTS=-p no:cacheprovider`, entrée standard fermée.
   - L'installation précharge dans `uv-cache` l'interpréteur Python géré et chaque version de paquet qu'un état de scénario peut demander, y compris la version corrigée d'une dépendance vulnérable. L'environnement d'exercice d'un espace (`cache/venv/`) et ceux des runs sont créés par `uv sync --offline --frozen` depuis le `uv.lock` du gabarit.
-  - Les outils de la chaîne (ruff, pytest, pytest-cov, coverage, diff-cover, bandit, pip-audit, pre-commit) sont des dépendances du gabarit, verrouillées dans son `uv.lock`, et un groupe `chain` du projet, à la même version. gitleaks est le binaire de `tools/`.
+  - Les outils de la chaîne (ruff, pytest, pytest-cov, coverage, diff-cover, bandit, pip-audit, pre-commit) sont des dépendances du gabarit, verrouillées dans son `uv.lock`, et un groupe `chain` du projet, à la même version. gitleaks et trivy sont les binaires de `tools/`.
 
 ### AD-13 — Aucun appel réseau, sauf `llmrun`
 
@@ -270,12 +270,13 @@ Règles de dépendance :
 - **Binds:** install.ps1, install.sh, diagnostic, config ; FR-18, FR-19, NFR-5, NFR-12 ; question ouverte 1 du PRD et point UX « git en locale française »
 - **Prevents:** un git sans bash ni traductions par défaut sous Windows ; une installation qui exige un compte administrateur ; un téléchargement non vérifié.
 - **Rule:**
-  - L'installeur (PowerShell sous Windows, sh sous macOS et Linux) installe uv dans le profil de l'utilisateur, récupère l'application (clone avec `-c core.autocrlf=false`, ou zip), lance `uv sync`, précharge `uv-cache` (AD-12), provisionne git et gitleaks dans `<data>/tools/`, puis écrit `install.json`. Il respecte `HTTPS_PROXY` et pose `UV_SYSTEM_CERTS=true` si un proxy est détecté. Il dit en français quoi régler en cas d'échec et propose la voie clone ou zip.
+  - L'installeur (PowerShell sous Windows, sh sous macOS et Linux) installe uv dans le profil de l'utilisateur, récupère l'application (clone avec `-c core.autocrlf=false`, ou zip), lance `uv sync`, précharge `uv-cache` (AD-12), provisionne git, gitleaks et Trivy dans `<data>/tools/`, puis écrit `install.json`. Il respecte `HTTPS_PROXY` et pose `UV_SYSTEM_CERTS=true` si un proxy est détecté. Il dit en français quoi régler en cas d'échec et propose la voie clone ou zip.
   - **git.** Un git du poste à la version minimale ou plus (AD-16) est utilisé tel quel. Sinon :
     - Windows : PortableGit de Git for Windows, extrait sans droits administrateur (`-y -gm2 -InstallPath=…`). MinGit est écarté : il n'a ni bash ni messages traduits, donc git y parlerait anglais.
     - macOS et Linux : `pixi global install git` (conda-forge), dans le profil de l'utilisateur.
     - Sous macOS, le diagnostic teste `xcode-select -p` avant d'appeler `/usr/bin/git`, pour ne pas ouvrir la fenêtre d'installation des outils Xcode.
   - **gitleaks** : archive officielle de la release GitHub pour l'OS et l'architecture, vérifiée par le `checksums.txt` de la release, extraite dans `tools/`. Une somme fausse arrête l'installation de l'outil, avec un message en français.
+  - **Trivy** : archive officielle de la release GitHub pour l'OS et l'architecture (Windows ARM64 : l'archive x64, par émulation), vérifiée par la somme SHA-256 écrite dans `tools.toml` (`[tool.sha256]`, une par archive), **jamais** par le `checksums.txt` de la release. Extraite dans `<data>/tools/trivy/` (exécutable et `LICENSE`). Un échec du téléchargement, de la somme ou de l'extraction ne bloque pas l'installation (décision du 2026-12-21) : rien n'est installé, l'archive est supprimée, un avertissement en français le dit, et seul le scénario qui déclare Trivy devient indisponible (AD-16). Les sommes sont relevées par `scripts/update_trivy.py`, après vérification de la signature Sigstore de chaque archive ; l'installeur ne vérifie pas la signature.
   - Les versions provisionnées et les URL sont dans `tools.toml` (AD-16).
 
 ### AD-16 — Registre d'outils unique, versions minimales
@@ -291,6 +292,7 @@ Règles de dépendance :
     | git | ≥ 2.38 | `merge-tree --write-tree` (AD-8) |
     | uv | ≥ 0.11.0 | `UV_SYSTEM_CERTS` |
     | gitleaks | ≥ 8.20.0 | `gitleaks git --pre-commit --staged` |
+    | trivy | = 0.77.0 | règles embarquées liées à la version |
     | ruff, pytest, pytest-cov, coverage, diff-cover, bandit, pip-audit, pre-commit | = version du `uv.lock` du gabarit | installés par uv ; un écart veut dire environnement abîmé, réparé par `uv sync` |
 
   - La langue de git est une ligne du diagnostic (« git parle français » ou « git parle anglais : traductions absentes »), informative, jamais bloquante.
@@ -409,6 +411,7 @@ Règles de dépendance :
 | pip-audit | 2.10.1 |
 | pre-commit | 4.7.0 |
 | gitleaks | 8.30.1 |
+| Trivy | 0.77.0 |
 | Git for Windows (PortableGit) | 2.56.0.windows.2 |
 | git (conda-forge, via pixi) | 2.56.0 |
 | pixi | 0.82.0 |

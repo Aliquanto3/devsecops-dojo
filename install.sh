@@ -22,7 +22,8 @@
 #   DEVSECOPS_DOJO_INSTALL_SIMULATE_UV=<version|none>, DEVSECOPS_DOJO_INSTALL_SIMULATE_OS=<Darwin|Linux>,
 #   DEVSECOPS_DOJO_INSTALL_SIMULATE_ARCH=<uname -m>, DEVSECOPS_DOJO_INSTALL_SIMULATE_XCODE=<ok|missing>,
 #   DEVSECOPS_DOJO_INSTALL_SIMULATE_TOOLS_TOML=<fichier>,
-#   DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=<étapes séparées par des virgules : download, pixi, clone, sync, preload, checksum>,
+#   DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=<étapes séparées par des virgules : download, pixi, clone, sync, preload, checksum,
+#     trivy-download, trivy-checksum>,
 #   DEVSECOPS_DOJO_INSTALL_LIBONLY=1 (définit les fonctions sans rien lancer).
 
 INSTALLER_VERSION=1
@@ -59,6 +60,14 @@ step() {
 }
 
 info() { printf '    %s\n' "$1"; }
+
+# warn <texte> : avertissement non bloquant, affiché tout de suite et rappelé à la fin.
+WARNINGS=''
+warn() {
+    printf '    Avertissement : %s\n' "$1" >&2
+    WARNINGS="$WARNINGS$1
+"
+}
 
 # fail <cause> [<variables à régler>] [<voie de repli>] : à n'appeler que hors de $( ).
 fail() {
@@ -100,13 +109,14 @@ version_at_least() {
 
 # tool_value <id> <clé> [<sous-table>] : valeur texte de tools.toml, lue sur $REGISTRY.
 # Mini-lecteur (pas de parseur TOML en sh) : « [[tool]] », « [tool.<nom>] », valeurs entre guillemets.
+# Noms à chiffres admis : « [tool.sha256] », « linux_arm64 » (sommes par plateforme).
 tool_value() {
     awk -v id="$1" -v key="$2" -v sect="${3:-}" '
         { sub(/\r$/, "") }
         /^[[:space:]]*#/ { next }
         /^\[\[tool\]\]/ { cur = ""; s = ""; next }
-        /^\[tool\.[A-Za-z_]+\]/ { s = $0; sub(/^\[tool\./, "", s); sub(/\].*/, "", s); next }
-        /^[[:space:]]*[A-Za-z_]+[[:space:]]*=/ {
+        /^\[tool\.[A-Za-z0-9_]+\]/ { s = $0; sub(/^\[tool\./, "", s); sub(/\].*/, "", s); next }
+        /^[[:space:]]*[A-Za-z0-9_]+[[:space:]]*=/ {
             k = $0; sub(/[[:space:]]*=.*/, "", k); gsub(/[[:space:]]/, "", k)
             v = $0; sub(/^[^=]*=[[:space:]]*/, "", v)
             if (match(v, /^"[^"]*"/)) val = substr(v, RSTART + 1, RLENGTH - 2); else val = ""
@@ -259,7 +269,14 @@ init_network() {
 }
 
 # fetch <url> <destination> : téléchargement vers un .part renommé à la fin (jamais de fichier tronqué).
+# Un échec arrête l'installation (voir download pour un échec toléré).
 fetch() {
+    download "$1" "$2" || fail "$_fetch_err" "$NETWORK_SETTINGS" "$ROUTE_TEXT"
+}
+
+# download <url> <destination> : comme fetch, mais rend 1 sur échec, cause dans _fetch_err.
+download() {
+    _fetch_err=''
     if [ -s "$2" ]; then
         info "Déjà téléchargé : $(basename "$2")"
         return 0
@@ -268,7 +285,8 @@ fetch() {
     if [ "$SIMULATE" = 1 ]; then
         sim_log "download $1"
         if simulated_failure download; then
-            fail "Le téléchargement de $1 a échoué (simulation)." "$NETWORK_SETTINGS" "$ROUTE_TEXT"
+            _fetch_err="Le téléchargement de $1 a échoué (simulation)."
+            return 1
         fi
         case $1 in
             */tools.toml)
@@ -294,7 +312,8 @@ fetch() {
     fi
     if [ "$_fetch_rc" -ne 0 ] || [ ! -s "$_part" ]; then
         rm -f "$_part"
-        fail "Le téléchargement de $1 a échoué (code $_fetch_rc) : $_fetch_err" "$NETWORK_SETTINGS" "$ROUTE_TEXT"
+        _fetch_err="Le téléchargement de $1 a échoué (code $_fetch_rc) : $_fetch_err"
+        return 1
     fi
     mv -f "$_part" "$2" || fail "impossible d'écrire $2." 'DEVSECOPS_DOJO_DATA_DIR (dossier accessible en écriture)' ''
 }
@@ -715,6 +734,111 @@ install_gitleaks() {
     rm -f "$_dl/$_name" "$_dl/gitleaks_${GL_VERSION}_checksums.txt"
 }
 
+# trivy_archive <version> : nom de l'archive officielle de Trivy pour OS_NAME et ARCH.
+trivy_archive() {
+    case "$OS_NAME-$ARCH" in
+        macos-x64) printf 'trivy_%s_macOS-64bit.tar.gz' "$1" ;;
+        macos-arm64) printf 'trivy_%s_macOS-ARM64.tar.gz' "$1" ;;
+        linux-x64) printf 'trivy_%s_Linux-64bit.tar.gz' "$1" ;;
+        linux-arm64) printf 'trivy_%s_Linux-ARM64.tar.gz' "$1" ;;
+    esac
+}
+
+# skip_trivy <cause> : Trivy non installé, l'installation continue (décision du 2026-12-21).
+skip_trivy() {
+    TRIVY_VERSION=''
+    warn "Trivy n'est pas installé : $1 L'installation continue sans lui : seul le scénario Trivy de la station 3 sera indisponible, et la page Diagnostic de l'application en dira la raison. Relancez la même commande plus tard pour l'ajouter."
+}
+
+# install_trivy : archive officielle de la release, vérifiée par la somme SHA-256 écrite dans
+# tools.toml (jamais par un fichier de la release), extraite dans tools/trivy. Un échec
+# (téléchargement, somme, extraction) n'arrête pas l'installation : rien n'est installé,
+# l'archive est supprimée, un avertissement le dit. Pose TRIVY_VERSION (vide si non installé).
+install_trivy() {
+    TRIVY_VERSION=''
+    _tv=$(tool_value trivy provisioned_version)
+    if [ -z "$_tv" ]; then
+        skip_trivy 'tools.toml ne le déclare pas.'
+        return 0
+    fi
+    _tvexe="$DATA_DIR/tools/trivy/trivy"
+    if [ -x "$_tvexe" ]; then
+        if [ "$SIMULATE" = 1 ] || [ "$(probe_version "$_tvexe" --version)" = "$_tv" ]; then
+            info "Trivy $_tv déjà présent."
+            TRIVY_VERSION=$_tv
+            return 0
+        fi
+    fi
+    _name=$(trivy_archive "$_tv")
+    _expected=$(tool_value trivy "${OS_NAME}_${ARCH}" sha256)
+    case $_expected in
+        '' | *[!0-9a-f]*)
+            skip_trivy "tools.toml ne donne pas de somme SHA-256 valide pour « $_name »."
+            return 0
+            ;;
+    esac
+    if [ "${#_expected}" -ne 64 ]; then
+        skip_trivy "tools.toml ne donne pas de somme SHA-256 valide pour « $_name »."
+        return 0
+    fi
+    _dl="$DATA_DIR/cache/downloads"
+    rm -f "$_dl/$_name"
+    info "Installation de Trivy $_tv (archive vérifiée par la somme SHA-256 de tools.toml)."
+    if simulated_failure trivy-download; then
+        _fetch_err="Le téléchargement de $_name a échoué (simulation)."
+        _tvrc=1
+    else
+        download "https://github.com/aquasecurity/trivy/releases/download/v$_tv/$_name" "$_dl/$_name"
+        _tvrc=$?
+    fi
+    if [ "$_tvrc" -ne 0 ]; then
+        rm -f "$_dl/$_name"
+        skip_trivy "$_fetch_err Si un proxy bloque GitHub, réglez HTTPS_PROXY."
+        return 0
+    fi
+    if [ "$SIMULATE" = 1 ]; then
+        # L'archive simulée ne peut pas avoir la vraie somme : on journalise l'attendue et on la reprend.
+        sim_log "trivy-verify $_name $_expected"
+        if simulated_failure trivy-checksum; then _tvrc=1; else _tvrc=0; fi
+    else
+        verify_sha256 "$_dl/$_name" "$_expected"
+        _tvrc=$?
+    fi
+    if [ "$_tvrc" -ne 0 ]; then
+        rm -f "$_dl/$_name"
+        if [ "$_tvrc" -eq 2 ]; then
+            skip_trivy "aucun outil de somme SHA-256 (sha256sum, shasum, openssl) n'est disponible pour vérifier « $_name ». L'archive est supprimée."
+        else
+            skip_trivy "la somme SHA-256 de « $_name » ne correspond pas à celle de tools.toml (téléchargement corrompu ou intercepté). L'archive est supprimée."
+        fi
+        return 0
+    fi
+    _new="$DATA_DIR/tools/trivy.new"
+    rm -rf "$_new"
+    mkdir -p "$_new"
+    if [ "$SIMULATE" = 1 ]; then
+        sim_log "trivy-extract $_name"
+        printf 'simulation' >"$_new/trivy"
+        printf 'simulation' >"$_new/LICENSE"
+    else
+        # L'exécutable seul est obligatoire ; LICENSE (Apache-2.0) est gardé à côté s'il est là
+        # (second appel, toléré en échec : un membre absent ferait échouer tout l'appel).
+        tar -xzf "$_dl/$_name" -C "$_new" trivy </dev/null 2>/dev/null
+        tar -xzf "$_dl/$_name" -C "$_new" LICENSE </dev/null 2>/dev/null || true
+    fi
+    if [ ! -f "$_new/trivy" ]; then
+        rm -rf "$_new"
+        rm -f "$_dl/$_name"
+        skip_trivy "l'archive « $_name » ne contient pas l'exécutable attendu."
+        return 0
+    fi
+    chmod +x "$_new/trivy"
+    rm -rf "$DATA_DIR/tools/trivy"
+    mv "$_new" "$DATA_DIR/tools/trivy" || fail "impossible d'écrire $DATA_DIR/tools/trivy." 'DEVSECOPS_DOJO_DATA_DIR (dossier accessible en écriture)' ''
+    rm -f "$_dl/$_name"
+    TRIVY_VERSION=$_tv
+}
+
 # get_registry : pose REGISTRY (tools.toml à côté du script, sinon téléchargé du dépôt).
 get_registry() {
     if [ -f "$0" ] && [ -f "$(dirname "$0")/tools.toml" ]; then
@@ -873,6 +997,10 @@ main() {
     add_version gitleaks "$GL_VERSION"
     if [ -n "${PIXI_VERSION:-}" ]; then add_version pixi "$PIXI_VERSION"; fi
 
+    step 'Trivy'
+    install_trivy
+    if [ -n "$TRIVY_VERSION" ]; then add_version trivy "$TRIVY_VERSION"; fi
+
     step 'Enregistrement'
     DURATION=$(($(date +%s) - START))
     write_install_json "$DURATION"
@@ -880,6 +1008,9 @@ main() {
     [ -f "$DATA_DIR/progress.json" ] && info 'progress.json conservé tel quel.'
 
     printf '\nInstallation terminée.\n'
+    if [ -n "$WARNINGS" ]; then
+        printf '%s' "$WARNINGS" | while IFS= read -r _w; do printf 'Avertissement : %s\n' "$_w"; done
+    fi
     printf "Lancer l'application :\n"
     printf '    "%s" run --project "%s" devsecops-dojo\n' "$UV_PATH" "$APP_DIR"
     if [ "$UV_PATH" != uv ] && ! command -v uv >/dev/null 2>&1; then

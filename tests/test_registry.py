@@ -95,6 +95,9 @@ def _tool(**overrides: object) -> dict[str, object]:
         {"version_regex": "("},
         {"resolution": "inconnue"},
         {"extra": 1},
+        {"sha256": {"linux_x64": "0" * 63}},
+        {"sha256": {"linux_x64": "A" * 64}},
+        {"sha256": {"windows_arm64": "0" * 64}},
     ],
 )
 def test_entrees_invalides_refusees(overrides: dict[str, object]) -> None:
@@ -111,3 +114,35 @@ def test_identifiants_en_double_refuses(tmp_path: Path) -> None:
     path.write_text(entry + entry, encoding="utf-8")
     with pytest.raises(ValueError, match="double"):
         load_registry(path)
+
+
+def test_trivy_sommes_par_plateforme_et_regles_embarquees() -> None:
+    """Story 13.3 : cinq sommes SHA-256 (une par archive) et les règles embarquées, datées."""
+    trivy = load_registry(ROOT / "tools.toml").get("trivy")
+    assert (trivy.resolution, trivy.min_version, trivy.provisioned_version) == (
+        "provisioned",
+        "0.77.0",
+        "0.77.0",
+    )
+    assert set(trivy.sha256) == {
+        "windows_x64",
+        "macos_x64",
+        "macos_arm64",
+        "linux_x64",
+        "linux_arm64",
+    }
+    assert trivy.sha256["windows_x64"] == (
+        "a9edb7f1fa8cc1617368dc9012a949448f37e0649f3995028bf15d0915115ceb"
+    )
+    assert trivy.bundled_rules == "trivy-checks 2.3.1 (commit 671ed08f, 2026-11-30)"
+    assert trivy.paths == {"windows": ["trivy/trivy.exe"], "posix": ["trivy/trivy"]}
+    assert extract_version(trivy, "Version: 0.77.0\n") == (0, 77, 0)
+    assert "--disable-telemetry" in trivy.network_switch
+    # Champs facultatifs : gitleaks n'a ni sommes ni règles embarquées.
+    gitleaks = load_registry(ROOT / "tools.toml").get("gitleaks")
+    assert gitleaks.sha256 == {} and gitleaks.bundled_rules == ""
+
+
+def test_sommes_valides_acceptees() -> None:
+    tool = Tool.model_validate(_tool(sha256={"linux_arm64": "a" * 64}, bundled_rules="r 1.0"))
+    assert tool.sha256 == {"linux_arm64": "a" * 64} and tool.bundled_rules == "r 1.0"

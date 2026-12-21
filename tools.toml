@@ -17,6 +17,12 @@
 #   probe               arguments qui affichent la version ; version_regex en extrait le numéro
 #   network             l'outil peut-il sortir sur le réseau ?
 #   network_switch      réglage qui le coupe (AD-12)
+#   sha256              sommes SHA-256 des archives officielles, par `<os>_<arch>` (windows_x64,
+#                       macos_x64, macos_arm64, linux_x64, linux_arm64) : les installeurs les
+#                       lisent ici, jamais dans un fichier de sommes de la release (AD-15).
+#                       Écrites par scripts/update_trivy.py après vérification Sigstore.
+#   bundled_rules       règles embarquées dans le binaire, version et date (affichées par le
+#                       diagnostic) ; vide si l'outil n'en embarque pas
 
 [[tool]]
 id = "git"
@@ -61,6 +67,28 @@ network_switch = ""
 [tool.paths]
 windows = ["gitleaks/gitleaks.exe", "gitleaks.exe"]
 posix = ["gitleaks/gitleaks", "gitleaks"]
+
+[[tool]]
+id = "trivy"
+usage = "Analyse de configuration d'un Dockerfile, règles embarquées (station 3)"
+milestone = "station-3"
+resolution = "provisioned"
+min_version = "0.77.0"
+provisioned_version = "0.77.0"
+probe = ["--version"]
+version_regex = 'Version: (\d+(?:\.\d+)+)'
+network = true
+network_switch = "--skip-check-update --skip-version-check --disable-telemetry, --cache-dir dans cache/ (AD-22)"
+bundled_rules = "trivy-checks 2.3.1 (commit 671ed08f, 2026-11-30)"
+[tool.paths]
+windows = ["trivy/trivy.exe"]
+posix = ["trivy/trivy"]
+[tool.sha256]
+windows_x64 = "a9edb7f1fa8cc1617368dc9012a949448f37e0649f3995028bf15d0915115ceb"
+macos_x64 = "80418b41b3371b2013a28d438f6051e0d430ba6619a71efb4bcb423b367fdfd7"
+macos_arm64 = "83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5"
+linux_x64 = "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+linux_arm64 = "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595"
 
 [[tool]]
 id = "pixi"

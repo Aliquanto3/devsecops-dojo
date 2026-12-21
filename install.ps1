@@ -13,7 +13,8 @@
 #   HTTPS_PROXY         proxy d'entreprise ; pose aussi UV_SYSTEM_CERTS=true
 # Réglages de test (aucun accès réseau, aucune installation réelle) :
 #   DEVSECOPS_DOJO_INSTALL_SIMULATE=1, DEVSECOPS_DOJO_INSTALL_SIMULATE_GIT=<version|none>, DEVSECOPS_DOJO_INSTALL_SIMULATE_UV=<version|none>,
-#   DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=<étapes séparées par des virgules : download, portablegit, clone, sync, preload, checksum>,
+#   DEVSECOPS_DOJO_INSTALL_SIMULATE_FAIL=<étapes séparées par des virgules : download, portablegit, clone, sync, preload, checksum,
+#     trivy-download, trivy-checksum>,
 #   DEVSECOPS_DOJO_INSTALL_LIBONLY=1 (définit les fonctions sans rien lancer).
 
 $script:SavedErrorActionPreference = $ErrorActionPreference
@@ -36,6 +37,13 @@ function Write-Step([string]$Text) {
 }
 
 function Write-Info([string]$Text) { Write-Host "    $Text" }
+
+# Avertissement non bloquant : affiché tout de suite, puis rappelé à la fin de l'installation.
+$script:Warnings = @()
+function Write-Warn([string]$Text) {
+    $script:Warnings += $Text
+    Write-Host "    Avertissement : $Text" -ForegroundColor Yellow
+}
 
 class InstallError : System.Exception {
     [string]$Cause
@@ -147,10 +155,11 @@ function Read-ToolsRegistry([string]$Path) {
         $line = $raw.Trim()
         if (-not $line -or $line.StartsWith('#')) { continue }
         if ($line -eq '[[tool]]') { $current = @{}; $sub = $null; continue }
-        $header = [regex]::Match($line, '^\[tool\.([A-Za-z_]+)\]$')
+        # Noms à chiffres admis : `[tool.sha256]`, `linux_arm64` (sommes par plateforme).
+        $header = [regex]::Match($line, '^\[tool\.([A-Za-z0-9_]+)\]$')
         if ($header.Success) { $sub = $header.Groups[1].Value; continue }
         if ($null -eq $current) { continue }
-        $kv = [regex]::Match($line, '^([A-Za-z_]+)\s*=\s*(.*)$')
+        $kv = [regex]::Match($line, '^([A-Za-z0-9_]+)\s*=\s*(.*)$')
         if (-not $kv.Success) { continue }
         $key = $kv.Groups[1].Value
         $rest = $kv.Groups[2].Value.Trim()
@@ -651,6 +660,99 @@ function Install-Gitleaks([string]$DataDir, [hashtable]$Tool) {
     return $version
 }
 
+function Test-Sha256([string]$Path, [string]$Expected) {
+    # Vrai si la somme SHA-256 du fichier est celle attendue (64 caractères hexadécimaux).
+    if ($Expected -notmatch '^[0-9a-fA-F]{64}$') { return $false }
+    return ((Get-Sha256 $Path) -eq $Expected.ToLowerInvariant())
+}
+
+function Get-TrivyArchiveName([string]$Version) {
+    # Trivy ne publie pas d'archive Windows ARM64 : l'archive x64 y tourne par émulation.
+    return "trivy_${Version}_windows-64bit.zip"
+}
+
+function Skip-Trivy([string]$Cause) {
+    Write-Warn ("Trivy n'est pas installé : $Cause L'installation continue sans lui : seul le scénario Trivy de la station 3 sera indisponible, " +
+        'et la page Diagnostic de l''application en dira la raison. Relancez la même commande plus tard pour l''ajouter.')
+    return $null
+}
+
+function Install-Trivy([string]$DataDir, [hashtable]$Tool) {
+    # AD-15 : archive officielle de la release, vérifiée par la somme SHA-256 écrite dans
+    # tools.toml (jamais par un fichier de la release), extraite dans tools\trivy. Un échec
+    # (téléchargement, somme, extraction) n'arrête pas l'installation : rien n'est installé,
+    # l'archive est supprimée, un avertissement le dit (décision du 2026-12-21).
+    $version = Get-ProvisionedVersion $Tool
+    $target = Join-Path $DataDir 'tools\trivy'
+    $exe = Join-Path $target 'trivy.exe'
+    if (Test-Path -LiteralPath $exe) {
+        $found = if ($script:Simulate) { $version } else { Get-ToolVersionText $exe @('--version') 'Version: (\d+(?:\.\d+)+)' }
+        if ($found -eq $version) { Write-Info "Trivy $version déjà présent."; return $version }
+    }
+    $name = Get-TrivyArchiveName $version
+    $expected = [string]$Tool['sha256_windows_x64']
+    if ($expected -notmatch '^[0-9a-f]{64}$') {
+        return (Skip-Trivy "tools.toml ne donne pas de somme SHA-256 valide pour « $name ».")
+    }
+    $archive = Join-Path $DataDir "cache\downloads\$name"
+    Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue   # toujours vérifié frais
+    Write-Info "Installation de Trivy $version (archive vérifiée par la somme SHA-256 de tools.toml)."
+    try {
+        if (Test-SimulatedFailure 'trivy-download') {
+            throw (New-InstallError "Le téléchargement de $name a échoué (simulation)." @() '')
+        }
+        Save-File "https://github.com/aquasecurity/trivy/releases/download/v$version/$name" $archive
+    }
+    catch {
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+        $cause = if ($_.Exception -is [InstallError]) { $_.Exception.Cause } else { $_.Exception.Message }
+        return (Skip-Trivy "$cause Si un proxy bloque GitHub, réglez HTTPS_PROXY.")
+    }
+    if ($script:Simulate) {
+        # L'archive simulée ne peut pas avoir la vraie somme : on journalise l'attendue et on la reprend.
+        Add-SimLog "trivy-verify $name $expected"
+        $ok = -not (Test-SimulatedFailure 'trivy-checksum')
+    }
+    else { $ok = Test-Sha256 $archive $expected }
+    if (-not $ok) {
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+        return (Skip-Trivy "la somme SHA-256 de « $name » ne correspond pas à celle de tools.toml (téléchargement corrompu ou intercepté). L'archive est supprimée.")
+    }
+    $staging = "$target.new"
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+    New-Item -ItemType Directory -Path $staging -Force | Out-Null
+    if ($script:Simulate) {
+        Add-SimLog "trivy-extract $name"
+        [IO.File]::WriteAllText((Join-Path $staging 'trivy.exe'), 'simulation')
+        [IO.File]::WriteAllText((Join-Path $staging 'LICENSE'), 'simulation')
+    }
+    else {
+        # L'exécutable seul est obligatoire ; LICENSE (Apache-2.0) est gardé à côté s'il est là.
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+            try {
+                foreach ($entry in $zip.Entries) {
+                    if ($entry.FullName -in @('trivy.exe', 'LICENSE')) {
+                        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $staging $entry.FullName), $true)
+                    }
+                }
+            }
+            finally { $zip.Dispose() }
+        }
+        catch { }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $staging 'trivy.exe'))) {
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+        return (Skip-Trivy "l'archive « $name » ne contient pas l'exécutable attendu.")
+    }
+    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+    Move-Item -LiteralPath $staging -Destination $target
+    Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+    return $version
+}
+
 function Get-RegistryPath([string]$DataDir, [string]$Ref) {
     if ($PSScriptRoot) {
         $local = Join-Path $PSScriptRoot 'tools.toml'
@@ -739,6 +841,10 @@ function Invoke-Install {
     Write-Step 'gitleaks'
     $versions['gitleaks'] = Install-Gitleaks $dataDir $registry['gitleaks']
 
+    Write-Step 'Trivy'
+    $trivy = if ($registry.Contains('trivy')) { Install-Trivy $dataDir $registry['trivy'] } else { Skip-Trivy 'tools.toml ne le déclare pas.' }
+    if ($trivy) { $versions['trivy'] = $trivy }
+
     Write-Step 'Enregistrement'
     $watch.Stop()
     $record = New-InstallRecord $previous $versions $method $appDir $watch.Elapsed.TotalSeconds ([datetimeoffset]::Now)
@@ -748,6 +854,7 @@ function Invoke-Install {
 
     Write-Host ''
     Write-Host 'Installation terminée.' -ForegroundColor Green
+    foreach ($w in $script:Warnings) { Write-Host "Avertissement : $w" -ForegroundColor Yellow }
     Write-Host 'Lancer l''application :'
     Write-Host "    & `"$($uv.Path)`" run --project `"$appDir`" devsecops-dojo"
     if ($script:Proxy) { Write-Host 'Derrière un proxy, gardez UV_SYSTEM_CERTS=true et NO_PROXY=127.0.0.1,localhost pour les prochains lancements.' }
