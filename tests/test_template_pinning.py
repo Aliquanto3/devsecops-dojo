@@ -19,9 +19,11 @@ REPO_CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 USES = re.compile(r"^\s*-?\s*uses:\s*(?P<action>[^@\s]+)@(?P<ref>\S+)(?P<reste>.*)$")
 SHA_COMMENT = re.compile(r"^\s+# v\d+\.\d+\.\d+\s*$")
-IMAGE = re.compile(r"^\s*image:\s*(?P<image>\S+)(?P<reste>.*)$")
+IMAGE = re.compile(r"^\s*image:\s*(?P<image>\S*)(?P<reste>.*)$")
+IMAGE_COMMENT = re.compile(r"^\s*# Python 3\.14\.\d+, relevé du \d{4}-\d{2}-\d{2}\b")
 IMAGE_OK = re.compile(r"^python:3\.14@sha256:[0-9a-f]{64}$")
-PIP_UV = re.compile(r"pip install uv(?P<spec>\S*)")
+# `pip`, `pip3`, `python -m pip`, nom entre guillemets : toutes les formes d'installation d'uv.
+PIP_UV = re.compile(r"pip3?\s+install\s+[\"']?uv\b(?P<spec>[^\s\"']*)")
 UV_VERSION = re.compile(r"^\s*version:\s*[\"']?(?P<v>[^\"'\s]+)[\"']?\s*$")
 EXACT = re.compile(r"^\d+\.\d+\.\d+$")
 
@@ -57,12 +59,18 @@ def controler_actions(nom: str, texte: str) -> list[str]:
 
 def controler_image_et_pip(nom: str, texte: str) -> list[str]:
     erreurs: list[str] = []
-    for i, ligne in enumerate(_lignes(texte), start=1):
+    lignes = _lignes(texte)
+    for i, ligne in enumerate(lignes, start=1):
         m = IMAGE.match(ligne)
         if m and not IMAGE_OK.match(m["image"]):
             erreurs.append(
                 f"{nom}, ligne {i} : image « {m['image']} » sans digest. Forme attendue : "
                 "`image: python:3.14@sha256:<64 caractères hexadécimaux>`."
+            )
+        elif m and (i < 2 or not IMAGE_COMMENT.match(lignes[i - 2])):
+            erreurs.append(
+                f"{nom}, ligne {i} : image sans sa version en commentaire. Forme attendue, "
+                "sur la ligne précédente : `# Python 3.14.N, relevé du AAAA-MM-JJ …`."
             )
         p = PIP_UV.search(ligne)
         if p and not re.fullmatch(r"==\d+\.\d+\.\d+", p["spec"]):
@@ -138,9 +146,10 @@ def test_meme_version_uv_dans_les_deux_ecritures() -> None:
     assert EXACT.match(next(iter(toutes)))
 
 
-def test_version_uv_du_spine_et_de_tools_toml() -> None:
+def test_version_uv_de_tools_toml() -> None:
     import tomllib
 
+    # tools.toml est lui-même confronté à la table Stack du spine par tests/test_stack_versions.py.
     tools = tomllib.loads((ROOT / "tools.toml").read_text(encoding="utf-8"))
     uv = next(t for t in tools["tool"] if t["id"] == "uv")
     attendu = uv["provisioned_version"]
@@ -210,3 +219,33 @@ def test_pip_install_sans_egal_detecte() -> None:
 def test_versions_uv_divergentes_detectees() -> None:
     texte = _alteree("llm", "pip install uv==0.13.1", "pip install uv==0.12.0", gitlab=True)
     assert versions_uv(texte) == {"0.12.0", "0.13.1"}
+
+
+def test_image_sans_commentaire_de_version_detectee() -> None:
+    texte = _alteree(
+        "llm",
+        "  # Python 3.14.11, relevé du 2026-12-21 (index multi-architecture de python:3.14).\n",
+        "",
+        gitlab=True,
+    )
+    erreurs = controler_image_et_pip("g.yml", texte)
+    assert len(erreurs) == 1
+    assert "sans sa version en commentaire" in erreurs[0]
+
+
+def test_image_en_mapping_detectee() -> None:
+    texte = _alteree(
+        "llm",
+        "image: python:3.14@sha256:",
+        "image:\n    name: python:3.14@sha256:",
+        gitlab=True,
+    )
+    assert any("sans digest" in e for e in controler_image_et_pip("g.yml", texte))
+
+
+@pytest.mark.parametrize(
+    "forme", ["pip3 install uv", 'pip install "uv"', "python -m pip install 'uv>=0.13'"]
+)
+def test_autres_formes_d_installation_detectees(forme: str) -> None:
+    texte = _alteree("no_ai", "pip install uv==0.13.1", forme, gitlab=True)
+    assert any("sans version exacte" in e for e in controler_image_et_pip("g.yml", texte))
