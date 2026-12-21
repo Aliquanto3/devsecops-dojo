@@ -361,6 +361,13 @@ Contenu :
 
 **FR couvertes :** FR-18 (fin) · NFR-1, NFR-6, NFR-11
 
+### Hors jalon : pistes de la veille
+
+#### Epic 13 : Durcir la chaîne d'approvisionnement (pistes de la veille)
+Deux pistes de `docs/pistes-veille.md` (vague du 2026-12-05), ajoutées le 2026-12-21, hors du run des Epics 10 à 12 : épingler ce qui s'exécute dans les gabarits d'exercice, qui servent ensuite de corrigé à la fiche « Trivy, LiteLLM et l'épinglage » ; puis intégrer Trivy hors ligne, sur le modèle de l'extrait OSV de pip-audit, après un cadrage chiffré. Pas de jalon imposé : à placer avant ou après v1.0.0 selon la décision d'Anaël.
+
+**FR couvertes :** FR-23, FR-25 (prolongement) · NFR-1, NFR-3
+
 ## Epic 1 : Installer, lancer et diagnostiquer l'application
 
 Camille installe seule l'application, sans droits administrateur et derrière un proxy. L'application s'ouvre dans son navigateur sur `127.0.0.1`, et la page de diagnostic lui dit quoi régler. Cet epic pose aussi l'amorce du dépôt, la CI sur trois systèmes et la coquille d'interface qui recevra les vues des epics suivants.
@@ -2802,3 +2809,135 @@ afin de lancer les ateliers.
 **Étant donné** le README et le guide d'atelier
 **Quand** on les lit
 **Alors** le README dit comment installer, lancer, mettre à jour, et énonce l'absence de télémétrie ; le guide décrit le déroulé d'un atelier par station
+
+## Epic 13 : Durcir la chaîne d'approvisionnement (pistes de la veille)
+
+Stories tirées le 2026-12-21 de `docs/pistes-veille.md` (vague du 2026-12-05) et de la fiche [Le scanner était la porte d'entrée](../../docs/fiches/trivy-litellm.md). Hors du run des Epics 10 à 12. Ordre : 13.1 seule ; 13.3 ← 13.2.
+
+### Story 13.1 : Épingler les actions, l'image et uv dans les gabarits d'exercice
+
+En tant qu'apprenant,
+je veux que les écritures du pipeline de mon exercice épinglent tout ce qu'elles exécutent,
+afin de lire, dans le gabarit même, le corrigé de l'exercice de la fiche sur l'épinglage.
+
+**Type :** dev
+
+**Contexte (vérifié le 2026-12-21) :** la CI du dépôt (`.github/workflows/ci.yml`) épingle déjà `actions/checkout` (`11d5960a…`, v4.4.0) et `astral-sh/setup-uv` (`d0cc045d…`, v6.8.0) : rien à y faire. Restent les gabarits : `content/exercise/{llm,no_ai}/.github/workflows/ci.yml` (`@v4` et `@v6` dans les sept tâches) et `content/exercise/{llm,no_ai}/.gitlab-ci.yml` (`image: python:3.14`, `pip install uv` sans version). Le `Jenkinsfile` n'installe rien (« uv doit être installé sur l'agent ») : inchangé.
+
+**AD à respecter :** AD-7 (gabarits identiques entre parcours, hors code d'exercice), AD-10 (trois écritures jamais exécutées, balises `dojo:job` / `dojo:end` intactes, plages tirées du SHA de tête), AD-18 (empreintes de `content/fingerprints.json` régénérées par `scripts/update_fingerprints.py`) · **Exigences :** FR-23, NFR-3
+
+**Contraintes :**
+- Mêmes SHA que la CI du dépôt pour les mêmes actions, version en commentaire sur la même ligne : `uses: actions/checkout@<sha40> # v4.4.0`.
+- uv en version exacte, la même dans les deux écritures : `with: version:` pour `setup-uv`, `pip install uv==<version>` côté GitLab. Version : celle vérifiée dans la table Stack du spine (0.13.1 au 2026-12-21).
+- Image : `python:3.14@sha256:<digest de l'index multi-architecture>`, avec en commentaire la version de Python et la date du relevé.
+- Ni Dependabot ni Renovate sur les gabarits : une PR automatique changerait les empreintes et casserait la CI. Mise à jour manuelle, à une release (décision du 2026-12-21).
+
+**Tests à réaligner ou à ajouter :** `tests/test_pipeline_files.py` (gabarits identiques entre parcours, balises, plages), `tests/test_fingerprints.py` (empreintes régénérées), `tests/test_restart.py`. Chercher `@v4`, `@v6`, `python:3.14` et `pip install uv` dans `tests/`, `content/`, `src/` et `scripts/` (aucune autre occurrence au 2026-12-21). Nouveau test : `tests/test_template_pinning.py`.
+
+**Critères d'acceptation :**
+
+**Étant donné** les `.github/workflows/ci.yml` des deux gabarits
+**Quand** on les inspecte
+**Alors** chaque `uses:` désigne un SHA de commit de 40 caractères hexadécimaux suivi de sa version en commentaire, le même que dans la CI du dépôt pour la même action
+**Et** `setup-uv` reçoit la version exacte d'uv
+
+**Étant donné** les `.gitlab-ci.yml` des deux gabarits
+**Quand** on les inspecte
+**Alors** l'image est `python:3.14@sha256:<64 caractères hexadécimaux>` avec sa version en commentaire, et chaque installation d'uv est `pip install uv==<version>`, la même version que côté GitHub Actions
+
+**Étant donné** `tests/test_template_pinning.py`
+**Quand** un gabarit réintroduit une étiquette (`@v4`), une image sans digest ou un `pip install` sans `==`
+**Alors** le test échoue en nommant, en français, le fichier, la ligne et la forme attendue
+
+**Étant donné** « Voir dans le pipeline » sur chaque check d'un scénario de station
+**Quand** l'apprenant ouvre les trois onglets
+**Alors** chaque tâche reste surlignée sur ses lignes, sans constat de balise absente
+
+**Étant donné** l'exercice éclair de `docs/fiches/trivy-litellm.md`
+**Quand** on le lit
+**Alors** l'énoncé cite lui-même les lignes de départ non épinglées (il ne renvoie plus à un gabarit qui ne les contient plus), et les éléments de réponse renvoient aux gabarits épinglés comme corrigé, pour les actions, l'image et uv
+**Et** la réponse à « qui peut encore changer ce qui s'exécute ? » garde le runner et ce que l'action télécharge à l'exécution
+
+**Étant donné** la suite complète sur les trois OS
+**Quand** elle tourne
+**Alors** elle est verte, empreintes de référence régénérées comprises
+
+### Story 13.2 : Cadrer Trivy hors ligne : quelle base, quel usage, quel poids
+
+En tant qu'Anaël,
+je veux une note de cadrage chiffrée sur l'intégration de Trivy,
+afin de choisir avant d'écrire du code, en connaissant le poids, la maintenance et la licence.
+
+**Type :** cadrage (agent sur Opus ; arbitrage par Anaël)
+
+**Pourquoi un cadrage :** la piste demande Trivy « avec une base en miroir figée », sur le modèle d'AD-11. Or la base de vulnérabilités de Trivy est une image OCI publiée sur GHCR et remplacée en continu. Elle est liée à une version de schéma : un binaire qui attend un autre schéma la refuse. Elle ne peut donc pas être copiée dans le dépôt comme `content/osv/` sans mesurer son poids. À l'inverse, d'après la documentation de Trivy (v0.57, section « air gap »), les règles d'analyse de configuration (IaC) sont embarquées dans le binaire et servent de repli sans réseau. Enfin, sur les dépendances Python, Trivy fait double emploi avec pip-audit.
+
+**Options à comparer, au moins :**
+- **A. Scan des dépendances, base figée** (la piste telle quelle) : `trivy fs --scanners vuln --offline-scan --skip-db-update --skip-java-db-update` sur le gabarit. La base est téléchargée une fois par le script de maintenance, publiée comme fichier de release du dojo avec sa somme SHA-256, puis provisionnée par l'installeur.
+- **B. Analyse de configuration seule, sans base** : `trivy config --skip-check-update` sur un fichier d'infrastructure ajouté aux gabarits (par exemple un `Dockerfile` avec une image non épinglée et `USER root`). Ce serait une nouvelle barrière IaC, absente du dojo aujourd'hui.
+- **C. Syft et Grype** : SBOM par Syft, vulnérabilités par Grype et sa propre base, mesurés de la même façon.
+- **D. Trivy hors de l'application** : seulement dans la fiche et dans la CI du dépôt.
+
+Pour l'option retenue, la place : nouveau job du pipeline simulé (touche `content/pipeline.yaml`, les trois écritures des deux gabarits, la carte de la chaîne, les barrières et les empreintes), ou outil du terminal dans un scénario de la station 3 seulement.
+
+**Critères d'acceptation :**
+
+**Étant donné** chaque option
+**Quand** l'agent la mesure sur la tour (Windows) et en CI (macOS, Linux), réseau coupé à l'exécution
+**Alors** la note donne la taille téléchargée et installée de la base, la durée d'un scan du gabarit, le couplage entre version de Trivy et schéma de base, le travail du script de maintenance, les licences des données redistribuées, et ce que l'option apprend de plus que pip-audit
+**Et** chaque chiffre porte sa date et sa source (mesure, ou documentation avec sa version)
+
+**Étant donné** la version de Trivy à retenir (v0.76.2 ou plus récente, d'après la piste)
+**Quand** l'agent l'arrête
+**Alors** la note donne la version, sa date de publication (postérieure à la compromission de mars 2026), les sommes SHA-256 des archives par système et architecture, et leur mode de vérification (sommes de la release, signature cosign si elle existe)
+
+**Étant donné** l'option et la place recommandées
+**Quand** l'agent rend la note `_bmad-output/planning-artifacts/cadrage/trivy-hors-ligne.md`
+**Alors** elle tient en une page, finit par une recommandation argumentée et un arbitrage numéroté pour Anaël, et liste les ajouts au spine (AD-11 étendu ou nouvel AD, table Stack, `tools.toml`)
+**Et** après la décision d'Anaël, la Story 13.3 est réalignée sur l'option retenue, avec la date de la décision
+
+### Story 13.3 : Intégrer Trivy hors ligne, épinglé et vérifié
+
+En tant qu'apprenant,
+je veux voir Trivy tourner réseau coupé, avec une base ou des règles figées et datées,
+afin de comprendre qu'un scanner de sécurité est lui aussi une dépendance à épingler et à mettre en miroir.
+
+**Type :** dev, à risque (chaîne d'approvisionnement, licence des données) : spec relue avant le code
+
+**Prérequis :** 13.2 tranchée par Anaël. Les critères ci-dessous valent pour toutes les options ; la décision de 13.2 ajoute ceux de l'option retenue et fixe la place (job du pipeline ou terminal).
+
+**AD à respecter :** AD-11 (base figée et datée, citée dans l'explication, mise à jour par un script de maintenance, jamais à l'exécution), AD-12 (`toolrun`, résolution par le registre, environnement hermétique, caches hors du bac à sable), AD-13 (aucun accès réseau), AD-15 (provisionnement par l'installeur dans `<data>/tools/`, une somme fausse arrête l'installation avec un message en français), AD-16 (`tools.toml`), AD-10 et AD-18 si Trivy devient un job du pipeline · **Exigences :** FR-25, NFR-1, NFR-3
+
+**Contraintes :**
+- Les sommes SHA-256 des archives de Trivy sont écrites dans `tools.toml` pour chaque système et architecture, relevées au cadrage. L'installeur ne les tire pas du `checksums.txt` de la même release : c'est la limite que la fiche relève pour gitleaks.
+- Base ou règles : version et date consignées dans le dépôt. Une base lourde n'entre pas dans git : elle est publiée en fichier de release du dojo avec sa somme, puis provisionnée par l'installeur.
+- Options de Trivy fixées et consignées dans le spine et dans le contenu, selon l'option : `--offline-scan`, `--skip-db-update`, `--skip-java-db-update`, `--skip-check-update`, `--skip-version-check`, `--cache-dir` hors du bac à sable.
+
+**Critères d'acceptation :**
+
+**Étant donné** l'installation sous Windows, macOS et Linux
+**Quand** l'installeur provisionne Trivy
+**Alors** il télécharge la version exacte de `tools.toml` et vérifie sa somme SHA-256 contre celle de `tools.toml`, et s'arrête avec un message en français si elle diffère
+**Et** la page Diagnostic montre Trivy, sa version et la date de sa base ou de ses règles
+
+**Étant donné** le réseau coupé
+**Quand** Trivy tourne dans le dojo
+**Alors** il ne tente aucune connexion (base, règles, vérification de version), et un test le prouve (par exemple : proxy injoignable imposé, succès exigé sans message d'échec réseau)
+**Et** son résultat est le même d'une exécution à l'autre
+
+**Étant donné** le scénario de la station 3 retenu au cadrage
+**Quand** Trivy signale le constat prévu
+**Alors** l'explication cite « base (ou règles) embarquée, figée au <date>, Trivy <version> », rappelle que le scanner est lui-même une dépendance épinglée par somme, et renvoie à la fiche
+
+**Étant donné** le script de maintenance `scripts/update_trivy.py`
+**Quand** Anaël le lance
+**Alors** il relève la nouvelle version et ses sommes ; pour une option avec base, il télécharge la base compatible avec le schéma, la conditionne, calcule sa somme et met à jour sa date
+**Et** rien ne se met à jour à l'exécution
+
+**Étant donné** des données redistribuées (option avec base)
+**Quand** on lit `NOTICE` et l'attribution de la base
+**Alors** chaque source de données et sa licence sont citées, comme dans `content/osv/ATTRIBUTION.md`
+
+**Étant donné** la suite complète sur les trois OS
+**Quand** elle tourne
+**Alors** elle est verte, test de cohérence entre `tools.toml`, la table Stack et les installeurs compris

@@ -17,6 +17,8 @@ Dépôts et articles dont s'inspirer, relevés par la veille sur les agents de c
 
 Fiche pédagogique associée : [Le scanner était la porte d'entrée : Trivy, LiteLLM et l'épinglage](fiches/trivy-litellm.md).
 
+Passées en stories le 2026-12-21 : Epic 13 de `_bmad-output/planning-artifacts/epics.md` (13.1 épinglage des gabarits ; 13.2 cadrage de Trivy ; 13.3 intégration). La CI du dépôt était déjà épinglée par SHA (v4.4.0 et v6.8.0) : seuls les gabarits d'exercice restent à faire.
+
 | Source | Idée à reprendre | Réserve |
 |---|---|---|
 | Dépôt veille-agents-code, capsule c01-risques-si-immediats | **Story : épingler par SHA les actions de la CI du dépôt et des deux exercices.** Concerne `.github/workflows/ci.yml` (`actions/checkout@v4`, `astral-sh/setup-uv@v6`), `content/exercise/{llm,no_ai}/.github/workflows/ci.yml`, et, dans les `.gitlab-ci.yml` des exercices, l'image `python:3.14` (digest) et `pip install uv` (version). Les exercices épinglés servent de corrigé à l'exercice de la fiche. Dependabot ou Renovate pourraient tenir les SHA à jour. | Les tests qui comparent les gabarits d'exercice ou les explications de pipeline devront peut-être être réalignés : à vérifier au cadrage. |

@@ -152,3 +152,9 @@ development_status:
   12-7-mesurer-le-transfert-hors-de-l-application: backlog
   12-8-publier-v1-0-0-et-la-présenter: backlog
   epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-épingler-les-actions-l-image-et-uv-dans-les-gabarits-d-exerc: backlog
+  13-2-cadrer-trivy-hors-ligne-quelle-base-quel-usage-quel-poids: backlog
+  13-3-intégrer-trivy-hors-ligne-épinglé-et-vérifié: backlog
+  epic-13-retrospective: optional
