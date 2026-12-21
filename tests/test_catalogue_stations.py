@@ -19,7 +19,7 @@ from devsecops_dojo.web.catalogue import catalogue_body
 def test_section_stations_rangee_par_station(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(toolrun, "resolve", _resolve_without("ruff"))
     body = catalogue_body(Settings(data_dir=tmp_path / "data"), "no_ai")
-    assert [s["key"] for s in body["sections"]] == ["socle-git", "stations"]
+    assert [s["key"] for s in body["sections"]] == ["socle-git", "stations", "savoir-en-parler"]
     # Le socle ne contient pas les scénarios de station.
     socle = body["sections"][0]["scenarios"]
     assert {"defaut-de-lint", "test-casse"}.isdisjoint(s["scenario_id"] for s in socle)

@@ -24,7 +24,7 @@ La version 0.3.0 couvre le socle git et les quatre stations de la chaîne DevSec
 - **Barrières de la v0.2**, chacune avec un scénario où elle bloque : gitleaks (secret), ruff et
   pytest, protection de `main` et revue obligatoire, bandit (code vulnérable), pip-audit et SBOM
   (dépendance vulnérable), `uv lock --check`, quality gate de 80 % de couverture du nouveau code.
-- **Station 4 · Livraison** (v0.3) : poser un tag SemVer annoté, construire la version, la déployer en staging, la promouvoir après approbation, revenir en arrière par un rollback.
+- **Station 4 · Livraison** (v0.3) : poser un tag SemVer annoté, construire la version, la déployer en staging, la promouvoir après approbation, revenir en arrière par un rollback (scénarios `promotion-sans-approbation` et `version-defaillante`).
 - **Savoir en parler à un RSSI** (v0.3) : scénario d'entretien, puis fiche barrière → risque → preuve exportable en HTML et en CSV.
 - **Mise à jour** (v0.3) : votre progression est conservée d'une version à l'autre ; les gabarits d'exercice sont épinglés (actions par SHA, image et `uv` par version).
 
@@ -47,8 +47,7 @@ seulement si git est absent ou antérieur à 2.38, lance `uv sync`, précharge l
 (`uv-cache` : Python géré et paquets des exercices, pour travailler ensuite hors ligne), installe
 gitleaks (archive vérifiée par la somme SHA-256 de la release) et Trivy (archive vérifiée par
 la somme SHA-256 écrite dans `tools.toml`), puis écrit `install.json`. Si Trivy ne peut pas être
-téléchargé ou vérifié, l'installation se termine sans lui, avec un avertissement : seul son scénario
-de la station 3 est alors indisponible.
+téléchargé ou vérifié, l'installation se termine sans lui, avec un avertissement ; le diagnostic le signale.
 Relancez la même commande pour mettre à jour : `progress.json` est conservé, et une
 installation interrompue reprend là où elle s'est arrêtée.
 
