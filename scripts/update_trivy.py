@@ -103,13 +103,16 @@ def sigstore_command(archive: Path, bundle: Path, version: str) -> list[str]:
 
 def verify_sigstore(archive: Path, bundle: Path, version: str) -> None:
     """Vérifie la signature Sigstore d'une archive (frontière : sous-processus `uv tool run`)."""
-    result = subprocess.run(  # noqa: S603 - commande fixe, arguments sans shell
-        sigstore_command(archive, bundle, version),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=TIMEOUT_S,
-    )
+    try:
+        result = subprocess.run(  # noqa: S603 - commande fixe, arguments sans shell
+            sigstore_command(archive, bundle, version),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:  # uv absent, délai dépassé
+        raise UpdateError(f"vérification Sigstore impossible pour {archive.name} : {exc}") from exc
     if result.returncode != 0:
         raise UpdateError(f"signature Sigstore refusée pour {archive.name} : {result.stderr}")
 

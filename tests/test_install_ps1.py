@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -533,3 +534,52 @@ def test_trivy_sans_somme_dans_tools_toml_n_est_pas_telecharge(tmp_path: Path) -
     )
     assert out.endswith("[]") and "ne donne pas de somme SHA-256 valide" in out
     assert not (data / "tools" / "trivy").exists()
+
+
+def _trivy_zip(tmp_path: Path) -> Path:
+    archive = tmp_path / "trivy.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("trivy.exe", b"binaire de test")
+        zf.writestr("LICENSE", b"Apache-2.0")
+        zf.writestr("README.md", b"ignore")
+        zf.writestr("../evil.exe", b"hors du dossier")
+    return archive
+
+
+def _trivy_real(tmp_path: Path, archive: Path, digest: str | None) -> tuple[str, Path]:
+    """`Install-Trivy` hors simulation sur une vraie archive zip : seul le transfert est remplacé
+    (copie locale au lieu de GitHub) ; somme, extraction et ménage sont ceux de l'installeur."""
+    data = tmp_path / "d"
+    override = "" if digest is None else f"$t['sha256_windows_x64'] = '{digest}'; "
+    out = _lib(
+        "$script:Simulate = $false; "
+        "function Save-File([string]$Url, [string]$Destination) { "
+        "New-Item -ItemType Directory -Force (Split-Path -Parent $Destination) | Out-Null; "
+        f"Copy-Item -LiteralPath '{archive}' -Destination $Destination }}; "
+        f"$t = (Read-ToolsRegistry '{ROOT / 'tools.toml'}')['trivy']; {override}"
+        f"$v = Install-Trivy '{data}' $t; \"[$v]\"",
+        tmp_path,
+    )
+    assert not (tmp_path / "evil.exe").exists() and not (data / "tools" / "evil.exe").exists()
+    assert not list((data / "cache" / "downloads").glob("trivy_*"))
+    assert not (data / "tools" / "trivy.new").exists()
+    return out, data
+
+
+def test_trivy_vraie_archive_a_somme_fausse_rien_installe(tmp_path: Path) -> None:
+    # Somme de tools.toml (celle de la vraie release) contre une autre archive : refusée,
+    # sans simulation de la vérification.
+    out, data = _trivy_real(tmp_path, _trivy_zip(tmp_path), None)
+    assert out.endswith("[]"), out
+    assert f"la somme SHA-256 de « {TRIVY_ARCHIVE} » ne correspond pas" in out
+    assert not (data / "tools" / "trivy").exists()
+
+
+def test_trivy_vraie_archive_a_bonne_somme_extraite(tmp_path: Path) -> None:
+    archive = _trivy_zip(tmp_path)
+    out, data = _trivy_real(tmp_path, archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+    assert out.endswith("[0.77.0]"), out
+    target = data / "tools" / "trivy"
+    assert (target / "trivy.exe").read_bytes() == b"binaire de test"
+    assert (target / "LICENSE").read_bytes() == b"Apache-2.0"
+    assert sorted(p.name for p in target.iterdir()) == ["LICENSE", "trivy.exe"]

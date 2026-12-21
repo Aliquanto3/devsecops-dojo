@@ -198,6 +198,16 @@ def test_commande_sigstore_identite_de_la_release() -> None:
     ]
 
 
+def test_sigstore_sans_uv_erreur_de_releve(monkeypatch: pytest.MonkeyPatch) -> None:
+    # uv absent (ou délai dépassé) : `UpdateError`, donc « Rien n'a été modifié », pas une trace.
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("uv")
+
+    monkeypatch.setattr(script.subprocess, "run", missing)
+    with pytest.raises(script.UpdateError, match="Sigstore impossible"):
+        script.verify_sigstore(Path("a.zip"), Path("a.zip.sigstore.json"), "0.77.0")
+
+
 def test_valeurs_actuelles_reproduites() -> None:
     """Réécrire avec les valeurs du dépôt ne change rien (remplacements idempotents)."""
     trivy = load_registry(ROOT / "tools.toml").get("trivy")
