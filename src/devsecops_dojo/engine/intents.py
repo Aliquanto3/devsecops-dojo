@@ -36,12 +36,14 @@ CATALOGUE = (
     "delivery_deploy",
     "delivery_promote",
     "delivery_request_approval",
+    "delivery_rollback",
 )
 """Intentions fixées par AD-17 (`interrupt` sera traité hors file) ; `check_output_seen`
 (« Voir la sortie » d'un check, preuve `evidence_seen`) est un ajout de la story 7.4 ;
 `pr_request_review` (« Demander une revue »), de la 7.5 ; `delivery_build` (« Construire la version
 taguée », AD-21), de la 10.2 ; `delivery_deploy`, `delivery_promote` et
-`delivery_request_approval`, de la 10.3 (aucune intention n'approuve)."""
+`delivery_request_approval`, de la 10.3 (aucune intention n'approuve) ; `delivery_rollback{env}`,
+de la 10.4."""
 
 _NAME = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 

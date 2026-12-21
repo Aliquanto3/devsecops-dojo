@@ -51,6 +51,11 @@ def _version(milestone: str) -> tuple[int, ...]:
     return tuple(int(part) for part in milestone.lstrip("v").split("."))
 
 
+def reached(milestone: str, wanted: str) -> bool:
+    """Vrai si `milestone` livre au moins le jalon `wanted`."""
+    return _version(wanted) <= _version(milestone)
+
+
 def delivered_surfaces(milestone: str = CURRENT_MILESTONE) -> list[Surface]:
     """Surfaces livrées au plus tard par `milestone`, dans l'ordre de l'en-tête."""
-    return [s for s in SURFACES if _version(s.milestone) <= _version(milestone)]
+    return [s for s in SURFACES if reached(milestone, s.milestone)]

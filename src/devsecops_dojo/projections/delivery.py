@@ -29,7 +29,9 @@ from devsecops_dojo.contracts.remote import (
     DeliveryReviewLog,
     DeliveryView,
     EnvCard,
+    EnvHistoryRow,
     EnvProbe,
+    EnvRollback,
     GateReason,
     PromotionGate,
     ReleaseRow,
@@ -160,6 +162,48 @@ def _time_text(moment: str | None) -> str:
         return ""
 
 
+HISTORY_ACTION_TEXT = {"deploy": "déployée", "promote": "promue", "rollback": "rollback"}
+RETIRED_TEXT = "retirée"
+
+
+def _history(environment: DeliveryEnvironment) -> list[EnvHistoryRow]:
+    """Historique d'un environnement, la version servie la plus récente d'abord."""
+    rows = []
+    for entry in reversed(environment.history):
+        action = HISTORY_ACTION_TEXT[entry.action]
+        name = f"{entry.tag}, {action}" + (f", {RETIRED_TEXT}" if entry.retired else "")
+        rows.append(
+            EnvHistoryRow(
+                tag=entry.tag,
+                action=entry.action,
+                action_text=action,
+                time_text=_time_text(entry.at),
+                retired=entry.retired,
+                retired_text=RETIRED_TEXT if entry.retired else "",
+                a11y_name_text=name,
+            )
+        )
+    return rows
+
+
+def _rollback(state: GithubState) -> EnvRollback:
+    plan = github_sim.rollback_plan(state)
+    label = f"Rollback vers {plan.target}" if plan.target else "Rollback"
+    confirm = ""
+    if plan.can_rollback:
+        confirm = (
+            f"Revenir à {plan.target} en prod simulée ? {plan.serving} sera retirée de la prod ; "
+            "son artefact reste construit."
+        )
+    return EnvRollback(
+        target=plan.target,
+        label_text=label,
+        can_rollback=plan.can_rollback,
+        disabled_text=plan.reason_text,
+        confirm_text=confirm,
+    )
+
+
 def _env_card(env: EnvName, state: GithubState) -> EnvCard:
     environment: DeliveryEnvironment = state.deliveries.environment(env)
     title = ENV_TITLE[env]
@@ -185,6 +229,8 @@ def _env_card(env: EnvName, state: GithubState) -> EnvCard:
         serving=serving,
         serving_text=serving or NO_SERVING_TEXT,
         probe=shown,
+        history=_history(environment),
+        rollback=_rollback(state) if env == "prod" and serving else None,
         a11y_name_text=name,
     )
 
@@ -303,7 +349,11 @@ def announce_delivery(before: DeliveryView, after: DeliveryView) -> str:
             continue
         known = (was.serving, was.probe.state) if was and was.probe else None
         if known != (card.serving, card.probe.state):
-            parts.append(github_sim.served_text(env, card.serving, card.probe.state))
+            back = card.history and card.history[0].action == "rollback"
+            if env == "prod" and back and card.probe.state == "success":
+                parts.append(github_sim.rollback_text(card.serving))
+            else:
+                parts.append(github_sim.served_text(env, card.serving, card.probe.state))
     return " ".join(parts)
 
 

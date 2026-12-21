@@ -47,9 +47,18 @@ STATION_ORDER: tuple[str, ...] = (
     # Station 3, parcours LLM (story 8.6)
     "cle-api-en-dur",
     "donnees-vers-le-cloud",
+    # Station 4 · Livraison (story 10.4)
+    "version-defaillante",
 )
-"""Ordre conseillé des scénarios de station, par `scenario_id` (station 1, puis 2, puis 3). Un
+"""Ordre conseillé des scénarios de station, par `scenario_id` (station 1 à 4). Un
 identifiant pas encore livré est absent du catalogue."""
+
+
+SPEAK_SECTION = "savoir-en-parler"
+"""Section « Savoir en parler » (Story 11.3) : l'entretien RSSI, visible au jalon v0.3."""
+
+SPEAK_ORDER: tuple[str, ...] = ("entretien-rssi",)
+"""Ordre conseillé de la section « Savoir en parler », par `scenario_id`."""
 
 
 def section_of(section: str | None) -> str:
@@ -63,4 +72,8 @@ def catalogue_rank(scenario_id: str) -> tuple[int, str]:
         return SOCLE_ORDER.index(scenario_id), scenario_id
     if scenario_id in STATION_ORDER:
         return len(SOCLE_ORDER) + 1 + STATION_ORDER.index(scenario_id), scenario_id
+    if scenario_id in SPEAK_ORDER:
+        return len(SOCLE_ORDER) + 1 + len(STATION_ORDER) + SPEAK_ORDER.index(
+            scenario_id
+        ), scenario_id
     return len(SOCLE_ORDER), scenario_id

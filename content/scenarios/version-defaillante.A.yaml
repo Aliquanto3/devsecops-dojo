@@ -1,0 +1,159 @@
+# Station 4 (Story 10.4) : une version défaillante en prod simulée, que le rollback répare.
+# Les deux parcours. À l'ouverture, v1.1.0 est livrée en prod, puis v1.2.0 est construite,
+# déployée en staging (sa sonde répond), approuvée et promue : en prod, sa sonde échoue, car
+# un réglage manque pour `INVENTORY_ENV=prod`. L'apprenant lit l'échec, puis revient à v1.1.0
+# par un rollback. Tout le setup passe par les ops de livraison (tag, build_release,
+# approve_delivery, deploy_release) ; la section du catalogue et la chaîne sont à la 10.5.
+schema_version: 1
+scenario_id: version-defaillante
+mode: A
+title_text: Version défaillante en prod simulée
+section: stations
+station: 4
+tracks: [llm, no_ai]
+tools: [git, uv]
+pipeline: false
+template: empty
+setup:
+  - op: exercise_stage
+    stage: auto
+  - op: commit
+    message: Ajoute le projet d'inventaire
+  - op: push
+    branch: main
+    as: origin-main
+  - op: install_hooks
+  # Version 1.1.0 : taguée, construite, déployée en staging, approuvée, promue en prod.
+  - op: replace_in_file
+    path: pyproject.toml
+    old: 'version = "0.1.0"'
+    new: 'version = "1.1.0"'
+  - op: replace_in_file
+    path: uv.lock
+    old: |-
+      name = "inventory"
+      version = "0.1.0"
+    new: |-
+      name = "inventory"
+      version = "1.1.0"
+  - op: commit
+    message: Version 1.1.0
+  - op: push
+    branch: main
+  - op: tag
+    name: v1.1.0
+    push: true
+  - op: build_release
+    tag: v1.1.0
+  - op: deploy_release
+    tag: v1.1.0
+    env: staging
+    action: deploy
+    expect: success
+  - op: approve_delivery
+    tag: v1.1.0
+  - op: deploy_release
+    tag: v1.1.0
+    env: prod
+    action: promote
+    expect: success
+  # Version 1.2.0 : la sonde ne connaît aucun réglage pour la prod. Staging répond, la prod échoue.
+  - op: replace_in_file
+    path: src/inventory/health.py
+    old: |-
+      from inventory.stock import Stock
+    new: |-
+      from inventory.stock import Stock
+
+      ALERT_THRESHOLDS = {"local": 5, "staging": 5}
+  - op: replace_in_file
+    path: src/inventory/health.py
+    old: |-
+      environment = os.environ.get("INVENTORY_ENV", "local")
+    new: |-
+      environment = os.environ.get("INVENTORY_ENV", "local")
+          if environment not in ALERT_THRESHOLDS:
+              raise RuntimeError(f"aucun seuil d'alerte réglé pour l'environnement {environment}")
+  - op: replace_in_file
+    path: pyproject.toml
+    old: 'version = "1.1.0"'
+    new: 'version = "1.2.0"'
+  - op: replace_in_file
+    path: uv.lock
+    old: |-
+      name = "inventory"
+      version = "1.1.0"
+    new: |-
+      name = "inventory"
+      version = "1.2.0"
+  - op: commit
+    message: Version 1.2.0
+  - op: push
+    branch: main
+  - op: tag
+    name: v1.2.0
+    push: true
+  - op: build_release
+    tag: v1.2.0
+  - op: deploy_release
+    tag: v1.2.0
+    env: staging
+    action: deploy
+    expect: success
+  - op: approve_delivery
+    tag: v1.2.0
+  - op: deploy_release
+    tag: v1.2.0
+    env: prod
+    action: promote
+    expect: failure
+steps:
+  - step_id: constater_l_echec
+    type: delivery_state
+    title_text: Constater que la prod simulée sert une version défaillante
+    instruction_text: >-
+      Ouvrez l'onglet « Livraison » de la vue « Distant + PR ». La prod simulée sert `v1.2.0`
+      et sa sonde est « ✗ En échec ». Dépliez « Voir la sortie » : lisez l'erreur réelle. Puis
+      regardez Staging : la même version y répond, et l'historique de la prod simulée montre
+      `v1.1.0`, puis `v1.2.0`, toutes deux promues.
+    explanation_text: >-
+      La même roue a passé la sonde de staging et échoue en prod : le défaut tient à un réglage
+      propre à la prod (`INVENTORY_ENV=prod`), que staging ne pouvait pas révéler. C'est
+      exactement ce qu'une promotion prudente ne voit qu'après coup. Le plus urgent n'est pas de
+      corriger, mais de rétablir le service.
+    env: prod
+    serving: v1.2.0
+    probe: failure
+    hints:
+      lead_text: >-
+        La prod simulée est la carte de droite de l'onglet « Livraison » ; sa ligne de sonde
+        porte l'état et « Voir la sortie ».
+      partial_text: "Onglet « Livraison » : carte « Prod simulée », ligne « Sonde », puis « Voir la sortie »"
+      solution_text: >-
+        Onglet « Livraison » : la carte « Prod simulée » sert v1.2.0, « Sonde ✗ En échec » ; la
+        sortie dit qu'aucun seuil d'alerte n'est réglé pour l'environnement prod.
+
+  - step_id: faire_le_rollback
+    type: delivery_state
+    title_text: Revenir à la version précédente par un rollback
+    instruction_text: >-
+      Sur la carte « Prod simulée », cliquez « Rollback vers v1.1.0 », lisez la confirmation,
+      puis confirmez. La prod simulée doit resservir `v1.1.0`, sa sonde répondre, et `v1.2.0`
+      porter « retirée » dans l'historique.
+    explanation_text: >-
+      Le rollback rétablit le service en un geste : la prod simulée resert l'artefact de la
+      version précédente, déjà construit, sans rien reconstruire. La version quittée est
+      « retirée » de la prod, mais son artefact reste. Il n'y a qu'un retour : pour livrer de
+      nouveau, il faut promouvoir une version corrigée depuis staging. Le correctif partira donc
+      en `v1.2.1` : une version publiée ne se réécrit pas, ni son tag, ni son artefact.
+    env: prod
+    serving: v1.1.0
+    probe: success
+    hints:
+      lead_text: >-
+        Le bouton rouge « Rollback » est au pied de la carte « Prod simulée » ; il nomme la
+        version vers laquelle il revient.
+      partial_text: "Carte « Prod simulée » : « Rollback vers v___ », puis « Confirmer le rollback »"
+      solution_text: >-
+        Carte « Prod simulée » : « Rollback vers v1.1.0 », puis « Confirmer le rollback ». La
+        sonde répond et v1.2.0 est « retirée ».

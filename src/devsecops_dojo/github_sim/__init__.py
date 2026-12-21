@@ -63,6 +63,7 @@ from devsecops_dojo.contracts.github import (
     Release,
     Review,
     ReviewState,
+    Rollback,
     SbomComponent,
     is_semver,
     next_patch,
@@ -1184,6 +1185,68 @@ def promote(layout: Layout, tag: str) -> DeliveryEnvironment:
     """La prod simulée sert `tag`, celui de staging (entrée `promote`) ; sa sonde est à faire."""
     promote_candidate(layout, tag)
     return _serve(layout, load(layout), "prod", tag, "promote")
+
+
+NO_PREVIOUS_TEXT = "Aucune version précédente en prod simulée."
+AFTER_ROLLBACK_TEXT = (
+    "La prod simulée vient de revenir à {tag}. "
+    "Pour livrer de nouveau, promouvez une version corrigée depuis staging."
+)
+STAGING_ROLLBACK_TEXT = "Le rollback ne vise que la prod simulée."
+
+
+def rollback_plan(state: GithubState) -> Rollback:
+    """Calcule le rollback de la prod simulée (comme `promotion`) : la cible est la version
+    servie avant l'actuelle, d'après `history`. Refusé si l'entrée actuelle vient déjà d'un
+    rollback (un seul retour), ou s'il n'y a pas de version précédente."""
+    prod = state.deliveries.environments.prod
+    serving = prod.serving or ""
+    history = prod.history
+    if len(history) < 2 or not serving:
+        return Rollback(serving=serving, reason_text=NO_PREVIOUS_TEXT)
+    target = history[-2].tag
+    if history[-1].action == "rollback":
+        return Rollback(serving=serving, reason_text=AFTER_ROLLBACK_TEXT.format(tag=serving))
+    return Rollback(serving=serving, target=target, can_rollback=True)
+
+
+def rollback_candidate(layout: Layout, env: str) -> Rollback:
+    """Vérifie qu'un rollback est acceptable, sans rien écrire.
+
+    Refus (`GithubSimError`) : environnement autre que `prod` ; entrée actuelle déjà issue d'un
+    rollback ; pas de version précédente (la raison est `cause_text`)."""
+    if env != "prod":
+        raise GithubSimError(STAGING_ROLLBACK_TEXT, "Seule la prod simulée a un rollback.")
+    plan = rollback_plan(load(layout))
+    if not plan.can_rollback:
+        raise GithubSimError(plan.reason_text, "Le rollback n'est pas possible.")
+    return plan
+
+
+def rollback_text(tag: str) -> str:
+    """Annonce d'un rollback réussi (EXPERIENCE.md > Livraison, point 5)."""
+    return f"La prod simulée sert de nouveau {tag}."
+
+
+def rollback(layout: Layout, env: str = "prod") -> DeliveryEnvironment:
+    """La prod simulée sert la version précédente (entrée `rollback`) ; la version quittée est
+    `retired`. Sa sonde est à faire (`ci.delivery.serve_release`)."""
+    plan = rollback_candidate(layout, env)
+    state = load(layout)
+    current = state.deliveries.environments.prod
+    left = current.history[-1].model_copy(update={"retired": True})
+    entry = EnvHistoryEntry(tag=plan.target, action="rollback", at=now_iso())
+    served = current.model_copy(
+        update={
+            "serving": plan.target,
+            "history": [*current.history[:-1], left, entry],
+            "probe": None,
+        }
+    )
+    environments = state.deliveries.environments.model_copy(update={"prod": served})
+    deliveries = state.deliveries.model_copy(update={"environments": environments})
+    _save(layout, state.model_copy(update={"deliveries": deliveries}))
+    return served
 
 
 def record_probe(

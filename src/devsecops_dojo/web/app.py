@@ -238,7 +238,7 @@ def create_app(
     app.state.workspaces = workspaces
     install_workspace_routes(app, workspaces)
     install_code_routes(app, workspaces)
-    install_catalogue_routes(app, workspaces, settings)
+    install_catalogue_routes(app, workspaces, settings, milestone)
     install_explanation_routes(app, settings)
     install_glossary_routes(app, settings, workspaces)
     install_sheet_routes(app, settings)

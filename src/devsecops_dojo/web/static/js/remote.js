@@ -73,6 +73,12 @@ export const GATE_BLOCKED_TITLE = "Pourquoi la promotion est bloquée";
 export const DELIVERY_REVIEW_TITLE = "Approbation de livraison";
 export const NO_APPROVAL_TEXT = "Aucune approbation pour l'instant.";
 export const ARROW = "→";
+export const HISTORY_LABEL = (env) => `Historique de ${env}`;
+export const HISTORY_VISIBLE = 3;
+export const SHOW_HISTORY_LABEL = "Voir tout l'historique";
+export const HIDE_HISTORY_LABEL = "Réduire l'historique";
+export const CONFIRM_ROLLBACK_LABEL = "Confirmer le rollback";
+export const CANCEL_LABEL = "Annuler";
 
 /** Chronomètre d'un build en cours : « 8 s », « 1 min 05 s ». */
 export function elapsedText(ms) {
@@ -614,8 +620,15 @@ export function buildEnvCard(card, opts) {
   section.append(title);
   if (card.serving) section.append(text("code", "env-serving", card.serving));
   else section.append(text("p", "env-none", card.serving_text));
+  if (card.probe) appendProbe(section, card, opts);
+  if (card.history && card.history.length > 0) section.append(buildHistory(card, opts));
+  if (card.rollback) section.append(buildRollback(card.rollback, opts));
+  return section;
+}
+
+/** Ligne de sonde de l'`env-card`, « Voir la sortie » et sa sortie dépliée. */
+function appendProbe(section, card, opts) {
   const probe = card.probe;
-  if (!probe) return section;
   const row = el("div", `env-probe is-${probe.state}`, { "data-probe": card.env });
   const glyph = el("span", "check-glyph");
   glyph.setAttribute("aria-hidden", "true");
@@ -640,7 +653,85 @@ export function buildEnvCard(card, opts) {
   actions.append(toggle);
   section.append(actions);
   if (open) section.append(buildProbeOutput(card, probe));
-  return section;
+}
+
+/** Historique d'une `env-card` : la plus récente en haut, trois entrées, puis « Voir tout ». */
+function buildHistory(card, opts) {
+  const key = `history:${card.env}`;
+  const all = opts.expanded.has(key);
+  const wrap = el("div", "env-history");
+  const list = el("ol", "env-history-list", { "aria-label": HISTORY_LABEL(card.title_text) });
+  const shown = all ? card.history : card.history.slice(0, HISTORY_VISIBLE);
+  for (const entry of shown) {
+    const item = el("li", `env-history-entry is-${entry.action}${entry.retired ? " is-retired" : ""}`);
+    item.append(text("code", "env-history-tag", entry.tag), " ", text("span", "env-history-action", entry.action_text));
+    if (entry.time_text) item.append(" ", text("span", "env-history-time", entry.time_text));
+    if (entry.retired) item.append(" ", text("span", "env-history-retired", entry.retired_text));
+    list.append(item);
+  }
+  wrap.append(list);
+  if (card.history.length > HISTORY_VISIBLE) {
+    const more = el("button", "btn btn-secondary btn-small", {
+      type: "button",
+      "data-action": "toggle-history",
+      "data-env": card.env,
+      "data-key": `history-toggle:${card.env}`,
+      "aria-expanded": String(all),
+    });
+    more.textContent = all ? HIDE_HISTORY_LABEL : SHOW_HISTORY_LABEL;
+    wrap.append(more);
+  }
+  return wrap;
+}
+
+/** Pied de la prod simulée : « Rollback vers vX » (`button-danger`), ou sa confirmation en ligne. */
+function buildRollback(rollback, opts) {
+  const foot = el("div", "env-foot");
+  const button = el("button", "btn btn-danger", {
+    type: "button",
+    "data-action": "delivery-rollback",
+    "data-key": "rollback",
+    "data-target": rollback.target,
+  });
+  button.textContent = rollback.label_text;
+  foot.append(button);
+  if (!rollback.can_rollback) {
+    // Inactif mais focalisable (aria-disabled) : sa raison est visible et reliée au bouton.
+    button.setAttribute("aria-disabled", "true");
+    const reason = text("p", "btn-reason rollback-reason", rollback.disabled_text);
+    reason.id = "rollback-reason";
+    button.setAttribute("aria-describedby", reason.id);
+    foot.append(reason);
+    return foot;
+  }
+  if (opts.busy) bindAction(button, BUSY_TEXT);
+  if (!opts.confirming) return foot;
+  const group = el("div", "rollback-confirm", {
+    role: "group",
+    tabindex: "-1",
+    "data-roving": true,
+    "data-key": "rollback-confirm",
+    "aria-labelledby": "rollback-question",
+  });
+  const question = text("p", "rollback-question", rollback.confirm_text);
+  question.id = "rollback-question";
+  const confirm = el("button", "btn btn-danger", {
+    type: "button",
+    "data-action": "rollback-confirm",
+    "data-key": "rollback-confirm-yes",
+  });
+  confirm.textContent = CONFIRM_ROLLBACK_LABEL;
+  const cancel = el("button", "btn btn-secondary", {
+    type: "button",
+    "data-action": "rollback-cancel",
+    "data-key": "rollback-cancel",
+  });
+  cancel.textContent = CANCEL_LABEL;
+  const actions = el("div", "rollback-actions");
+  actions.append(confirm, cancel);
+  group.append(question, actions);
+  foot.append(group);
+  return foot;
 }
 
 /** `promotion-gate` : le bouton de promotion, ses raisons (liens) ou l'approbation acquise. */
@@ -801,6 +892,7 @@ export function renderRemote(body, ctx, renderEmpty) {
   let drawnBusy;
   const expanded = new Set(); // checks dont la sortie est dépliée (element_id), gardés entre deux dessins
   const seen = new Set(); // sorties déjà ouvertes : la preuve n'est envoyée qu'une fois
+  let confirming = false; // confirmation du rollback ouverte (en ligne, jamais modale)
   let tab = "pr"; // onglet affiché quand l'onglet Livraison existe
   const shown = { pr: null, delivery: null }; // contenu de chaque onglet la dernière fois qu'il a été vu
   const fresh = { pr: false, delivery: false }; // onglet caché dont le contenu a changé (« · nouveau »)
@@ -905,7 +997,7 @@ export function renderRemote(body, ctx, renderEmpty) {
       tab = "pr";
     }
     if (tab === "delivery") {
-      const opts = { expanded, busy, pending, now: Date.now(), firstSeen: seenAt };
+      const opts = { expanded, busy, confirming, pending, now: Date.now(), firstSeen: seenAt };
       target.append(buildDelivery(remote.delivery || { rows: [], empty_text: "" }, opts));
     } else if (remote.branches.length === 0 && remote.pulls.length === 0 && !remote.error_text) {
       renderEmpty(target, pane.empty);
@@ -931,6 +1023,24 @@ export function renderRemote(body, ctx, renderEmpty) {
     const again = byKey(focusedKey) || byKey(fallbackKey(focusedKey));
     settleRoving(again ? again.getAttribute("data-key") : focusedKey);
     if (again) again.focus();
+  }
+
+  function focusRollback() {
+    const button = root.querySelector('[data-key="rollback"]');
+    if (button) button.focus();
+  }
+
+  /** Échap ou « Annuler » : la confirmation se ferme, le focus revient au bouton de rollback. */
+  function closeConfirmation() {
+    confirming = false;
+    draw(store.state, true);
+    focusRollback();
+  }
+
+  /** Raison d'un rollback impossible, lue sur le texte relié au bouton (`aria-describedby`). */
+  function reasonOf(button) {
+    const node = root.querySelector(`#${button.getAttribute("aria-describedby")}`);
+    return node ? node.textContent : "";
   }
 
   // Un clic (ou Entrée, Espace) sélectionne ; Merger et Ouvrir une PR envoient leur intention.
@@ -986,6 +1096,7 @@ export function renderRemote(body, ctx, renderEmpty) {
     if (target.getAttribute("aria-disabled") === "true") {
       // Le gate bloqué reste focalisable : son clic ne promeut rien et annonce le refus (role="alert").
       if (action === "delivery-promote") store.fail(target.getAttribute("data-refusal"));
+      if (action === "delivery-rollback") store.fail(reasonOf(target));
       return;
     }
     if (action === "remote-tab") {
@@ -1006,6 +1117,23 @@ export function renderRemote(body, ctx, renderEmpty) {
       postIntent(store, "delivery_promote", { tag: target.getAttribute("data-tag") });
     } else if (action === "delivery-request-approval") {
       postIntent(store, "delivery_request_approval", { tag: target.getAttribute("data-tag") });
+    } else if (action === "delivery-rollback") {
+      confirming = true;
+      draw(store.state, true);
+      const group = root.querySelector('[data-key="rollback-confirm"]');
+      if (group) group.focus();
+    } else if (action === "rollback-confirm") {
+      confirming = false;
+      draw(store.state, true);
+      postIntent(store, "delivery_rollback", { env: "prod" });
+      focusRollback();
+    } else if (action === "rollback-cancel") {
+      closeConfirmation();
+    } else if (action === "toggle-history") {
+      const key = `history:${target.getAttribute("data-env")}`;
+      if (expanded.has(key)) expanded.delete(key);
+      else expanded.add(key);
+      draw(store.state, true);
     } else if (action === "toggle-env-output") {
       const key = `env:${target.getAttribute("data-env")}`;
       if (expanded.has(key)) expanded.delete(key);
@@ -1040,6 +1168,11 @@ export function renderRemote(body, ctx, renderEmpty) {
     }
   });
   root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && confirming) {
+      event.preventDefault();
+      closeConfirmation();
+      return;
+    }
     const block = event.target;
     if (!block.classList || !block.classList.contains("check-output")) return;
     if (event.key === "Enter" || event.key === " ") {

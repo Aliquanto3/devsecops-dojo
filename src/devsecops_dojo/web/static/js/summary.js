@@ -76,6 +76,15 @@ export function scoreSummary(summary, { onNext, onCatalogue, onRestart }) {
   restart.textContent = RESTART_LABEL;
   restart.addEventListener("click", () => onRestart && onRestart());
   actions.append(catalogue, restart);
+  if (summary.sheet) {
+    // « Ouvrir la fiche » (Story 11.3) : lien vers la fiche des barrières, texte et chemin du serveur.
+    const sheet = el("a", "btn btn-secondary", {
+      href: summary.sheet.path,
+      "data-action": "sheet",
+    });
+    sheet.textContent = summary.sheet.label_text;
+    actions.append(sheet);
+  }
 
   root.append(title, score, hints, actions);
   if (why) root.append(why);

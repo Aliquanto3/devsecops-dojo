@@ -41,8 +41,19 @@ from devsecops_dojo.engine.resume import CANNOT_RESUME_TEXT, ResumeCheck, check_
 from devsecops_dojo.progress import report as progress_report
 from devsecops_dojo.progress.facts import ProgressStore, ScenarioProgress
 from devsecops_dojo.scenarios import LoadedScenario, ScenarioError, load_scenario, scenario_files
-from devsecops_dojo.scenarios.order import SOCLE_SECTION, STATIONS_SECTION, catalogue_rank
-from devsecops_dojo.web.shell import TRACKS, track_options
+from devsecops_dojo.scenarios.order import (
+    SOCLE_SECTION,
+    SPEAK_SECTION,
+    STATIONS_SECTION,
+    catalogue_rank,
+)
+from devsecops_dojo.web.shell import (
+    CURRENT_MILESTONE,
+    TRACKS,
+    delivered_surfaces,
+    reached,
+    track_options,
+)
 from devsecops_dojo.wsfs import Layout
 
 log = logging.getLogger("devsecops_dojo")
@@ -53,6 +64,12 @@ SOCLE_TITLE = "Socle git"
 SOCLE_SUBTITLE = "Les gestes git de base, dans un dépôt qui ne risque rien."
 STATIONS_TITLE = "Stations"
 STATIONS_SUBTITLE = "Une barrière de la chaîne à la fois, vue jouer sur un cas prévu."
+SPEAK_TITLE = "Savoir en parler"
+SPEAK_SUBTITLE = "Répondre à un RSSI, preuves à l'appui."
+SPEAK_MILESTONE = "v0.3"
+"""Jalon qui livre la section « Savoir en parler » : avant lui, elle n'est pas proposée."""
+SPEAK_LINKS = ("vocabulaire", "fiche")
+"""Surfaces de l'en-tête que la section relie, quand le jalon les livre (sans les déplacer)."""
 PICKER_QUESTION = (
     "Choisissez votre parcours. Les deux suivent la même progression ; "
     "seul le code d'exercice change."
@@ -327,8 +344,12 @@ def resume_body(check: ResumeCheck) -> dict[str, Any] | None:
     return body
 
 
-def catalogue_body(settings: Settings, track: str | None = None) -> dict[str, Any]:
+def catalogue_body(
+    settings: Settings, track: str | None = None, milestone: str = CURRENT_MILESTONE
+) -> dict[str, Any]:
     """Catalogue du `track` choisi ; sans parcours, seulement le choix du parcours.
+
+    `milestone` : jalon livré ; « Savoir en parler » n'apparaît qu'à partir de v0.3.
 
     Lit le disque et sonde les outils : à appeler hors de la boucle d'événements.
     """
@@ -346,13 +367,11 @@ def catalogue_body(settings: Settings, track: str | None = None) -> dict[str, An
     labels = tool_labels(settings)
     probed: dict[str, bool] = {}
     grouped: dict[str, dict[str, Any]] = {}
+    speak = reached(milestone, SPEAK_MILESTONE)
+    sections = (None, SOCLE_SECTION, STATIONS_SECTION, *((SPEAK_SECTION,) if speak else ()))
     for loaded in load_catalogue(settings):
         scenario = loaded.scenario
-        if not scenario.catalogue or scenario.section not in (
-            None,
-            SOCLE_SECTION,
-            STATIONS_SECTION,
-        ):
+        if not scenario.catalogue or scenario.section not in sections:
             continue
         if track not in scenario.tracks:
             continue
@@ -419,6 +438,23 @@ def catalogue_body(settings: Settings, track: str | None = None) -> dict[str, An
                 "groups": stations,
             }
         )
+    spoken = [e for e in ordered if e["section"] == SPEAK_SECTION]
+    if spoken:
+        links = [
+            {"label": s.label, "path": s.path}
+            for s in delivered_surfaces(milestone)
+            if s.key in SPEAK_LINKS
+        ]
+        body["sections"].append(
+            {
+                "key": SPEAK_SECTION,
+                "title": SPEAK_TITLE,
+                "subtitle": SPEAK_SUBTITLE,
+                "compact": True,
+                "scenarios": spoken,
+                "links": links,
+            }
+        )
     for entry in ordered:
         entry["modes"].sort(key=lambda m: m["mode"])
         entry.pop("section", None)
@@ -441,7 +477,12 @@ def _station_groups(entries: list[dict[str, Any]], settings: Settings) -> list[d
     return groups
 
 
-def install_catalogue_routes(app: FastAPI, manager: WorkspaceManager, settings: Settings) -> None:
+def install_catalogue_routes(
+    app: FastAPI,
+    manager: WorkspaceManager,
+    settings: Settings,
+    milestone: str = CURRENT_MILESTONE,
+) -> None:
     open_lock = threading.Lock()
     preparing: dict[str, Future[Any]] = {}  # setup en cours, par espace
 
@@ -465,7 +506,7 @@ def install_catalogue_routes(app: FastAPI, manager: WorkspaceManager, settings: 
         if track is not None and track not in {key for key, _, _ in TRACKS}:
             return _refusal(422, "Ce parcours n'existe pas. Choisissez-en un dans la liste.")
         try:
-            body = await asyncio.to_thread(catalogue_body, settings, track)
+            body = await asyncio.to_thread(catalogue_body, settings, track, milestone)
         except AppError as error:  # progress.json illisible ou d'une version future
             return _refusal(500, f"{error.cause_text} {error.action_text}")
         return JSONResponse(body)

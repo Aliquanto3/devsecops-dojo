@@ -13,6 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from devsecops_dojo.scenarios import dynamic_alias
 from devsecops_dojo.scenarios.ops import op_union
 from devsecops_dojo.scenarios.steps import step_union
 from devsecops_dojo.scenarios.steps._base import BLANK
@@ -92,6 +93,8 @@ class Scenario(BaseModel):
     avec leurs stories."""
     setup: list[SetupOp] = Field(default_factory=list)  # type: ignore[valid-type]
     steps: list[StepSpec] = Field(default_factory=list)  # type: ignore[valid-type]
+    sheet_link: bool = False
+    """Vrai : le bilan de fin propose « Ouvrir la fiche » (lien vers `/fiche`, story 11.3)."""
     blocked_by: list[Blocker] = Field(default_factory=list)
     """« Ce qui l'aurait bloqué » : barrières listées à la fin du scénario, après la correction.
     Facultatif ; vide, aucun encart."""
@@ -185,13 +188,27 @@ class Scenario(BaseModel):
                 )
             step_ids.add(step.step_id)
             for field, alias in step.references():
-                if alias not in defined:
+                if dynamic_alias.is_dynamic(alias):
+                    if dynamic_alias.split(alias) is None:
+                        errors.append(
+                            (("steps", index, *field), dynamic_alias.unknown_form_text(alias))
+                        )
+                elif alias not in defined:
                     errors.append(
                         (
                             ("steps", index, *field),
                             f"l'alias « @{alias} » n'est défini par aucune op du setup",
                         )
                     )
+            tool = step.tool if step.type == "tool_run" else None
+            if tool is not None and tool not in self.tools:
+                errors.append(
+                    (
+                        ("steps", index, "tool"),
+                        f"l'outil « {tool} » n'est pas déclaré dans `tools` : le terminal le "
+                        "refuserait",
+                    )
+                )
             barrier = getattr(step, "barrier_id", None)
             if barrier is not None and sheet_barriers is not None and barrier not in sheet_barriers:
                 errors.append(

@@ -215,11 +215,11 @@ function stationMode(scenario, mode, onOpen) {
 }
 
 /** Carte d'un scénario de station (Story 9.3) : titre, une phrase, une seule ligne d'état. */
-function stationCard(scenario, onOpen) {
+function stationCard(scenario, onOpen, level = "h4") {
   const article = el("article", "scenario-card station-card", {
     "data-scenario": scenario.scenario_id,
   });
-  const title = el("h4", "scenario-card-title");
+  const title = el(level, "scenario-card-title");
   title.textContent = scenario.title;
   article.append(title);
   if (scenario.description) {
@@ -271,6 +271,25 @@ export function renderCatalogue(container, catalogue, onOpen, onPick = () => {})
     subtitle.textContent = section.subtitle;
     if (section.groups) {
       block.append(heading, subtitle, stationGroups(section, onOpen));
+      container.append(block);
+      continue;
+    }
+    if (section.compact) {
+      // « Savoir en parler » (Story 11.3) : des cartes compactes sous le titre de section, puis
+      // les liens vers les surfaces de l'en-tête déjà livrées (Vocabulaire, Fiche), sans les déplacer.
+      const cards = el("div", "scenario-cards");
+      for (const scenario of section.scenarios) cards.append(stationCard(scenario, onOpen, "h3"));
+      block.append(heading, subtitle, cards);
+      if ((section.links || []).length) {
+        const links = el("p", "catalogue-links");
+        section.links.forEach((link, index) => {
+          if (index) links.append(" · ");
+          const anchor = el("a", "scenario-mode-link", { href: link.path });
+          anchor.textContent = link.label;
+          links.append(anchor);
+        });
+        block.append(links);
+      }
       container.append(block);
       continue;
     }

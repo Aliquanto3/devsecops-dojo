@@ -334,6 +334,35 @@ def serve_release(
         github_sim.promote(layout, tag)
     if on_served is not None:
         on_served(env)
+    return env, _probe_served(layout, settings, env, tag, on_start)
+
+
+def rollback_release(
+    layout: Layout,
+    settings: Settings,
+    *,
+    on_start: Callable[[Any], None] | None = None,
+    on_served: Callable[[EnvName, str], None] | None = None,
+) -> tuple[str, ProbeResult]:
+    """Rollback de la prod simulée (intention `delivery_rollback`) : `github_sim` refuse d'abord
+    (`GithubSimError`, rien n'est écrit) ; sinon la prod sert la version précédente (`on_served`
+    reçoit l'environnement et cette version), puis la sonde réelle de cette version tourne.
+    Rend la version rendue et le résultat de la sonde."""
+    served = github_sim.rollback(layout, "prod")
+    tag = served.serving or ""
+    if on_served is not None:
+        on_served("prod", tag)
+    return tag, _probe_served(layout, settings, "prod", tag, on_start)
+
+
+def _probe_served(
+    layout: Layout,
+    settings: Settings,
+    env: EnvName,
+    tag: str,
+    on_start: Callable[[Any], None] | None,
+) -> ProbeResult:
+    """Sonde réelle de la version que `env` sert, puis son verdict écrit par `github_sim`."""
     try:
         release = github_sim.load(layout).deliveries.release(tag)
         artifact = release.artifact if release is not None else None
@@ -364,7 +393,7 @@ def serve_release(
         except Exception:  # noqa: BLE001 - l'exception d'origine prime
             pass
         raise
-    return env, result
+    return result
 
 
 __all__ = [
@@ -381,6 +410,7 @@ __all__ = [
     "load_delivery",
     "prepare_build_tree",
     "probe_environment",
+    "rollback_release",
     "run_build",
     "run_probe",
     "serve_release",
