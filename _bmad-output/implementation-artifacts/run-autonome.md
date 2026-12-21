@@ -281,3 +281,9 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 10:29 · 13.1 · CI · verte sur les trois OS sur la pile 9 (run 50766389447) · 5817a7e
 - 2026-12-21 10:29 · 13.1 · fusion · pile 9 fusionnée dans main (merge --no-ff, main n'avait avancé que de fichiers d'état) ; main vérifié (story dans origin/main, digest présent dans les gabarits) ; 13.1 entre dans v0.3.0 · 29795f8
 - 2026-12-21 10:29 · 10.4 · CI · rouge (run 50766885244) : test_link_dir sous Linux et macOS, empreintes version-defaillante sans DEVSECOPS_DOJO_EXERCISE_DATA dans l'étape autocrlf sous Windows ; renvoyé à dev-story 10.4 · 6d3d7de
+- 2026-12-21 10:30 · 10.4 · dev · correctif CI : test de link_dir qui supprimait le lien par remove_tree (rmtree) et a détruit le contenu de la cible, remplacé par remove_entry ; variables d'exercice ajoutées à l'étape autocrlf ; risque à juger en revue : un nettoyage de l'espace d'empreinte par rmtree peut-il effacer le vrai cache uv lié ? · ffbc4fb
+- 2026-12-21 10:30 · 13.3 · dev · correctif CI lot 1 : assertion de verifier_hors_ligne.py sur « Règles embarquées » (casse), architecture simulée fixée à x86_64 dans le test d'échec sous macOS ; CI relancée (run 50770474290) · 6c7dd56
+- 2026-12-21 10:47 · 10.4 · CI · tests verts sur les trois OS (run 50770426645) ; job install.sh réel macOS annulé côté GitHub, relancé seul · ffbc4fb
+- 2026-12-21 10:47 · 10.4 · review · lancée (Opus, passe 1, avec le second avis et le risque rmtree sur le cache uv lié) · ffbc4fb
+- 2026-12-21 10:47 · 13.3 · CI · lot 1 vert sur les trois OS et les trois installeurs réels (run 50770474290) · 6c7dd56
+- 2026-12-21 10:47 · 13.3 · review · lancée sur le lot 1 (Opus, passe 1) · 6c7dd56
