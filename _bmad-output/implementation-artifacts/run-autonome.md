@@ -301,3 +301,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 11:21 · 10.4 + 11.3 · pile · integ/pile-11 construite (main da8e291 + 10.4 59e985c + 11.3 ; seul conflit fingerprints.json, régénéré : 2 empreintes entretien-rssi ajoutées, 48 inchangées ; 231 tests ciblés verts), CI de la pile lancée (run 50779350156) · 3447feb
 - 2026-12-21 11:22 · 10.5 · dev · fini (scénario promotion-sans-approbation en 5 étapes, station 4 livrée, onglet Livraison par défaut, traçabilité vers tag et approbation, 2 empreintes ; 434 garde-fous + 11 du fichier de story, E2E slow compris) · 0909fff
 - 2026-12-21 11:22 · 10.5 · second-avis · lancé (Haiku, commit 0909fff seul) · 0909fff
+- 2026-12-21 11:26 · 13.3 · fusion · pile 10 (lot 1) fusionnée dans main après CI verte (run 50776187414) ; arbre de main = pile hors _bmad-output · 590f74a
+- 2026-12-21 11:26 · 10.4 + 11.3 · pile · main (lot 1 de 13.3) fusionné dans integ/pile-11 sans conflit (ci.yml fusionné seul), 143 tests ciblés verts ; ancienne CI annulée, nouvelle lancée (run 50779993976) · e32f279
+- 2026-12-21 11:26 · 10.5 · second-avis · 3 medium (étape du tag jugée sans push ; refus « 0 sur 1 » jugé par aucune étape ; jugement du tag non couvert en E2E), 4 low ; revue Opus lancée, rebase sur integ/pile-11 · 0909fff
