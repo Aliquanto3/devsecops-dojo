@@ -8,7 +8,7 @@ Architecture : `_bmad-output/planning-artifacts/architecture/*/ARCHITECTURE-SPIN
 - Installer : `uv sync`
 - Lint : `uv run ruff check .`
 - Tests rapides : `uv run pytest -q -m "not slow"` (ajouter `-n auto` pour paralléliser) ; suite complète : CI
-- Contrôle rapide de fin de story : `python .claude/cost-kit/controle_rapide.py`
+- Contrôle rapide de fin de story : `uv run python .claude/cost-kit/controle_rapide.py`
 
 ## Règles à ne pas casser (vérifiées par les tests)
 
