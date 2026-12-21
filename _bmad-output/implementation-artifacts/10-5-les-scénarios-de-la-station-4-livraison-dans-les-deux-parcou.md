@@ -55,3 +55,7 @@ CI de 186acb4 (run 50781223848) : verte sous Ubuntu (unshare -n compris) et Wind
 - **Important, medium** (second avis 1), corrigé (186acb4) : l'étape `tagger_la_version` demandait aussi le push sans le juger. L'étape 1 ne demande plus que le tag annoté ; le push passe dans `construire_la_version`, qui ne réussit qu'avec le tag sur origin.
 - **Important, medium** (second avis 3), corrigé (186acb4) : l'E2E réel vérifie le verdict de `tagger_la_version` sur le vrai `read_repo_state` (non passé avant le tag, passé après), dans les deux parcours.
 - Second avis 2 rejeté (voir Décisions) ; low 4 rejeté (onglet par défaut à l'ouverture de la page, voulu) ; low 5 corrigé (test de cohérence de `DELIVERY_STATION` entre Python et JS) ; low 6 rejeté (`delivered` seule source, rendu DOM couvert) ; low 7 rejeté (outils de chain.yaml = outils du poste sondés par tools.toml ; la sonde est un lien de la barrière `rollback`).
+
+### Passe 2 (2026-12-21, SHA revu 186acb4 ; Sonnet)
+
+- Relecture limitée au correctif (a785e9a..186acb4) : aucun constat. Chaque étape demande ce qu'elle juge ; l'oubli du push est expliqué par le refus du build (« pas encore sur origin », « Poussez d'abord le tag ») et par les indices ; test de cohérence de `DELIVERY_STATION` effectif.

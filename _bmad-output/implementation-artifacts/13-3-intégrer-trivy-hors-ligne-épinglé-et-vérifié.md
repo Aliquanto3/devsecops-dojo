@@ -120,3 +120,24 @@ CI verte sur 63403f4 (run 50774027116 : trois OS, trois installeurs réels, test
 - Low 3 reporté au premier changement de version de Trivy (ancien binaire gardé après un échec de mise à jour).
 - Report : `NOTICE` ne cite pas les autres outils téléchargés (gitleaks, uv, PortableGit, pixi) : story de licences à part.
 
+
+### Lot 2, passe 1 (2026-12-21, SHA revu 5db119f = 69d4c8b rebasé sur integ/pile-11 ; Opus)
+
+CI verte sur 89b161d (run 50782202137) : ruff et pytest sur les trois OS, trois installeurs réels, 489 tests sous `unshare -n` sans saut (Trivy réel compris). Aucun constat Important.
+
+- Low 1 (second avis) corrigé (89b161d) : `parse_trivy` robuste aux `Results` / `Misconfigurations` qui ne sont pas des listes et à `StartLine` infini ; cas ajoutés, rouges sur l'ancien code.
+- Low 2 corrigé : message `trivy_offline` exact pour `--server`, `--checks-bundle-repository`, `--scanners` (s'écarte du texte de D6).
+- Low 5 corrigé par un garde-fou : `test_aucune_option_imposee_n_est_tapable` (aucune option imposée ni `--format`, `--output`, `-f`, `-o` tapable ; `options == {--severity}`).
+- Low 3 et 4 rejetés (retrait des proxys testé, coupure prouvée sous `unshare -n` ; registre illisible = application inutilisable, `tool_unavailable` ensuite).
+- Signalement consigné : sous Windows et macOS, le hors-ligne tient aux drapeaux et à l'environnement (AD-22) ; coupure réseau prouvée en CI Linux seulement.
+- Nits rejetés ou non corrigés : pas de test dédié à l'indisponibilité au catalogue sans Trivy (mécanisme générique testé, vérifié à l'exécution) ; `USER app` accepté n'importe où (limite assumée par D9).
+- Écarts du dev acceptés : `--skip-vex-repo-update` absent ; champs `refused_*` validés ; plus de `uv sync` pour un binaire de `tools/` (gitleaks sans venv, `test_entretien_rssi` vert) ; correspondances de `container-config` conformes à D10.
+- **Préexistant, medium, reporté (CI)** : le job « Fichiers touchés » compare à `github.event.before` ; après le force-push d'un rebase, un run peut être vert sans ruff ni pytest (run 50781392740). Parade du run : avant toute fusion, l'orchestrateur vérifie que les jobs `ruff + pytest` ont réussi (et non été sautés).
+
+### Livré / Lot 2 (5db119f et 89b161d, branche `story/13-3b-trivy-scenario`)
+
+- Spine : AD-22 (argv imposé, environnement, interdits, constats, explication), AD-4 étendu à `trivy config`.
+- `toolrun` : `TRIVY_OFFLINE_ARGS` insérés après `config` avec `--cache-dir`, `--config` et `--ignorefile` dans `<data>/cache/trivy/` (fichiers vidés à chaque appel) ; `tool_environment` ajoute `NO_COLOR=1` et retire `TRIVY_*` ; exécution machine en JSON, rapport effacé ensuite ; `parse_trivy` ; fixture d'un vrai rapport 0.77.0.
+- Terminal : `trivy` n'admet que `config` et `--severity` ; refus expliqués (`trivy_offline`) ; plus de `uv sync` pour gitleaks et trivy.
+- Contenu : scénario `conteneur-en-root` (station 3, deux parcours, `{DS-0002}`, correction `USER app`) ; barrière `container-config` ; station 3 de `chain.yaml` ; terme `iac` ; `STATION_ORDER` ; empreintes.
+- Tests : `tests/test_trivy_offline.py` (écouteur et témoin télémétrie, constat exact, JSON stable, fichiers du bac à sable sans effet, scénario au terminal, Trivy absent, refus, garde-fou de l'argv), dans l'étape `unshare -n`.
