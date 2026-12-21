@@ -45,3 +45,13 @@ Reste : 1) relancer les tests des fichiers touchés avec `DEVSECOPS_DOJO_EXERCIS
 ## Reports
 
 ## Revue
+
+### Passe 1 (2026-12-21, SHA revu ec0ee77 après rebase sur 150186d ; Opus)
+
+CI de 59e985c (run 50774440255) : ruff + pytest verts sur les trois OS (autocrlf et unshare -n compris). Empreintes régénérées au rebase (seules les 2 entrées `version-defaillante.A` changent).
+
+- **Important, high**, corrigé (59e985c) : `wsfs.remove_tree` sur un lien passait par `_clear_readonly`, dont `os.chmod` suivait le lien et retirait les droits de la cible (vrai `uv-cache` en 0o200 sous POSIX : l'incident vu en CI) ; sous Windows, la jonction restait sans erreur. Désormais `wsfs.is_link` ; `remove_tree` et `remove_entry` défont le lien seul, jamais de chmod à travers un lien ; `link_dir` teste par `lexists`. Tests de preuve dans `tests/test_wsfs.py` (témoin en lecture seule intact après chaque nettoyage), rouges sans le correctif, verts sur les trois OS.
+- Medium du second avis 3 (uv écrit dans le cache lié) rejeté : cache adressé par contenu, verrouillé par uv ; liens seulement dans `compute_references` et les tests ; aucun résidu constaté.
+- Second avis 1 et 2 déjà corrigés (6d3d7de) ; low 4, 5, 6, 7 rejetés (AD-21 n'interdit pas la re-promotion ; preuve « après un rollback réussi » ; plus de cible valide après un retour ; tests réels obligatoires en CI).
+- Low du dev (version-defaillante visible sous la station 4 non livrée) reporté à 10.5.
+
