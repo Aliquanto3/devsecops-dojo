@@ -75,6 +75,15 @@ Décidés tôt, envoyés aux agents en cours. Ceux du run précédent restent va
 - **Artefacts utiles** : spine (`ARCHITECTURE-SPINE.md`, AD-2, AD-4, AD-7, AD-8, AD-14, AD-17, AD-18), `EXPERIENCE.md` (§ Livraison l. 387), `DESIGN.md` (§ Livraison l. 479), `content/chain.yaml`, `content/terminal-allowlist.yaml`, `scripts/update_fingerprints.py`.
 - **Pièges rencontrés** : instabilité Windows de `run.json` « illisible » dans `test_stations_pr.py` (lecture pendant un `os.replace`), corrigée par C2 (`wsfs.read_bytes_retrying`, `replace_retrying`) ; à surveiller sur les CI suivantes ; empreintes à régénérer sur les trois OS quand un setup change.
 
+## Reprise après le redémarrage du 2026-12-21 (à lire en premier)
+
+Aucun agent actif à la pause ; tout est poussé. À faire, dans l'ordre :
+1. `git worktree prune`, relevé du pool non paginé, `git log -1` sur main.
+2. **13.1** (`story/13-1-epinglage-gabarits`, 1b93545, wt-c3) : second avis fait (fiche) ; lire la CI de branche (run 50759644030), puis reviewer Opus.
+3. **11.3** (`story/11-3-entretien-rssi`, 837b696, wt-11-2) : second avis fait mais interrompu (fiche, section « Second avis » : 1 medium gitleaks du terminal, 4 low, points non vérifiés) ; lire la CI (run 50761355349), puis reviewer Opus avec cette liste et les points non vérifiés.
+4. **10.4** (`story/10-4-rollback`, WIP 0641acb, wt-10-3) : relancer dev-story Sonnet sur la section « Reprise » de la fiche (tests à relancer, commit final), puis second avis et revue.
+5. **13.2** (`docs/13-2-cadrage-trivy`, WIP 72ae78c, wt-11-1) : brouillon complet (recommandation B, terminal, Trivy 0.77.0) ; reste les durées macOS (`MACOS_A/B/C`) à lire dans le run 50761345164 (`gh run view 50761345164 --log | grep "Mesures macos-latest" | grep MESURE`), vérifier la page unique, commit final ; puis supprimer `spike/trivy-mesure` (local et distant) ; fusionner la note sur main ; arbitrage dans `decisions-a-confirmer.md`, ligne « attente humaine », notification. Téléchargements (~6,5 Go) dans le scratchpad `trivy-cadrage\` : jetables, rien d'indispensable.
+
 ## Sprint 3 — v0.3 (Epics 10 et 11)
 
 ★ = story pivot, `dev-story` sur Opus.
@@ -239,3 +248,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:39 · — · pause · Anaël redémarre le PC (poste saturé) : agents priés de commiter et pousser leur travail en cours ; CI de branche de 13.1 (run 50759644030) et 11.3 (run 50761355349) laissées tourner sur GitHub · —
 - 2026-12-21 09:40 · 11.3 · second-avis · 1 medium (gitleaks du terminal sans --config ni --ignore-gitleaks-allow, preuve divergente du check), 4 low ; interrompu par la pause (E2E slow non relus) · 837b696
 - 2026-12-21 09:40 · 10.4 · dev · en pause, presque fini (commit WIP poussé, tests à relancer après les dernières retouches ; reste listé dans la fiche, section « Reprise ») · 0641acb
+- 2026-12-21 09:41 · 13.2 · dev · en pause (brouillon complet poussé : Trivy 0.77.0 vérifié par sommes et Sigstore, base 157 Mo / 2,02 Go, réseau coupé prouvé avec --disable-telemetry ; recommandation B au terminal ; durées macOS à reprendre du run 50761345164 ; branche spike/trivy-mesure gardée jusque-là) · 72ae78c
+- 2026-12-21 09:41 · — · pause · aucun agent ni tâche de fond actifs ; état de reprise consigné (section « Reprise après le redémarrage ») ; PC prêt à redémarrer · —
