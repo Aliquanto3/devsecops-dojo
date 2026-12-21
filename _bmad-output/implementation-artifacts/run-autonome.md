@@ -326,3 +326,10 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 12:54 · 11.5 · CI · job Windows relancé vert sur 655f62b (2339 passés, empreintes autocrlf 72) ⇒ CI de main verte sur les trois OS sur le commit tagué (run 50790237187) · 655f62b
 - 2026-12-21 12:54 · 11.5 · fusion · tag annoté v0.3.0 posé sur 655f62b et poussé ; release GitHub publiée (notes = docs/releases/v0.3.0.md), en vertu de l'accord anticipé d'Anaël · v0.3.0
 - 2026-12-21 12:54 · 11.5 · attente humaine · SM-10 (station 4 finie sans indice, réseau coupé) et SM-7 (entretien RSSI ≥ 80 %) à remplir par Anaël dans docs/releases/v0.3.0.md · —
+- 2026-12-21 12:54 · 12.2 · dev · fixtures de migration v0.3.0 lancées (report 12.2 après le tag ; Sonnet, branche chore/fixtures-migration-v0-3-0) · —
+- 2026-12-21 12:54 · — · décision · téléchargements jetables du cadrage Trivy (scratchpad trivy-cadrage, 6,4 Go) supprimés · —
+- 2026-12-21 13:00 · 12.2 · second-avis · fixtures v0.3.0 : 0 high ou medium, 3 low acceptés sans correctif · 5c1befa
+- 2026-12-21 13:16 · 12.2 · CI · rouge, sans lien avec les fixtures : macOS, téléchargement de gitleaks en 504 (infrastructure) ; Ubuntu, test_pipeline::test_un_nouveau_sha_annule_le_run_et_rejette_ses_resultats (le processus annulé n'est pas mort dans le délai de wait_dead : test temporisé, vert sur main ce matin) ; jobs relancés · 5c1befa
+- 2026-12-21 13:32 · 12.2 · CI · relance verte sur les trois OS (le test de pipeline temporisé repasse : instable sous charge, à surveiller) · 5c1befa
+- 2026-12-21 13:32 · 12.2 · fusion · fixtures v0.3.0 dans main par avance rapide · 5c1befa
+- 2026-12-21 13:32 · — · décision · fin du run : toutes les stories du périmètre sont faites ; restent hors run ou à Anaël : SM-10 et SM-7 (11.5), audit manuel de 12.3, 6.7 et 9.5 (recettes), 12.1, 12.4 et 12.8 (mixtes), 12.5 à 12.7 (humaines) · —

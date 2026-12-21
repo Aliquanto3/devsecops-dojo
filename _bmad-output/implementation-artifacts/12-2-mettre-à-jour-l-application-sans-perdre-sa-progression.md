@@ -88,3 +88,8 @@ Relecture de `git diff 2e42e52..f957891` seulement. Aucun constat.
 - Complexité : 0 constat.
 
 Tests : `ruff check .` ; `pytest -q -n auto tests/test_migrations.py tests/test_report.py`.
+
+### Fixtures v0.3.0 (2026-12-21, après le tag ; 5c1befa)
+
+- `tests/fixtures/migrations/v0.3.0/` générées par la méthode ci-dessus sur le tag `v0.3.0` : `schema_version` run=1, progress=1, install=1, github=2. Écarts avec v0.2.0 : `github.json` en version 2 avec `deliveries` ; `install.json` avec `versions.trivy` (0.77.0) ; `run.json` et `progress.json` de même forme. `test_une_migration_de_github_json_s_applique_au_chargement` : une fixture déjà en version 2 se relit telle quelle ; la preuve 1 → 2 reste sur v0.1.0 et v0.2.0.
+- Second avis (Haiku) : 0 high ou medium. Low acceptés sans correctif : la branche « déjà en version 2 » sortirait sans preuve si une ancienne fixture était régénérée en version 2 (aucune ne l'est) ; `head_sha` de la PR diffère de v0.2.0 (non lu par les tests) ; `run.json` identique octet pour octet à v0.2.0 (code inchangé, cohérent).
