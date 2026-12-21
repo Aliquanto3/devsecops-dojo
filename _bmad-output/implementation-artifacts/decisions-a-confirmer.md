@@ -27,3 +27,7 @@ Fichier compagnon de `run-autonome.md` (règle 8) : une décision par section, a
 **Question.** Si le téléchargement de Trivy échoue (proxy qui bloque GitHub) ou si sa somme est fausse : arrêter toute l'installation, comme pour gitleaks, ou la terminer sans Trivy ?
 
 **Statut :** tranché par Anaël le 2026-12-21 dans la session : **continuer sans Trivy**. Un avertissement en français ; rien de suspect n'est installé ; le scénario Trivy est indisponible avec sa raison, et le Diagnostic dit comment réparer.
+
+## 11.5 · Publication de v0.3.0 (2026-12-21)
+
+**Statut :** accord anticipé d'Anaël dans la session, le 2026-12-21 vers 11 h, avant son départ à 15 h : « Je t'autorise aussi la publication en anticipé ». L'orchestrateur pose le tag annoté `v0.3.0` et publie la release GitHub sans nouvel accord, seulement si la CI de `main` est verte sur les trois OS sur le commit tagué (règle 9). Sinon, rien n'est publié et l'état est consigné pour son retour.

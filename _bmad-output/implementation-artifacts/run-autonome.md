@@ -289,3 +289,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 10:47 · 13.3 · review · lancée sur le lot 1 (Opus, passe 1) · 6c7dd56
 - 2026-12-21 11:01 · 10.5 · décision · orchestrateur (technique, contrainte de temps : Anaël part à 15 h) : 10.5 lancée tout de suite sur une base provisoire main + 10.4 + 11.3 (branches en revue), rebasée sur main après leur fusion · —
 - 2026-12-21 11:01 · 10.5 · dev · lancé (dev-story Sonnet, wt-12-2, branche story/10-5-station-4) · —
+- 2026-12-21 11:02 · 11.5 · décision · Anaël, dans la session : « Je t'autorise aussi la publication en anticipé » : tag v0.3.0 et release GitHub autorisés sans nouvel accord, à la condition de la règle 9 (CI de main verte sur les trois OS sur le commit tagué) · —
+- 2026-12-21 11:03 · 11.5 · dev · lancé en préparation parallèle (dev-story Sonnet, wt-12-3, branche story/11-5-release-v0-3-0, base provisoire main + 10.4 + 11.3 ; rebase en dernier) · —
