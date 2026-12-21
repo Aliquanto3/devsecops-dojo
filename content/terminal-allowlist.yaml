@@ -84,6 +84,9 @@ messages:
     « git commit --no-verify » est refusé ici : il saute le hook pre-commit, donc la recherche
     de secrets. Retirez le secret du fichier, ajoutez-le de nouveau et committez sans cette
     option.
+  trivy_offline: >-
+    Dans ce dojo, Trivy n'analyse que la configuration, hors ligne : « trivy {sub} » demanderait
+    une base de vulnérabilités téléchargée. Tapez « trivy config . ».
   pre_commit_install: >-
     « pre-commit {sub} » est refusé : les hooks sont posés par le scénario, pas par vous. Le
     hook pre-commit se lance tout seul à chaque « git commit ».
@@ -148,6 +151,18 @@ tools:
     barrier_id: secret-scan
     subcommands: ["dir"]
     options: ["--no-banner", "--redact"]
+  # Story 13.3 (AD-22) : `trivy config .` au terminal, hors ligne, règles embarquées.
+  # `toolrun` impose l'argv d'AD-22 (`--skip-check-update --skip-version-check
+  # --disable-telemetry`, `--cache-dir`, `--config` et `--ignorefile` hors du dépôt) : ces options
+  # ne sont pas tapables. Ce qui demanderait une base de vulnérabilités est refusé avec explication.
+  trivy:
+    barrier_id: container-config
+    subcommands: ["config"]
+    options: ["--severity"]
+    value_options: ["--severity"]
+    refused_subcommands: ["image", "fs", "filesystem", "rootfs", "repo", "repository", "sbom", "vm", "k8s", "kubernetes", "server", "clean", "plugin", "module", "registry", "vex"]
+    refused_options: ["--download-db-only", "--download-java-db-only", "--server", "--db-repository", "--java-db-repository", "--checks-bundle-repository", "--scanners"]
+    refused_message: trivy_offline
 
 # Hook pre-commit de l'application (story 7.3, AD-9, AD-14) : quand il refuse un commit, la
 # sortie de l'outil en cause est la preuve de cette barrière de `chain.yaml`.

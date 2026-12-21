@@ -140,6 +140,7 @@ jobs:
           tests/test_code_vulnerable.py tests/test_outil_trop_puissant.py tests/test_blockers.py
           tests/test_dependance_vulnerable.py tests/test_quality_gate.py tests/test_llm_scenarios.py
           tests/test_delivery_build.py tests/test_delivery_promote.py tests/test_delivery_rollback.py
+          tests/test_trivy_offline.py
 
       # AD-18 : les empreintes ne bougent pas sur un clone en core.autocrlf=true. Les fichiers
       # du dépôt sont réextraits avec ce réglage, puis les empreintes recomparées.

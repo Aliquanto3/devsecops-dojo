@@ -383,6 +383,14 @@ def check_tool(name: str, tokens: list[Token], allow: Allowlist) -> ToolCommand:
     """Valide les arguments d'un outil (`tokens` : après son nom) contre la liste blanche."""
     spec: ToolSpec = allow.tools[name]
     rest = [token.text for token in tokens]
+    refused = [t for t in rest if t.partition("=")[0] in spec.refused_options]
+    if rest and rest[0] in spec.refused_subcommands:
+        refused.insert(0, rest[0])
+    if refused:
+        # trivy (13.3) : ce qui demanderait une base téléchargée est refusé avec explication.
+        raise _tool_refuse(
+            allow, allow.message(spec.refused_message, sub=refused[0].partition("=")[0])
+        )
     if spec.subcommands and (not rest or rest[0] not in spec.subcommands):
         subcommands = ", ".join(spec.subcommands)
         raise _tool_refuse(

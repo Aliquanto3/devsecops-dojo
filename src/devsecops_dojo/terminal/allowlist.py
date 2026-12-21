@@ -91,12 +91,25 @@ class ToolSpec(BaseModel):
     """Options qui modifient l'arbre de travail (`--fix`) : refusées en `quiz_altered`."""
     paths: bool = True
     """Vrai : les positionnels sont des chemins du dépôt (jamais absolus ni hors du dépôt)."""
+    refused_subcommands: list[str] = []
+    """Sous-commandes refusées avec l'explication `refused_message` (trivy : celles qui
+    demanderaient une base de vulnérabilités, story 13.3)."""
+    refused_options: list[str] = []
+    """Options refusées avec la même explication, où qu'elles soient dans la ligne."""
+    refused_message: str = ""
+    """Clé de `messages` de ce refus ; `{sub}` y reçoit le mot refusé."""
 
     @model_validator(mode="after")
     def _consistent(self) -> ToolSpec:
         unknown = (set(self.value_options) | set(self.write_options)) - set(self.options)
         if unknown:
             raise ValueError(f"options hors de options : {sorted(unknown)}")
+        if (self.refused_subcommands or self.refused_options) and not self.refused_message:
+            raise ValueError("refused_subcommands ou refused_options sans refused_message")
+        if set(self.refused_subcommands) & set(self.subcommands):
+            raise ValueError("sous-commande à la fois acceptée et refusée")
+        if set(self.refused_options) & set(self.options):
+            raise ValueError("option à la fois acceptée et refusée")
         return self
 
 
@@ -112,6 +125,17 @@ class Allowlist(BaseModel):
     """Barrière (`content/chain.yaml`) dont le refus d'un hook `pre-commit` est la preuve, par
     outil en cause (story 7.3, AD-14)."""
     git: dict[str, GitSubcommand]
+
+    @model_validator(mode="after")
+    def _refusals_have_text(self) -> Allowlist:
+        missing = {
+            spec.refused_message
+            for spec in self.tools.values()
+            if spec.refused_message and spec.refused_message not in self.messages
+        }
+        if missing:
+            raise ValueError(f"refused_message absent de messages : {sorted(missing)}")
+        return self
 
     def message(self, key: str, **values: object) -> str:
         return self.messages[key].format(**values).strip()

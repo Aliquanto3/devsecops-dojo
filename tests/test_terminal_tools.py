@@ -115,7 +115,7 @@ def test_la_garde_refuse_avec_explication(line: str, needle: str) -> None:
 
 
 def test_la_liste_blanche_de_ruff_et_pytest_est_un_seul_fichier(allow: Allowlist) -> None:
-    assert set(allow.tools) == {"ruff", "pytest", "gitleaks"}
+    assert set(allow.tools) == {"ruff", "pytest", "gitleaks", "trivy"}
     assert {"-p", "-c", "--rootdir", "--junitxml", "--config", "--output-format"}.isdisjoint(
         {o for spec in allow.tools.values() for o in spec.options}
     )

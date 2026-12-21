@@ -63,7 +63,11 @@ def prepare_environment(ctx: OpContext, tool_id: str, allow: Allowlist) -> bool:
     """Garantit `cache/venv/` ; faux (et message) si l'outil `tool_id` reste inutilisable.
 
     Aussi appelée avant un `git commit` gardé par `pre-commit` : un espace copié depuis l'ancien
-    dossier de données arrive sans environnement, recréé ici hors ligne."""
+    dossier de données arrive sans environnement, recréé ici hors ligne. Un binaire de `tools/`
+    (gitleaks, trivy) n'a pas besoin de `cache/venv/` : aucun `uv sync` pour lui (story 13.3) ;
+    s'il manque, `spawn_tool` le dit (`tool_unavailable`)."""
+    if not toolrun.needs_environment([tool_id], ctx.settings):
+        return True
     venv = toolrun.venv_dir(ctx.layout.root)
     usable = toolrun.venv_python(venv) is not None and (
         toolrun.resolve(tool_id, ctx.settings, venv=venv).ok

@@ -47,6 +47,8 @@ STATION_ORDER: tuple[str, ...] = (
     # Station 3, parcours LLM (story 8.6)
     "cle-api-en-dur",
     "donnees-vers-le-cloud",
+    # Station 3, les deux parcours (story 13.3)
+    "conteneur-en-root",
     # Station 4 · Livraison (story 10.4)
     "version-defaillante",
 )

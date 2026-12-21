@@ -84,6 +84,7 @@ stations:
     tools:
       - {id: bandit, label: "bandit"}
       - {id: pip-audit, label: "pip-audit"}
+      - {id: trivy, label: "Trivy"}
     barriers:
       - id: static-analysis
         label: "Analyse statique"
@@ -95,6 +96,10 @@ stations:
         links:
           - {kind: check, label: "Audit des dépendances"}
           - {kind: term, label: "CVE"}
+      - id: container-config
+        label: "Conteneur sans root"
+        links:
+          - {kind: term, label: "Infrastructure en code"}
   - number: 4
     name: "Livraison"
     description: "Le passage de la CI à la mise à disposition."

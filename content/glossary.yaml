@@ -47,6 +47,14 @@ terms:
       faille touche.
     barrier_id: dependencies
     scenario_id: dependance-vulnerable
+  - id: iac
+    term_text: "Infrastructure en code"
+    definition_text: >-
+      L'infrastructure en code décrit dans des fichiers versionnés, comme un Dockerfile, la
+      façon de construire et de lancer l'application. Ces fichiers s'analysent comme du code :
+      un réglage dangereux, comme un conteneur lancé en root, se voit avant le déploiement.
+    barrier_id: container-config
+    scenario_id: conteneur-en-root
   - id: quality-gate
     term_text: "Quality gate"
     definition_text: >-

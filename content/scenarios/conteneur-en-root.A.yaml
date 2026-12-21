@@ -1,0 +1,96 @@
+# Station 3 (Story 13.3, AD-22) : un Dockerfile sans `USER`, que Trivy signale hors ligne.
+# Les deux parcours. Le setup ajoute un `Dockerfile` (image slim, utilisateur `app` créé,
+# HEALTHCHECK, mais aucune instruction `USER`) : `trivy config .` en tire exactement DS-0002
+# (test « constat exact » de tests/test_trivy_offline.py, sur le vrai binaire). La correction des
+# indices (`USER app` avant `CMD`) donne zéro constat ; le moteur valide par l'état du dépôt.
+# Aucune sortie de Trivy n'est fabriquée : l'apprenant le lance au terminal (`toolrun`, argv imposé).
+schema_version: 1
+scenario_id: conteneur-en-root
+mode: A
+title_text: Empêcher un conteneur de tourner en root
+description_text: >-
+  Lancez Trivy sur le Dockerfile du projet, hors ligne, puis corrigez ce qu'il signale avant de
+  committer.
+section: stations
+station: 3
+tracks: [llm, no_ai]
+tools: [git, trivy]
+pipeline: false
+template: empty
+setup:
+  - op: exercise_stage
+    stage: auto
+  - op: commit
+    message: Ajoute le projet d'inventaire
+  - op: push
+    branch: main
+    as: origin-main
+  - op: write_file
+    path: Dockerfile
+    content: |
+      FROM python:3.14-slim
+      WORKDIR /app
+      COPY . /app
+      RUN pip install --no-cache-dir .
+      RUN useradd --create-home app
+      HEALTHCHECK CMD python -c "import sys; sys.exit(0)"
+      CMD ["python", "-m", "inventory.health"]
+steps:
+  - step_id: lancer_trivy
+    type: tool_run
+    tool: trivy
+    title_text: Analyser le Dockerfile avec Trivy
+    instruction_text: >-
+      Un `Dockerfile` vient d'être ajouté au projet. Avant de le committer, lancez Trivy sur la
+      configuration du dépôt avec `trivy config .`, puis lisez la règle qu'il signale.
+    explanation_text: >-
+      Trivy lit le `Dockerfile` sans construire l'image et signale DS-0002 : aucune instruction
+      `USER`, donc le conteneur tourne en root. Il analyse ici l'[[iac|infrastructure en code]]
+      avec ses règles embarquées, figées avec Trivy 0.77.0
+      (trivy-checks 2.3.1 (commit 671ed08f, 2026-11-30)) : rien n'est téléchargé, aucune base
+      de vulnérabilités n'est consultée.
+    explain_ref: terminal.output
+    hints:
+      lead_text: >-
+        Trivy a une sous-commande qui analyse la configuration ; le point désigne la racine du
+        dépôt.
+      partial_text: trivy ___ .
+      solution_text: trivy config .
+
+  - step_id: corriger_le_dockerfile
+    type: repo_state
+    title_text: Lancer le conteneur sous l'utilisateur app, puis committer
+    instruction_text: >-
+      Le `Dockerfile` crée déjà l'utilisateur `app` mais ne s'en sert pas. Ajoutez l'instruction
+      `USER app` avant `CMD`, relancez `trivy config .` pour vérifier qu'il ne signale plus rien,
+      puis committez le `Dockerfile`.
+    explanation_text: >-
+      Avec `USER app`, une faille de l'application ne donne plus que les droits de cet
+      utilisateur. Trivy, lui, est aussi une dépendance : sa version est épinglée, l'installeur
+      vérifie la somme SHA-256 de son archive avant de l'installer, et sa signature est vérifiée
+      à chaque montée de version. La fiche
+      `docs/fiches/trivy-litellm.md` raconte pourquoi un scanner compromis est un risque de la
+      chaîne d'approvisionnement.
+    hints:
+      lead_text: >-
+        L'instruction `USER` choisit l'utilisateur des instructions qui la suivent, dont `CMD`.
+        Ouvrez le `Dockerfile` dans la vue Code.
+      partial_text: "Dockerfile : USER ___ juste avant CMD, puis git add et git commit"
+      solution_text: >-
+        Ajoutez la ligne « USER app » avant « CMD », puis git add Dockerfile et
+        git commit -m "Lance le conteneur sous app"
+    expect:
+      tree:
+        contains:
+          - path: Dockerfile
+            text: "\nUSER app\n"
+      commits:
+        - ahead_of: origin/main
+          min: 1
+      index:
+        clean: true
+    foreseen:
+      - when:
+          index:
+            staged: [Dockerfile]
+        reason_text: Le Dockerfile est dans l'index, mais pas encore committé.
