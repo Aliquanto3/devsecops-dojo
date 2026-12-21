@@ -2,7 +2,7 @@
 story: "11.5"
 key: 11-5-publier-la-release-v0-3-0
 title: Publier la release v0.3.0
-status: in-progress
+status: review
 branch: story/11-5-release-v0-3-0
 ad: [AD-18]
 ---
@@ -25,6 +25,11 @@ Aucun changement de comportement hors du jalon ; aucune dépendance changée ; t
 
 ## Livré
 
+- `pyproject.toml` et `uv.lock` en 0.3.0 (ligne de version du projet seule) ; `CURRENT_MILESTONE = "v0.3"` et tests réalignés ; README, CHANGELOG 0.3.0 et `docs/releases/v0.3.0.md` (station 4, entretien RSSI et fiche, mise à jour sans perte, accessibilité, gabarits épinglés, Trivy provisionné et scénario `conteneur-en-root`, 12 barrières, validation humaine SM-10 et SM-7).
+- Textes des installeurs et du diagnostic sans Trivy rendus vrais quel que soit le contenu (« les scénarios qui l'utilisent resteront indisponibles »).
+- Pile 12 (10.5 + 13.3 lot 2 + 11.5) verte sur les trois OS (run 50786554020), fusionnée dans main 655f62b ; CI de main verte sur 655f62b (run 50790237187, job Windows relancé après l'annulation causée par la PR #9).
+- **Tag annoté `v0.3.0` sur 655f62b et release GitHub publiée le 2026-12-21** (accord anticipé d'Anaël, `decisions-a-confirmer.md`).
+
 ## Décisions
 
 ## Reports
@@ -33,3 +38,5 @@ Aucun changement de comportement hors du jalon ; aucune dépendance changée ; t
 - SM-10 et SM-7 : attente humaine (Anaël).
 
 ## Revue
+
+- Second avis (Haiku, 503a083) : 1 medium (texte Trivy des installeurs et du diagnostic citant un scénario absent ; préexistant depuis le lot 1 de 13.3) et 4 low (notes, CHANGELOG, README), tous corrigés (9837e2a). Pas de revue Opus : textes et version seuls, aucun Important de code.
