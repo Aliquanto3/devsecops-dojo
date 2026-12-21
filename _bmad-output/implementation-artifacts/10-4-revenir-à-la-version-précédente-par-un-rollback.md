@@ -55,3 +55,9 @@ CI de 59e985c (run 50774440255) : ruff + pytest verts sur les trois OS (autocrlf
 - Second avis 1 et 2 déjà corrigés (6d3d7de) ; low 4, 5, 6, 7 rejetés (AD-21 n'interdit pas la re-promotion ; preuve « après un rollback réussi » ; plus de cible valide après un retour ; tests réels obligatoires en CI).
 - Low du dev (version-defaillante visible sous la station 4 non livrée) reporté à 10.5.
 
+
+### Passe 2 (2026-12-21, SHA revu 59e985c, CI verte ; Sonnet)
+
+- Relecture limitée au correctif ec0ee77..59e985c : constat de la passe 1 bien corrigé (jonction reconnue par `is_link`, aucun chmod ni suppression à travers un lien, appelants inchangés), aucun nouveau constat Important.
+- Nit, low : le test « cible intacte » ne détecte l'ancien défaut que sous POSIX ; la CI Linux et macOS le couvre.
+- Préexistant, low, reporté : `remove_path` (`wsfs/__init__.py:571-574`) fait `os.chmod` sur un lien symbolique vers un fichier après un PermissionError (suit le lien) ; cas rare, hors story.
