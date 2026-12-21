@@ -262,3 +262,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 09:51 · 11.3 · review · lancée (Opus, passe 1, avec la liste du second avis et cette cause) · 837b696
 - 2026-12-21 09:56 · 13.3 · review · fiche relue avant le code (Opus) : 3 high (lecteurs de tools.toml des installeurs, test réseau coupé sans preuve, options modifiables par le bac à sable), 9 medium, 4 low ; tous corrigés dans la fiche sauf 1 low rejeté ; découpage recommandé en deux lots (a : provisionnement, b : scénario) ; 1 question de produit (échec du téléchargement de Trivy : arrêt de l'installation ou scénario indisponible) · —
 - 2026-12-21 09:56 · 13.3 · décision · orchestrateur (technique) : une story, deux lots développés l'un après l'autre (13.3 lot a, puis lot b après 10.5), chacun avec second avis et revue · —
+- 2026-12-21 09:58 · 13.3 · décision · Anaël : échec du téléchargement de Trivy → installation terminée sans Trivy, avertissement, scénario indisponible avec sa raison (gitleaks garde son arrêt) · —
+- 2026-12-21 09:58 · 13.3 · dev · lancé, lot 1 seul (provisionnement ; dev-story Opus, wt-11-4, branche story/13-3-trivy) · —

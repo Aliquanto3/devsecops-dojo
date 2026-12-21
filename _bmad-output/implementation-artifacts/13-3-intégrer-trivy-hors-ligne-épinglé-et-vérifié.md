@@ -75,9 +75,9 @@ Tranchées à la relecture de la fiche (2026-12-21), décisions techniques de ba
 - **Durée de la première sonde sous Windows** : le binaire fait 181 Mo ; une analyse antivirus au premier lancement peut approcher `probe_timeout_s` (10 s). À relever sur la tour à la recette ; au-delà, le diagnostic le dirait « absent ».
 - **Archives non couvertes par la CI** : macOS x64 et Linux ARM64 ne sont vérifiées que par le cadrage (runs 50760711987 et 50761345164) ; à refaire par `update_trivy.py` à chaque montée de version.
 
-## Questions de produit (pour Anaël, non tranchées)
+## Questions de produit (tranchées par Anaël le 2026-12-21)
 
-1. **Échec du téléchargement de Trivy à l'installation.** Sur le modèle de gitleaks, un échec (proxy qui bloque les objets GitHub, somme fausse) arrête toute l'installation, alors que seul un scénario de la station 3 a besoin de Trivy (54 Mo). Variante : installation terminée sans Trivy, avec un avertissement, et scénario indisponible avec sa raison. La fiche garde le modèle de gitleaks tant qu'Anaël n'a pas tranché.
+1. **Échec du téléchargement de Trivy à l'installation.** Sur le modèle de gitleaks, un échec (proxy qui bloque les objets GitHub, somme fausse) arrête toute l'installation, alors que seul un scénario de la station 3 a besoin de Trivy (54 Mo). Variante : installation terminée sans Trivy, avec un avertissement, et scénario indisponible avec sa raison. **Tranché par Anaël le 2026-12-21 : continuer sans Trivy.** L'installation se termine avec un avertissement en français ; rien de ce qui a échoué n'est installé (archive supprimée) ; le scénario Trivy est indisponible avec sa raison (mécanisme existant de disponibilité par `tools.toml`), et le Diagnostic dit comment réparer (relancer l'installeur). Ce choix prévaut sur toute mention du « modèle de gitleaks » pour l'arrêt de l'installation dans cette fiche ; gitleaks garde son arrêt.
 
 ## Revue de la fiche (avant le code)
 
