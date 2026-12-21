@@ -187,7 +187,7 @@ def test_lint_refuse_une_barriere_retiree_de_barriers_yaml(tmp_path: Path) -> No
         yaml.safe_dump(data, allow_unicode=True, sort_keys=False), "utf-8"
     )
     known = barrier_ids(Settings(content_dir=content))
-    assert "review" not in known and len(known) == 10
+    assert "review" not in known and len(known) == 11
     assert unknown_barriers(known, {}, src_citations(SRC)) == [
         "barrière inconnue de barriers.yaml : « review » (engine/pr_intents.py)"
     ]
@@ -205,8 +205,8 @@ def _catalogue() -> BarrierCatalogue:
 def test_les_neuf_barrieres_de_la_fiche_et_les_deux_de_la_chaine() -> None:
     catalogue = _catalogue()
     assert [b.id for b in catalogue.sheet()] == ADDENDUM
-    assert catalogue.ids() == frozenset([*ADDENDUM, "lint", "tests"])
-    assert len(catalogue.barriers) == 11
+    assert catalogue.ids() == frozenset([*ADDENDUM, "lint", "tests", "container-config"])
+    assert len(catalogue.barriers) == 12
     assert tuple(catalogue.frameworks) == FRAMEWORKS
 
 

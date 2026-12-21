@@ -23,6 +23,7 @@ TERMS = [
     "sast",
     "sca",
     "sbom",
+    "iac",
     "quality-gate",
     "four-eyes",
     "branch-protection",
