@@ -74,11 +74,13 @@ def test_surfaces_livrees_servent_la_coquille(
     assert "Réduire les animations" in html
 
 
-def test_surface_non_livree_absente(instance: cli.Instance, cookie: dict[str, str]) -> None:
-    """Jalon v0.2 : Vocabulaire est servi, la fiche (v0.3) reste absente."""
+def test_surface_servie_au_jalon_courant(instance: cli.Instance, cookie: dict[str, str]) -> None:
+    """Jalon v0.3 : Vocabulaire et la fiche sont servis ; une surface inconnue reste absente."""
     resp, _ = get(instance, "/vocabulaire", cookie)
     assert resp.status == 200
     resp, _ = get(instance, "/fiche", cookie)
+    assert resp.status == 200
+    resp, _ = get(instance, "/inconnue", cookie)
     assert resp.status == 404
 
 
@@ -86,11 +88,12 @@ def test_surfaces_declarees_par_le_serveur(instance: cli.Instance, cookie: dict[
     resp, body = get(instance, "/api/shell", cookie)
     assert resp.status == 200
     data = json.loads(body)
-    assert data["milestone"] == "v0.2"
+    assert data["milestone"] == "v0.3"
     assert [(s["label"], s["path"]) for s in data["surfaces"]] == [
         ("Catalogue", "/"),
         ("Diagnostic", "/diagnostic"),
         ("Vocabulaire", "/vocabulaire"),
+        ("Fiche", "/fiche"),
     ]
 
 

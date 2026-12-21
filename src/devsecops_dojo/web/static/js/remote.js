@@ -870,6 +870,9 @@ export function buildTabs(current, fresh) {
   return tabs;
 }
 
+/** Station dont les scénarios s'ouvrent sur l'onglet Livraison (chain.yaml). */
+const DELIVERY_STATION = 4;
+
 // --- volet -----------------------------------------------------------------------------------
 
 /** Élément qui reçoit le focus quand un bouton d'action disparaît après son action. */
@@ -894,6 +897,8 @@ export function renderRemote(body, ctx, renderEmpty) {
   const seen = new Set(); // sorties déjà ouvertes : la preuve n'est envoyée qu'une fois
   let confirming = false; // confirmation du rollback ouverte (en ligne, jamais modale)
   let tab = "pr"; // onglet affiché quand l'onglet Livraison existe
+  // Un scénario de la Station 4 ouvre l'onglet Livraison (story 10.5) ; le choix de l'apprenant prime ensuite.
+  let openOnDelivery = ctx.station === DELIVERY_STATION;
   const shown = { pr: null, delivery: null }; // contenu de chaque onglet la dernière fois qu'il a été vu
   const fresh = { pr: false, delivery: false }; // onglet caché dont le contenu a changé (« · nouveau »)
   const pending = new Map(); // tag → { start, seenBusy } : build demandé, pas encore projeté
@@ -984,6 +989,10 @@ export function renderRemote(body, ctx, renderEmpty) {
     settlePending(remote, busy);
     let target = root;
     if (remote.delivery_tab) {
+      if (openOnDelivery) {
+        tab = "delivery";
+        openOnDelivery = false;
+      }
       const sig = signatures(remote);
       for (const id of ["pr", "delivery"]) {
         if (shown[id] === null || id === tab) shown[id] = sig[id];

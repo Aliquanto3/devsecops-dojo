@@ -747,7 +747,7 @@ trivy_archive() {
 # skip_trivy <cause> : Trivy non installé, l'installation continue (décision du 2026-12-21).
 skip_trivy() {
     TRIVY_VERSION=''
-    warn "Trivy n'est pas installé : $1 L'installation continue sans lui : seul le scénario Trivy de la station 3 sera indisponible, et la page Diagnostic de l'application en dira la raison. Relancez la même commande plus tard pour l'ajouter."
+    warn "Trivy n'est pas installé : $1 L'installation continue sans lui : le dojo fonctionne sans Trivy, les scénarios qui l'utilisent resteront indisponibles, et la page Diagnostic de l'application en dira la raison. Relancez la même commande plus tard pour l'ajouter."
 }
 
 # install_trivy : archive officielle de la release, vérifiée par la somme SHA-256 écrite dans

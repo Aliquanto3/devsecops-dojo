@@ -246,10 +246,12 @@ def test_correspondances_de_l_addendum() -> None:
     assert catalogue.get("inconnue") is None
 
 
-def test_les_barrieres_de_la_station_4_ne_sont_pas_livrees_dans_la_chaine() -> None:
+def test_les_barrieres_de_la_station_4_sont_livrees_dans_la_chaine() -> None:
+    """Story 10.5 : la station 4 porte ses trois barrières, toutes décrites dans la fiche."""
     chain = yaml.safe_load((CONTENT / "chain.yaml").read_text("utf-8"))
-    in_chain = {b["id"] for s in chain["stations"] for b in s.get("barriers", [])}
-    assert in_chain.isdisjoint({"tag-semver", "delivery-approval", "rollback"})
+    by_station = {s["number"]: [b["id"] for b in s.get("barriers", [])] for s in chain["stations"]}
+    assert by_station[4] == ["tag-semver", "delivery-approval", "rollback"]
+    in_chain = {b for ids in by_station.values() for b in ids}
     assert in_chain <= _catalogue().ids()
 
 

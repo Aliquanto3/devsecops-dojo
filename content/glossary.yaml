@@ -73,10 +73,13 @@ terms:
     term_text: "Traçabilité"
     definition_text: >-
       La traçabilité permet de retrouver qui a changé quoi, quand et pourquoi. Chaque
-      modification laisse une trace : commit, pull request, checks et revue.
-    trace_text: "Vous la retrouvez dans les PR et les checks de l'espace de travail."
+      modification laisse une trace : commit, pull request, checks et revue, puis, à la
+      livraison, le tag SemVer qui nomme la version et l'approbation de livraison qui dit qui l'a
+      acceptée.
+    trace_text: "Vous la retrouvez dans les PR et les checks de l'espace de travail, et dans l'onglet « Livraison » : le tag SemVer et l'approbation de livraison."
     trace_link_text: "Voir les PR et les checks de votre espace"
-    trace_none_text: "Aucun espace ouvert n'a de PR ni de checks : ouvrez un scénario de station qui passe par une pull request pour voir des PR et des checks."
+    trace_delivery_link_text: "Voir le tag SemVer et l'approbation de livraison de votre espace"
+    trace_none_text: "Aucun espace ouvert n'a de PR, de checks, de tag ni d'approbation : ouvrez un scénario de station qui passe par une pull request ou par la livraison pour les voir."
   - id: dast
     term_text: "DAST"
     definition_text: >-

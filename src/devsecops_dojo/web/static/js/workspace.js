@@ -159,7 +159,7 @@ export function mountWorkspace(
     header.append(step, heading, tools);
     const body = el("div", "pane-body");
     section.append(header, body);
-    pane.render(body, { pane, store });
+    pane.render(body, { pane, store, station: chain ? chain.current : null });
     hide.addEventListener("click", () => hideById(pane.id));
     maximize.addEventListener("click", () => toggleMaximize(pane.id));
     elements.set(pane.id, section);

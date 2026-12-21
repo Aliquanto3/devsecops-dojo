@@ -205,9 +205,15 @@ def test_carte_de_la_chaine_fournie_par_le_serveur(tmp_path, monkeypatch) -> Non
     assert chain is not None and chain["map"]["button_text"] == "Carte ▾"
     assert chain["map"]["soon_text"] == "Bientôt" and "kinds" not in chain["map"]
     stations = {s["number"]: s for s in chain["stations"]}
-    assert [s["delivered"] for s in stations.values()] == [True, True, True, False]
-    # Station 4 en v0.2 : ni outil ni barrière ; seul l'outil absent du poste est indisponible.
-    assert stations[4]["tools"] == [] and stations[4]["barriers"] == []
+    assert [s["delivered"] for s in stations.values()] == [True, True, True, True]
+    # Station 4 livrée (story 10.5) : ses outils et ses trois barrières, plus de « Bientôt » ;
+    # seul l'outil absent du poste est indisponible.
+    assert [t["id"] for t in stations[4]["tools"]] == ["git", "uv"]
+    assert [b["id"] for b in stations[4]["barriers"]] == [
+        "tag-semver",
+        "delivery-approval",
+        "rollback",
+    ]
     assert [t["id"] for s in stations.values() for t in s["tools"] if not t["available"]] == [
         "bandit"
     ]

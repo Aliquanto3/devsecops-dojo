@@ -355,10 +355,8 @@ def test_section_savoir_en_parler_visible_en_v0_3_seulement(tmp_path: Path) -> N
     settings = Settings(data_dir=tmp_path / "data")
     before = catalogue_body(settings, "no_ai", "v0.2")
     assert "savoir-en-parler" not in [s["key"] for s in before["sections"]]
-    # Le jalon courant reste v0.2 : sans jalon explicite, la section n'apparaît pas.
-    assert "savoir-en-parler" not in [
-        s["key"] for s in catalogue_body(settings, "no_ai")["sections"]
-    ]
+    # Le jalon courant est v0.3 : sans jalon explicite, la section apparaît.
+    assert "savoir-en-parler" in [s["key"] for s in catalogue_body(settings, "no_ai")["sections"]]
     after = catalogue_body(settings, "no_ai", "v0.3")
     keys = [s["key"] for s in after["sections"]]
     assert keys[-1] == "savoir-en-parler" and keys.index("stations") < keys.index(
@@ -377,10 +375,10 @@ def test_section_savoir_en_parler_visible_en_v0_3_seulement(tmp_path: Path) -> N
     assert [s["links"] for s in catalogue_body(settings, "llm", "v0.3")["sections"][-1:]][0]
 
 
-def test_le_milestone_courant_n_est_pas_passe_a_v0_3() -> None:
+def test_le_milestone_courant_est_v0_3() -> None:
     from devsecops_dojo.web.shell import CURRENT_MILESTONE
 
-    assert CURRENT_MILESTONE == "v0.2"  # 11.5 le fait passer à v0.3
+    assert CURRENT_MILESTONE == "v0.3"
 
 
 @pytest.mark.skipif(NODE is None, reason="Node absent : comportement JS non exécuté")

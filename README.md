@@ -1,6 +1,6 @@
 # DevSecOps Dojo
 
-> 🟢 **Version 0.2.1** : les fonctions de la v0.2 (socle git et stations 1 à 3 de la chaîne DevSecOps, dans les deux parcours, hors ligne) avec l'interface à la charte graphique générique v2.1 (thèmes sombre et clair). Notes de version : [docs/releases/v0.2.1.md](docs/releases/v0.2.1.md).
+> 🟢 **Version 0.3.0** : socle git, stations 1 à 4 de la chaîne DevSecOps (la station 4 est la livraison : tag, build, staging, promotion, rollback), entretien avec le RSSI et fiche barrière → risque → preuve, dans les deux parcours, hors ligne. Notes de version : [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
 
 Application pédagogique locale pour apprendre git et GitHub, puis la chaîne CI/CD et les
 concepts DevSecOps, pensée pour les personnes qui codent avec des agents (vibe coding) et
@@ -9,7 +9,7 @@ doivent comprendre ce que l'agent fait sur leur dépôt. Pédagogie inspirée de
 
 ## Ce que l'application propose
 
-La version 0.2.1 couvre le socle git et les stations 1 à 3 de la chaîne DevSecOps. La station 4 (livraison) arrive ensuite (voir [Jalons](#jalons)).
+La version 0.3.0 couvre le socle git et les quatre stations de la chaîne DevSecOps, puis l'entretien avec le RSSI (voir [Jalons](#jalons)).
 
 - **Du vrai git, hors ligne** : un dépôt bac à sable, un dépôt distant local et un GitHub
   simulé (PR, revue, merge, commits d'un collègue), dans des vues synchronisées.
@@ -24,7 +24,9 @@ La version 0.2.1 couvre le socle git et les stations 1 à 3 de la chaîne DevSec
 - **Barrières de la v0.2**, chacune avec un scénario où elle bloque : gitleaks (secret), ruff et
   pytest, protection de `main` et revue obligatoire, bandit (code vulnérable), pip-audit et SBOM
   (dépendance vulnérable), `uv lock --check`, quality gate de 80 % de couverture du nouveau code.
-- **Savoir en parler à un RSSI** : scénario d'entretien et fiche barrière → risque → preuve. (v0.3)
+- **Station 4 · Livraison** (v0.3) : poser un tag SemVer annoté, construire la version, la déployer en staging, la promouvoir après approbation, revenir en arrière par un rollback (scénarios `promotion-sans-approbation` et `version-defaillante`).
+- **Savoir en parler à un RSSI** (v0.3) : scénario d'entretien, puis fiche barrière → risque → preuve exportable en HTML et en CSV.
+- **Mise à jour** (v0.3) : votre progression est conservée d'une version à l'autre ; les gabarits d'exercice sont épinglés (actions par SHA, image et `uv` par version).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/media/charte-v2/catalogue-clair.png">
@@ -45,8 +47,7 @@ seulement si git est absent ou antérieur à 2.38, lance `uv sync`, précharge l
 (`uv-cache` : Python géré et paquets des exercices, pour travailler ensuite hors ligne), installe
 gitleaks (archive vérifiée par la somme SHA-256 de la release) et Trivy (archive vérifiée par
 la somme SHA-256 écrite dans `tools.toml`), puis écrit `install.json`. Si Trivy ne peut pas être
-téléchargé ou vérifié, l'installation se termine sans lui, avec un avertissement : seul son scénario
-de la station 3 est alors indisponible.
+téléchargé ou vérifié, l'installation se termine sans lui, avec un avertissement ; le diagnostic le signale.
 Relancez la même commande pour mettre à jour : `progress.json` est conservé, et une
 installation interrompue reprend là où elle s'est arrêtée.
 
@@ -54,8 +55,8 @@ installation interrompue reprend là où elle s'est arrêtée.
   la commande et l'installeur passent par lui (sinon par le proxy système), et l'installeur pose `UV_SYSTEM_CERTS=true`.
 - **Sans git ou si le clone échoue** : `$env:DEVSECOPS_DOJO_INSTALL_METHOD = 'zip'` avant la commande.
 - **Autre dossier** : `$env:DEVSECOPS_DOJO_DATA_DIR`. Autre branche ou version : `$env:DEVSECOPS_DOJO_INSTALL_REF`.
-- **Version 0.2.0 exactement** (la commande ci-dessus installe la tête de `main`) :
-  `$env:DEVSECOPS_DOJO_INSTALL_REF = 'v0.2.0'` avant la commande, et `/v0.2.0/install.ps1` à la place de `/main/install.ps1`.
+- **Version 0.3.0 exactement** (la commande ci-dessus installe la tête de `main`) :
+  `$env:DEVSECOPS_DOJO_INSTALL_REF = 'v0.3.0'` avant la commande, et `/v0.3.0/install.ps1` à la place de `/main/install.ps1`.
 
 ## Installer sous macOS et Linux (sans droits administrateur)
 
@@ -81,8 +82,8 @@ interrompue reprend là où elle s'est arrêtée.
   commande ; `curl` et l'installeur passent par lui, et l'installeur pose `UV_SYSTEM_CERTS=true`.
 - **Sans git ou si le clone échoue** : `export DEVSECOPS_DOJO_INSTALL_METHOD=zip` avant la commande (archive `tar.gz` de GitHub).
 - **Autre dossier** : `DEVSECOPS_DOJO_DATA_DIR`. Autre branche ou version : `DEVSECOPS_DOJO_INSTALL_REF`.
-- **Version 0.2.0 exactement** (la commande ci-dessus installe la tête de `main`) :
-  `curl -fsSL https://raw.githubusercontent.com/Aliquanto3/devsecops-dojo/v0.2.0/install.sh | DEVSECOPS_DOJO_INSTALL_REF=v0.2.0 sh`.
+- **Version 0.3.0 exactement** (la commande ci-dessus installe la tête de `main`) :
+  `curl -fsSL https://raw.githubusercontent.com/Aliquanto3/devsecops-dojo/v0.3.0/install.sh | DEVSECOPS_DOJO_INSTALL_REF=v0.3.0 sh`.
 
 ## Confidentialité et réseau
 
@@ -111,7 +112,7 @@ chronométrée de la v0.1.0 est consignée dans les [notes de version](docs/rele
 
 ## Jalons
 
-`v0.1` socle git (version 0.1.0) → `v0.2` stations 1 à 3 (version 0.2.0) → `v0.3` livraison → `v1.0` présentation.
+`v0.1` socle git (version 0.1.0) → `v0.2` stations 1 à 3 (version 0.2.0) → `v0.3` station 4 (livraison) et entretien RSSI (version 0.3.0) → `v1.0` présentation.
 
 ## Documents
 
