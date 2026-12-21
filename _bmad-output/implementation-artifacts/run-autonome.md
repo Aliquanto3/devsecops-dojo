@@ -227,3 +227,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-20 23:30 · 10.3 · fusion · pile 8 en avance rapide sur main ; main vérifié (0fa9588 dans origin/main, delivery_probe_timeout_s présent) ; V3 close · 8aa0472
 - 2026-12-21 09:16 · — · décision · périmètre élargi par Anaël : Epic 13 (13.1 à 13.3) dans le run, en plus des Epics 10 à 12 (V4 10.4 · 11.3, V5 10.5, V7 11.5) ; hors run, jamais confiés à un agent : 6.7 et 9.5 (recettes en attente), 12.1, 12.4 et 12.8 (mixtes, après v0.3.0), 12.5 à 12.7 (humaines), audit manuel de 12.3 ; vagues V4 (10.4 · 11.3 · 13.1), V4bis (13.2), V5 (10.5), V7 (11.5), V8 (13.3) · e487e53
 - 2026-12-21 09:19 · — · reprise · V4 : worktree prune fait, pool non paginé 2,60 Go, 10,4 Go libres ; fiches 10.4, 11.3 et 13.1 écrites ; worktrees réutilisés (wt-10-3 → 10.4, wt-11-2 → 11.3, wt-c3 → 13.1) · —
+- 2026-12-21 09:20 · 10.4 · dev · lancé (dev-story Sonnet, wt-10-3) · —
+- 2026-12-21 09:20 · 11.3 · dev · lancé (dev-story Sonnet, wt-11-2) · —
+- 2026-12-21 09:20 · 13.1 · dev · lancé (dev-story Sonnet, wt-c3) · —
+- 2026-12-21 09:20 · 13.2 · dev · lancé (cadrage, agent Opus, wt-11-1, branche docs/13-2-cadrage-trivy) · —
