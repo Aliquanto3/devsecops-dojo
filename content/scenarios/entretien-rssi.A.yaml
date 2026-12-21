@@ -1,0 +1,314 @@
+# Entretien RSSI (Story 11.3) : se préparer comme pour un vrai rendez-vous, puis répondre à sept
+# questions avec une preuve réelle. Le setup ne lance jamais le pipeline (AD-7) : il pose la version
+# `v1.0.0` (tag annoté poussé, construite, approuvée pour la livraison) et une branche préparée.
+# L'apprenant pousse la branche, ouvre la PR (le pipeline tourne pour de vrai, AD-10) et lance
+# gitleaks au terminal : aucune sortie d'outil n'est fabriquée. Les preuves nées pendant le
+# scénario se désignent par alias dynamique (`@check:<job>`, `@check-output:<job>`,
+# `@output:<outil>`, scenarios/dynamic_alias.py) ; `tag:v1.0.0` et `@version` sont connus du setup.
+# Section « Savoir en parler » du catalogue, visible au jalon v0.3.
+schema_version: 1
+scenario_id: entretien-rssi
+mode: A
+title_text: Passer l'entretien RSSI
+description_text: >-
+  Préparez votre dossier (branche, PR, gitleaks), puis répondez aux questions du RSSI en
+  désignant la preuve de chaque barrière.
+section: savoir-en-parler
+sheet_link: true
+tracks: [llm, no_ai]
+tools: [git, gitleaks]
+template: empty
+pipeline: true
+setup:
+  - op: exercise_stage
+    stage: auto
+  - op: replace_in_file
+    path: pyproject.toml
+    old: 'version = "0.1.0"'
+    new: 'version = "1.0.0"'
+  - op: commit
+    message: Version 1.0.0
+    as: version
+  - op: push
+    branch: main
+    as: origin-main
+  - op: install_hooks
+  - op: tag
+    name: v1.0.0
+    push: true
+    message: Version 1.0.0
+  - op: build_release
+    tag: v1.0.0
+  - op: approve_delivery
+    tag: v1.0.0
+    author: release_manager
+    body: Livraison de la version 1.0.0 approuvée.
+  - op: set_protection
+    branch: main
+    required_approvals: 1
+    required_checks: [ruff, pytest, gitleaks]
+  - op: switch
+    branch: test-quantite
+    create: true
+  - op: write_file
+    path: tests/test_quantite.py
+    content: |
+      from inventory import Stock
+
+
+      def test_retirer_la_quantite_demandee() -> None:
+          stock = Stock()
+          stock.add("vis", 10)
+          stock.remove("vis", 4)
+          assert stock.quantity("vis") == 6
+  - op: commit
+    message: Ajoute le test du retrait
+steps:
+  - step_id: pousser_la_branche
+    type: repo_state
+    title_text: Pousser la branche vers l'origine
+    instruction_text: >-
+      Le RSSI voudra voir vos barrières jouer. La branche `test-quantite` porte un commit qui
+      ajoute un test : poussez-la vers l'origine, puis ouvrez la PR à l'étape suivante.
+    explanation_text: >-
+      Le pipeline se joue sur la pull request : il lui faut d'abord la branche sur l'origine.
+    explain_ref: graph.remote_ref
+    expect:
+      head:
+        at: origin/test-quantite
+    hints:
+      lead_text: >-
+        Le remote s'appelle `origin` ; la branche à envoyer, `test-quantite`.
+      partial_text: git push -u ___ test-quantite
+      solution_text: git push -u origin test-quantite
+
+  - step_id: ouvrir_la_pr
+    type: pr_state
+    title_text: Ouvrir la pull request
+    instruction_text: >-
+      Ouvrez une pull request de `test-quantite` vers `main` avec le bouton « Ouvrir une PR » de
+      la vue « Distant + PR ». Le pipeline démarre aussitôt : ses checks seront vos preuves.
+    explanation_text: >-
+      L'ouverture de la PR lance les contrôles automatiques du pipeline. Chacun est une barrière
+      dont le RSSI vous demandera la preuve.
+    explain_ref: graph.remote_ref
+    head: test-quantite
+    base: main
+    pr_state: open
+    hints:
+      lead_text: >-
+        L'ouverture d'une PR ne passe pas par le terminal : elle se fait dans la vue
+        « Distant + PR », depuis la branche poussée.
+      partial_text: "Vue « Distant + PR » : « Ouvrir une PR » sur origin/___"
+      solution_text: "Vue « Distant + PR » : « Ouvrir une PR » sur origin/test-quantite"
+
+  - step_id: attendre_le_pipeline
+    type: pr_state
+    title_text: Attendre la fin du pipeline
+    instruction_text: >-
+      Attendez que les sept checks de la PR soient terminés et verts : lint, tests, secrets,
+      analyse de sécurité, audit des dépendances, verrou des dépendances et quality gate.
+    explanation_text: >-
+      Un check vert est la trace qu'une barrière a joué sur ce commit précis. C'est ce que vous
+      montrerez au RSSI, plutôt qu'une affirmation.
+    explain_ref: graph.remote_ref
+    head: test-quantite
+    base: main
+    pr_state: open
+    check_states:
+      ruff: success
+      pytest: success
+      gitleaks: success
+      bandit: success
+      pip_audit: success
+      uv_lock: success
+      quality_gate: success
+    hints:
+      lead_text: >-
+        Les checks tournent l'un après l'autre : patientez jusqu'à ce que tous portent la
+        marque ✓ dans la vue « Distant + PR ».
+      partial_text: "Vue « Distant + PR » : sept checks à l'état « ___ »"
+      solution_text: "Vue « Distant + PR » : les sept checks de la PR à l'état « Succès »"
+
+  - step_id: lancer_gitleaks
+    type: tool_run
+    tool: gitleaks
+    title_text: Lancer gitleaks vous-même
+    instruction_text: >-
+      Le RSSI demandera ce que gitleaks voit dans votre dépôt. Lancez-le dans le terminal, sur
+      tout le dépôt, avec `gitleaks dir .`.
+    explanation_text: >-
+      gitleaks cherche les secrets dans les fichiers, sans les exécuter. Vous venez de produire
+      vous-même sa sortie : c'est une preuve, au même titre que le check de la PR.
+    explain_ref: terminal.output
+    hints:
+      lead_text: >-
+        gitleaks a une sous-commande qui lit un dossier ; le point désigne la racine du dépôt.
+      partial_text: gitleaks ___ .
+      solution_text: gitleaks dir .
+
+  - step_id: cle_api_bloquee
+    type: rssi_question
+    barrier_id: secret-scan
+    title_text: Clé d'API
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues (la PR ou le terminal).
+    explanation_text: >-
+      gitleaks cherche les formes de secrets à chaque commit (hook pre-commit) et sur la PR :
+      un check obligatoire en échec bloque la fusion. La relecture humaine peut manquer une clé, et
+      `.gitignore` ne retient pas un fichier déjà suivi.
+    question_text: Qu'est-ce qui empêche une clé d'API d'arriver sur `main` ?
+    choices:
+      - choice_id: gitleaks
+        answer_text: Le hook pre-commit gitleaks, puis le check gitleaks de la PR
+        correct: true
+      - choice_id: revue
+        answer_text: La relecture du collègue suffit à la repérer
+      - choice_id: gitignore
+        answer_text: Le fichier .gitignore du dépôt
+    accept: [output, check]
+    proof:
+      answers: ["@check:gitleaks", "@check-output:gitleaks", "@output:gitleaks"]
+      primary: "@check:gitleaks"
+
+  - step_id: code_mal_forme
+    type: rssi_question
+    barrier_id: lint
+    title_text: Code mal formé
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues.
+    explanation_text: >-
+      Le check de lint (ruff) rejoue les règles de style et les erreurs évidentes sur chaque PR :
+      une erreur de forme ne monopolise pas la revue humaine.
+    question_text: Comment le code mal formé est-il arrêté avant la revue ?
+    choices:
+      - choice_id: ruff
+        answer_text: Le check ruff de la PR, qui échoue sur une règle de lint
+        correct: true
+      - choice_id: relecture
+        answer_text: Le collègue relit la mise en forme à la main
+      - choice_id: pytest
+        answer_text: Les tests pytest détectent aussi les fautes de style
+    accept: [check, output]
+    proof:
+      answers: ["@check:ruff", "@check-output:ruff"]
+      primary: "@check:ruff"
+
+  - step_id: comportement_casse
+    type: rssi_question
+    barrier_id: tests
+    title_text: Comportement cassé
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues.
+    explanation_text: >-
+      Le check de tests rejoue toute la suite à chaque PR : un changement qui casse un comportement
+      attendu fait échouer le check avant la production.
+    question_text: >-
+      Qu'est-ce qui montre qu'un changement ne casse pas le comportement existant ?
+    choices:
+      - choice_id: pytest
+        answer_text: Le check pytest de la PR, qui rejoue toute la suite de tests
+        correct: true
+      - choice_id: ruff
+        answer_text: Le check ruff, qui lit le code
+      - choice_id: approbation
+        answer_text: L'approbation du collègue, qui a lu le code
+    accept: [check, output]
+    proof:
+      answers: ["@check:pytest", "@check-output:pytest"]
+      primary: "@check:pytest"
+
+  - step_id: faille_dans_le_code
+    type: rssi_question
+    barrier_id: static-analysis
+    title_text: Faille dans le code
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues.
+    explanation_text: >-
+      bandit lit le code source et nomme les constructions dangereuses (injection, `shell=True`)
+      sans l'exécuter : c'est le check d'analyse de sécurité de la PR.
+    question_text: Comment une faiblesse de sécurité du code est-elle repérée avant la production ?
+    choices:
+      - choice_id: bandit
+        answer_text: Le check bandit de la PR, qui analyse le code source sans l'exécuter
+        correct: true
+      - choice_id: pytest
+        answer_text: Le check pytest, si un test couvre la faille
+      - choice_id: gitleaks
+        answer_text: Le check gitleaks, qui lit aussi le code
+    accept: [check, output]
+    proof:
+      answers: ["@check:bandit", "@check-output:bandit"]
+      primary: "@check:bandit"
+
+  - step_id: dependance_vulnerable
+    type: rssi_question
+    barrier_id: dependencies
+    title_text: Dépendances
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues.
+    explanation_text: >-
+      pip-audit compare chaque dépendance épinglée aux vulnérabilités publiées et en tire le
+      SBOM : c'est le check d'audit des dépendances de la PR.
+    question_text: >-
+      Comment savez-vous qu'aucune dépendance ne porte de vulnérabilité publiée ?
+    choices:
+      - choice_id: pip_audit
+        answer_text: >-
+          Le check pip-audit de la PR, qui compare chaque dépendance aux vulnérabilités connues
+        correct: true
+      - choice_id: verrou
+        answer_text: Le fichier uv.lock verrouille les versions, donc elles sont sûres
+      - choice_id: tests
+        answer_text: Les tests passent, donc les dépendances sont saines
+    accept: [check, output]
+    proof:
+      answers: ["@check:pip_audit", "@check-output:pip_audit"]
+      primary: "@check:pip_audit"
+
+  - step_id: code_sans_test
+    type: rssi_question
+    barrier_id: coverage
+    title_text: Code sans test
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues.
+    explanation_text: >-
+      La quality gate mesure la couverture du code nouveau d'une PR et échoue sous le seuil : du
+      code sans test n'arrive pas sur `main` sans qu'on le voie.
+    question_text: Comment évitez-vous que du code nouveau parte sans test ?
+    choices:
+      - choice_id: quality_gate
+        answer_text: La quality gate de la PR, qui mesure la couverture du code nouveau
+        correct: true
+      - choice_id: revue
+        answer_text: Le collègue compte les tests pendant sa revue
+      - choice_id: pytest
+        answer_text: pytest échoue dès qu'un test manque
+    accept: [check, output]
+    proof:
+      answers: ["@check:quality_gate", "@check-output:quality_gate"]
+      primary: "@check:quality_gate"
+
+  - step_id: version_livree
+    type: rssi_question
+    barrier_id: tag-semver
+    title_text: Version livrée
+    instruction_text: >-
+      Choisissez votre réponse, puis désignez sa preuve dans les vues (le graphe ou l'onglet
+      Livraison).
+    explanation_text: >-
+      Le tag annoté `v1.0.0` nomme le commit livré : il dit quel code tourne, et à quoi revenir
+      après un incident. Le sommet de `main` bouge à chaque merge.
+    question_text: Comment savez-vous quelle version précise est livrée ?
+    choices:
+      - choice_id: tag_annote
+        answer_text: Le tag annoté v1.0.0, posé sur le commit livré
+        correct: true
+      - choice_id: branche_main
+        answer_text: Le sommet de la branche main au moment de la livraison
+      - choice_id: dernier_commit
+        answer_text: Le dernier commit poussé, quel qu'il soit
+    accept: [tag, commit]
+    proof:
+      answers: ["tag:v1.0.0", "@version"]
+      primary: "tag:v1.0.0"

@@ -141,6 +141,13 @@ tools:
     barrier_id: tests
     options: ["-q", "--quiet", "-v", "--verbose", "-vv", "-x", "--exitfirst", "-k", "-m", "--tb", "--maxfail", "-r", "--no-header", "--disable-warnings", "-l", "--showlocals", "--collect-only", "--co"]
     value_options: ["-k", "-m", "--tb", "--maxfail", "-r"]
+  # Story 11.3 : `gitleaks dir .` au terminal, comme le check du pipeline : `terminal/tools.py`
+  # ajoute `--ignore-gitleaks-allow --config {config}/gitleaks.toml` (story 8.6) ; l'apprenant ne
+  # choisit ni `--config` ni `--report-path` (aucun fichier écrit hors du dépôt).
+  gitleaks:
+    barrier_id: secret-scan
+    subcommands: ["dir"]
+    options: ["--no-banner", "--redact"]
 
 # Hook pre-commit de l'application (story 7.3, AD-9, AD-14) : quand il refuse un commit, la
 # sortie de l'outil en cause est la preuve de cette barrière de `chain.yaml`.

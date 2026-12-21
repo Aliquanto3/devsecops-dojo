@@ -13,8 +13,11 @@ import logging
 import re
 
 from devsecops_dojo import toolrun
+from devsecops_dojo.config import Settings
 from devsecops_dojo.contracts import element_id
 from devsecops_dojo.engine import OpContext
+from devsecops_dojo.engine.designation import remember_output
+from devsecops_dojo.scenarios.steps.tool_run import TOOL_RUN_KEY
 from devsecops_dojo.terminal.allowlist import Allowlist
 from devsecops_dojo.terminal.parse import ToolCommand
 from devsecops_dojo.toolrun import findings as machine
@@ -85,9 +88,22 @@ def prepare_environment(ctx: OpContext, tool_id: str, allow: Allowlist) -> bool:
     return True
 
 
+def forced_args(tool_id: str, settings: Settings) -> list[str]:
+    """Arguments ajoutés à ceux de l'apprenant, comme le check du pipeline (story 8.6, 11.3).
+
+    gitleaks : règles de `content/ci/gitleaks.toml`, hors du dépôt, et `--ignore-gitleaks-allow` :
+    ni un `.gitleaks.toml` du dépôt ni un commentaire `gitleaks:allow` ne font taire la sortie
+    du terminal, qui sert de preuve de `secret-scan` au même titre que le check."""
+    if tool_id != "gitleaks":
+        return []
+    config = settings.ci_config_path() / "gitleaks.toml"
+    return ["--ignore-gitleaks-allow", "--config", str(config)]
+
+
 def run(ctx: OpContext, command: ToolCommand, allow: Allowlist) -> int:
     """Lance l'outil dans `repo/`, affiche sa sortie verbatim puis soumet `evidence_seen`."""
     settings = ctx.settings
+    args = [*command.args, *forced_args(command.name, settings)]
     venv = toolrun.venv_dir(ctx.layout.root)
     repo = ctx.layout.repo
     if not prepare_environment(ctx, command.name, allow):
@@ -95,7 +111,7 @@ def run(ctx: OpContext, command: ToolCommand, allow: Allowlist) -> int:
     try:
         handle = toolrun.spawn_tool(
             command.name,
-            command.args,
+            args,
             cwd=repo,
             venv=venv,
             timeout=settings.tool_timeout_s,
@@ -121,7 +137,7 @@ def run(ctx: OpContext, command: ToolCommand, allow: Allowlist) -> int:
         # Constats de l'exécution machine du même outil, sur le même arbre (AD-10).
         found = machine.collect(
             command.name,
-            command.args,
+            args,
             repo=repo,
             venv=venv,
             cache=ctx.layout.cache,
@@ -152,4 +168,7 @@ def run(ctx: OpContext, command: ToolCommand, allow: Allowlist) -> int:
     if text:
         # La preuve de la barrière s'est affichée (AD-14) ; le premier passage seul compte.
         ctx.submit_evidence(command.barrier_id)
+        # `@output:<outil>` (11.3) vise cette sortie ; l'étape `tool_run` y voit l'outil lancé.
+        remember_output(ctx.layout, command.name, ctx.op_id)
+        ctx.data[TOOL_RUN_KEY] = command.name
     return code if code is not None else EXIT_INTERRUPTED

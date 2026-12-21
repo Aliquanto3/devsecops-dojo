@@ -54,6 +54,13 @@ STATION_ORDER: tuple[str, ...] = (
 identifiant pas encore livré est absent du catalogue."""
 
 
+SPEAK_SECTION = "savoir-en-parler"
+"""Section « Savoir en parler » (Story 11.3) : l'entretien RSSI, visible au jalon v0.3."""
+
+SPEAK_ORDER: tuple[str, ...] = ("entretien-rssi",)
+"""Ordre conseillé de la section « Savoir en parler », par `scenario_id`."""
+
+
 def section_of(section: str | None) -> str:
     """Section effective : sans section, le socle git."""
     return section or SOCLE_SECTION
@@ -65,4 +72,8 @@ def catalogue_rank(scenario_id: str) -> tuple[int, str]:
         return SOCLE_ORDER.index(scenario_id), scenario_id
     if scenario_id in STATION_ORDER:
         return len(SOCLE_ORDER) + 1 + STATION_ORDER.index(scenario_id), scenario_id
+    if scenario_id in SPEAK_ORDER:
+        return len(SOCLE_ORDER) + 1 + len(STATION_ORDER) + SPEAK_ORDER.index(
+            scenario_id
+        ), scenario_id
     return len(SOCLE_ORDER), scenario_id
