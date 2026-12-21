@@ -149,7 +149,7 @@ def test_lecture_de_la_table() -> None:
 CHAIN_TOOLS = frozenset(
     {"ruff", "pytest", "pytest-cov", "coverage", "diff-cover", "bandit", "pip-audit", "pre-commit"}
 )
-MINIMUMS = {"git": "2.38", "uv": "0.11.0", "gitleaks": "8.20.0"}  # tableau d'AD-16
+MINIMUMS = {"git": "2.38", "uv": "0.11.0", "gitleaks": "8.20.0", "trivy": "0.77.0"}  # AD-16
 
 
 def registry_mismatches(
@@ -161,6 +161,7 @@ def registry_mismatches(
         ("git", "windows"): stack.get("git for windows"),
         ("git", "posix"): stack.get("git"),
         ("gitleaks", None): stack.get("gitleaks"),
+        ("trivy", None): stack.get("trivy"),
         ("pixi", None): stack.get("pixi"),
         ("uv", None): (stack.get("uv") or "").split("(vérifié :")[-1].strip(" )"),
     }
@@ -216,3 +217,41 @@ def test_ecart_du_registre_detecte(stack: dict[str, str]) -> None:
     registry["gitleaks"] = registry["gitleaks"] | {"min_version": "8.0.0"}
     del registry["bandit"]
     assert len(registry_mismatches(registry, stack, lock)) == 3
+
+
+# --- Story 13.3 : Trivy, sommes dans tools.toml, lues par les installeurs (AD-15, AD-16) ---
+
+TRIVY_PLATFORMS = {"windows_x64", "macos_x64", "macos_arm64", "linux_x64", "linux_arm64"}
+SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def ad16_table(markdown: str) -> dict[str, str]:
+    """Lignes du tableau des versions minimales d'AD-16 : outil -> version requise."""
+    match = re.search(r"^### AD-16\b(.*?)(?=^### |\Z)", markdown, re.MULTILINE | re.DOTALL)
+    assert match, "AD-16 absent du spine"
+    rows = {}
+    for line in match.group(1).splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[0] not in {"Outil", ""} and not set(cells[0]) <= {"-"}:
+            rows[cells[0]] = cells[1]
+    return rows
+
+
+def test_trivy_epingle_par_ses_sommes(stack: dict[str, str]) -> None:
+    trivy = load_registry_dict()["trivy"]
+    assert trivy["provisioned_version"] == trivy["min_version"] == stack["trivy"] == "0.77.0"
+    assert set(trivy["sha256"]) == TRIVY_PLATFORMS
+    assert all(SHA256.fullmatch(digest) for digest in trivy["sha256"].values())
+    assert len(set(trivy["sha256"].values())) == 5
+    assert ad16_table(spine_path().read_text(encoding="utf-8"))["trivy"] == "= 0.77.0"
+
+
+@pytest.mark.parametrize(
+    "path", ["install.ps1", "install.sh", ".github/scripts/provisionner_trivy.py"]
+)
+def test_aucune_somme_de_trivy_ecrite_en_dur(path: str) -> None:
+    """Les sommes ne vivent que dans `tools.toml` : les lecteurs la lisent, sans la recopier."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    for digest in load_registry_dict()["trivy"]["sha256"].values():
+        assert digest not in text, f"somme de Trivy recopiée dans {path}"
+    assert "tools.toml" in text
