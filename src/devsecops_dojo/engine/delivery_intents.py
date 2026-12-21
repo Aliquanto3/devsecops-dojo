@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -225,6 +226,56 @@ def build_delivery_request_approval(engine: WorkspaceEngine, body: DeliveryTag) 
     return Operation(REQUEST_INTENT, run)
 
 
+# --- Rollback (10.4) ---------------------------------------------------------------------------
+
+ROLLBACK_INTENT = "delivery_rollback"
+ROLLBACK_BARRIER = "rollback"
+"""Barrière de `content/barriers.yaml` que prouve un rollback réussi (AD-14)."""
+ROLLING_BACK_TEXT = "Rollback de la prod simulée en cours."
+
+
+class DeliveryRollback(BaseModel):
+    env: Literal["staging", "prod"]
+    """Seule la prod simulée a un rollback : `staging` est refusé en 409, avec sa raison."""
+
+
+def build_delivery_rollback(engine: WorkspaceEngine, body: DeliveryRollback) -> Operation:
+    """« Rollback vers vX » : refus 409 connu d'avance (`reason_text` du GitHub simulé), puis,
+    en opération de la file, la prod sert la version précédente, la sonde réelle tourne, et la
+    preuve `rollback` est soumise (une seule fois : un seul rollback est possible)."""
+    try:
+        github_sim.rollback_candidate(engine.layout, body.env)
+    except GithubSimError as error:
+        raise OperationRefused(error.cause_text) from None
+
+    def run(ctx: OpContext) -> int:
+        def started(handle) -> None:  # noqa: ANN001
+            ctx.on_interrupt(handle.terminate)
+
+        try:
+            tag, result = delivery.rollback_release(
+                ctx.layout,
+                ctx.settings,
+                on_start=started,
+                on_served=lambda env, served: announce_env(ctx, served, env, "serving"),
+            )
+        except GithubSimError as error:
+            ctx.output(error.cause_text, "refused")
+            return EXIT_REFUSED
+        announce_env(ctx, tag, "prod", result.state)
+        text = (
+            github_sim.rollback_text(tag)
+            if result.state == "success"
+            else github_sim.served_text("prod", tag, result.state)
+        )
+        ctx.output(text, "app")
+        if result.state == "success":
+            ctx.submit_evidence(ROLLBACK_BARRIER)
+        return 0 if result.state == "success" else 1
+
+    return Operation(ROLLBACK_INTENT, run, reason_text=ROLLING_BACK_TEXT)
+
+
 def register_intents() -> None:
     """Enregistre les intentions de la livraison (idempotent). Aucune n'approuve."""
     for name, model, build in (
@@ -232,6 +283,7 @@ def register_intents() -> None:
         (DEPLOY_INTENT, DeliveryTag, build_delivery_deploy),
         (PROMOTE_INTENT, DeliveryTag, build_delivery_promote),
         (REQUEST_INTENT, DeliveryTag, build_delivery_request_approval),
+        (ROLLBACK_INTENT, DeliveryRollback, build_delivery_rollback),
     ):
         if name not in INTENTS:
             register_intent(Intent(name, model, build))
@@ -239,10 +291,12 @@ def register_intents() -> None:
 
 __all__ = [
     "DeliveryBuild",
+    "DeliveryRollback",
     "DeliveryTag",
     "build_delivery_build",
     "build_delivery_deploy",
     "build_delivery_promote",
     "build_delivery_request_approval",
+    "build_delivery_rollback",
     "register_intents",
 ]

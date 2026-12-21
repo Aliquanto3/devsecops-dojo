@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -82,6 +83,29 @@ def load_references(settings: Settings | None = None) -> dict[str, str]:
     return dict(data.get("fingerprints", {}))
 
 
+def share_uv_cache(source: Path, data_dir: Path) -> None:
+    """Lie les dossiers du `uv-cache` de `source` (interpréteurs gérés et paquets préchargés,
+    AD-12) dans `<data_dir>/uv-cache`, pour un scénario dont le setup construit et sonde de
+    vraies versions (AD-21). La racine reste un vrai dossier (uv y écrit ses fichiers
+    temporaires) et le cache des interpréteurs est propre à chaque espace. Sans `source`, rien."""
+    if not source.is_dir():
+        return
+    cache = data_dir / "uv-cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    for entry in source.iterdir():
+        if not entry.is_dir() or entry.name == "interpreter-v4":
+            continue
+        link = cache / entry.name
+        if link.exists() or link.is_symlink():
+            continue
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(entry), str(link))
+        else:
+            link.symlink_to(entry, target_is_directory=True)
+
+
 def compute_references(
     settings: Settings | None = None, git_path: Path | None = None
 ) -> dict[str, str]:
@@ -95,6 +119,7 @@ def compute_references(
     found: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="wds-fingerprints-", ignore_cleanup_errors=True) as tmp:
         scratch = settings.model_copy(update={"data_dir": Path(tmp)})
+        share_uv_cache(settings.resolved_data_dir() / "uv-cache", Path(tmp))
         for path in scenario_files(settings):
             loaded = load_scenario(path, settings)
             for track in loaded.scenario.tracks:
