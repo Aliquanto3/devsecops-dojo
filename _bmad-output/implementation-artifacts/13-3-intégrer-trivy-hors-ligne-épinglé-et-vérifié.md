@@ -54,6 +54,12 @@ AD-1 (seul `procs` crée des processus, via `toolrun`), AD-13 (aucun import rés
 
 ## Livré
 
+### Lot 1 (commit a4aed47, branche `story/13-3-trivy`)
+
+`tools.toml` (entrée trivy, `[tool.sha256]`, `bundled_rules` : trivy-checks 2.3.1, commit 671ed08f, 2026-11-30) et `registry.py` ; `install.ps1` et `install.sh` (somme lue dans `tools.toml`, échec = installation terminée sans Trivy, avertissement en français rappelé après « Installation terminée », archive supprimée, `versions.trivy` absent d'`install.json`) ; diagnostic (`content/diagnostic.yaml`, `diagnostic/__init__.py`) ; `scripts/update_trivy.py` (cinq signatures Sigstore vérifiées, `tools.toml` réécrit à l'identique en vérification réelle) ; `.github/scripts/provisionner_trivy.py`, `verifier_hors_ligne.py`, trois ajouts à `ci.yml` ; spine (AD-12, AD-15, AD-16, Stack) ; `NOTICE` ; README. Vérifications réelles : `Install-Trivy` (installation, relance, somme fausse), `install_trivy` sur l'archive Linux x64, `trivy --version` derrière un écouteur : 0 tentative.
+
+Écarts consignés (dev-story) : la décision du 2026-12-21 prime sur le périmètre 3 et D3 ; D4 simulation par `trivy-download` et `trivy-checksum` (journal `trivy-verify <archive> <somme>`) ; seuls `trivy.exe` et `LICENSE` extraits du zip ; `update_trivy.py` écrit `trivy-checks (commit …, date)` sans étiquette correspondante ; diagnostic qui reprend `bundled_rules` tel quel.
+
 ## Décisions
 
 Tranchées à la relecture de la fiche (2026-12-21), décisions techniques de bas niveau ; le dev peut en changer une s'il le consigne ici avec la raison.

@@ -71,3 +71,7 @@ CI : sur be1e17b (run 50764793704), Windows, macOS et installeurs verts ; Ubuntu
 - Points non vérifiés du second avis vérifiés sans défaut (faux outils à la frontière externe, clé additive de `run.json`, AD-1, `gitleaks dir`, formats d'`element_id`).
 - Reports acceptés : pas de question `review`/`protection`/`delivery-approval` (7 questions sur 7 barrières suffisent) ; `/api/open` ouvert avant v0.3 (local, sans enjeu).
 
+
+### Passe 2 (2026-12-21, SHA revu be1e17b ; Sonnet, correctif seul)
+
+Aucun constat : arguments forcés de gitleaks identiques au job du pipeline, `--config` de l'apprenant toujours refusé, exécution machine alignée, nouveau lint vert sur les 28 scénarios, tests prouvés non vides ; 322 ciblés verts.
