@@ -279,8 +279,9 @@ def make_dirs(path: Path) -> None:
 
 def link_dir(target: Path, link: Path) -> None:
     """Lie le dossier `link` vers le dossier `target` : jonction sous Windows (sans droit
-    particulier), lien symbolique ailleurs. Sans effet si `link` existe déjà."""
-    if link.exists() or link.is_symlink():
+    particulier), lien symbolique ailleurs. Sans effet si `link` existe déjà. Pour défaire le
+    lien sans toucher la cible : `remove_entry` ou `remove_tree` (qui ne suivent pas les liens)."""
+    if os.path.lexists(link):
         return
     if os.name == "nt":
         import _winapi
@@ -338,26 +339,41 @@ def write_bytes(target: Path, data: bytes) -> None:
     _atomic_write(target, data)
 
 
-def _clear_readonly(func: Any, path: str, _exc: BaseException) -> None:
-    """Les objets git sont en lecture seule sous Windows : on lève le drapeau puis on réessaie."""
+def is_link(path: Path) -> bool:
+    """Lien symbolique ou jonction Windows (`link_dir`) : à défaire, jamais à parcourir."""
+    return path.is_symlink() or path.is_junction()
+
+
+def _clear_readonly(func: Any, path: str, exc: BaseException) -> None:
+    """Les objets git sont en lecture seule sous Windows : on lève le drapeau puis on réessaie.
+    Jamais à travers un lien : `os.chmod` le suivrait et changerait les droits de sa cible
+    (le vrai `uv-cache` lié par `link_dir`, par exemple)."""
+    if func is os.path.islink or is_link(Path(path)):
+        raise exc
     os.chmod(path, stat.S_IWRITE)
     func(path)
 
 
 def remove_tree(path: Path) -> None:
-    """Supprime un espace (ou un de ses dossiers) ; absent : rien à faire."""
-    if path.exists():
+    """Supprime un espace (ou un de ses dossiers) ; absent : rien à faire. Un lien (ou une
+    jonction) est défait sans toucher sa cible, comme ceux qu'il contient (`shutil.rmtree`)."""
+    if is_link(path):
+        path.unlink()
+    elif path.exists():
         shutil.rmtree(path, onexc=_clear_readonly)
 
 
 def remove_entry(path: Path) -> None:
-    """Supprime un fichier ou un dossier de l'espace ; absent : rien à faire."""
-    if path.is_dir() and not path.is_symlink():
+    """Supprime un fichier ou un dossier de l'espace ; absent : rien à faire. Un lien (ou une
+    jonction) est défait sans toucher sa cible."""
+    if path.is_dir() and not is_link(path):
         remove_tree(path)
     elif os.path.lexists(path):
         try:
             path.unlink()
         except PermissionError:
+            if is_link(path):
+                raise
             os.chmod(path, stat.S_IWRITE)
             path.unlink()
 

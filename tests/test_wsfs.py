@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import os
 import stat
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from devsecops_dojo import wsfs
 from devsecops_dojo.contracts import element_id, parse_element_id
+from devsecops_dojo.engine.fingerprint import share_uv_cache
 
 
 @pytest.mark.parametrize(
@@ -116,15 +119,61 @@ def test_element_id_aller_retour() -> None:
         parse_element_id("commit")
 
 
-def test_link_dir_lie_un_dossier_et_reste_idempotent(tmp_path: Path) -> None:
-    target = tmp_path / "source"
-    target.mkdir()
+def _witness(tmp_path: Path) -> tuple[Path, int]:
+    """Un dossier témoin (le « vrai » cache) : un fichier en lecture seule, et ses droits."""
+    target = tmp_path / "uv-cache" / "wheels-v5"
+    target.mkdir(parents=True)
     (target / "f.txt").write_text("a", encoding="utf-8")
+    os.chmod(target / "f.txt", stat.S_IREAD)
+    return target, stat.S_IMODE(os.stat(target).st_mode)
+
+
+def _intact(target: Path, mode: int) -> bool:
+    return (
+        stat.S_IMODE(os.stat(target).st_mode) == mode
+        and (target / "f.txt").read_text(encoding="utf-8") == "a"
+    )
+
+
+def test_link_dir_lie_un_dossier_et_reste_idempotent(tmp_path: Path) -> None:
+    target, mode = _witness(tmp_path)
     link = tmp_path / "lien"
     wsfs.link_dir(target, link)
+    assert wsfs.is_link(link)
     assert (link / "f.txt").read_text(encoding="utf-8") == "a"
     wsfs.link_dir(target, link)  # déjà là : sans effet, sans erreur
     assert (link / "f.txt").read_text(encoding="utf-8") == "a"
-    # Supprimer le lien ne touche pas la cible.
-    wsfs.remove_entry(link)
-    assert (target / "f.txt").exists()
+    assert _intact(target, mode)
+
+
+@pytest.mark.parametrize("remove", [wsfs.remove_tree, wsfs.remove_entry])
+def test_defaire_un_lien_ne_touche_pas_sa_cible(
+    remove: Callable[[Path], None], tmp_path: Path
+) -> None:
+    target, mode = _witness(tmp_path)
+    link = tmp_path / "lien"
+    wsfs.link_dir(target, link)
+    remove(link)
+    assert not os.path.lexists(link)
+    assert _intact(target, mode)
+
+
+def test_supprimer_un_espace_qui_contient_des_liens_ne_touche_pas_leur_cible(
+    tmp_path: Path,
+) -> None:
+    """Le nettoyage réel de l'espace d'empreinte (`share_uv_cache`, puis `remove_tree` ou la
+    fin du dossier temporaire) laisse le vrai `uv-cache` intact, droits compris (AD-12)."""
+    target, mode = _witness(tmp_path)
+    space = tmp_path / "espace"
+    share_uv_cache(tmp_path / "uv-cache", space)
+    assert wsfs.is_link(space / "uv-cache" / "wheels-v5")
+    readonly = space / "objet"  # force le réessai de `_clear_readonly`
+    readonly.write_bytes(b"x")
+    os.chmod(readonly, stat.S_IREAD)
+    wsfs.remove_tree(tmp_path / "espace")
+    assert not (tmp_path / "espace").exists()
+    assert _intact(target, mode)
+    with tempfile.TemporaryDirectory(dir=tmp_path, ignore_cleanup_errors=True) as tmp:
+        share_uv_cache(tmp_path / "uv-cache", Path(tmp))
+        assert (Path(tmp) / "uv-cache" / "wheels-v5" / "f.txt").exists()
+    assert _intact(target, mode)
