@@ -55,8 +55,8 @@ installation interrompue reprend là où elle s'est arrêtée.
   la commande et l'installeur passent par lui (sinon par le proxy système), et l'installeur pose `UV_SYSTEM_CERTS=true`.
 - **Sans git ou si le clone échoue** : `$env:DEVSECOPS_DOJO_INSTALL_METHOD = 'zip'` avant la commande.
 - **Autre dossier** : `$env:DEVSECOPS_DOJO_DATA_DIR`. Autre branche ou version : `$env:DEVSECOPS_DOJO_INSTALL_REF`.
-- **Version 0.2.0 exactement** (la commande ci-dessus installe la tête de `main`) :
-  `$env:DEVSECOPS_DOJO_INSTALL_REF = 'v0.2.0'` avant la commande, et `/v0.2.0/install.ps1` à la place de `/main/install.ps1`.
+- **Version 0.3.0 exactement** (la commande ci-dessus installe la tête de `main`) :
+  `$env:DEVSECOPS_DOJO_INSTALL_REF = 'v0.3.0'` avant la commande, et `/v0.3.0/install.ps1` à la place de `/main/install.ps1`.
 
 ## Installer sous macOS et Linux (sans droits administrateur)
 
@@ -82,8 +82,8 @@ interrompue reprend là où elle s'est arrêtée.
   commande ; `curl` et l'installeur passent par lui, et l'installeur pose `UV_SYSTEM_CERTS=true`.
 - **Sans git ou si le clone échoue** : `export DEVSECOPS_DOJO_INSTALL_METHOD=zip` avant la commande (archive `tar.gz` de GitHub).
 - **Autre dossier** : `DEVSECOPS_DOJO_DATA_DIR`. Autre branche ou version : `DEVSECOPS_DOJO_INSTALL_REF`.
-- **Version 0.2.0 exactement** (la commande ci-dessus installe la tête de `main`) :
-  `curl -fsSL https://raw.githubusercontent.com/Aliquanto3/devsecops-dojo/v0.2.0/install.sh | DEVSECOPS_DOJO_INSTALL_REF=v0.2.0 sh`.
+- **Version 0.3.0 exactement** (la commande ci-dessus installe la tête de `main`) :
+  `curl -fsSL https://raw.githubusercontent.com/Aliquanto3/devsecops-dojo/v0.3.0/install.sh | DEVSECOPS_DOJO_INSTALL_REF=v0.3.0 sh`.
 
 ## Confidentialité et réseau
 

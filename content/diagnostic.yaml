@@ -32,8 +32,8 @@ tools:
     todo:
       missing: >-
         Relancez l'installeur de DevSecOps Dojo : il télécharge Trivy, vérifie sa somme de
-        contrôle (celle du registre de l'application) et le place dans le dossier tools/. Seul
-        le scénario Trivy de la station 3 en a besoin. Derrière un proxy, réglez `HTTPS_PROXY`
+        contrôle (celle du registre de l'application) et le place dans le dossier tools/. Le dojo
+        fonctionne sans Trivy, mais les scénarios qui l'utilisent resteront indisponibles. Derrière un proxy, réglez `HTTPS_PROXY`
         avant de relancer.
       too_old: >-
         Relancez l'installeur de DevSecOps Dojo pour obtenir la version de Trivy attendue : ses
