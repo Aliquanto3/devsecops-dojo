@@ -168,11 +168,8 @@ def _alteree(parcours: str, ancien: str, nouveau: str, gitlab: bool = False) -> 
 
 
 def test_etiquette_detectee() -> None:
-    texte = _alteree(
-        "no_ai",
-        "actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
-        "actions/checkout@v4",
-    )
+    sha, version = shas_depot()["actions/checkout"]
+    texte = _alteree("no_ai", f"actions/checkout@{sha} {version}", "actions/checkout@v4")
     erreurs = controler_actions("ci.yml", texte)
     assert len(erreurs) == 1
     assert erreurs[0].startswith("ci.yml, ligne ")
@@ -181,7 +178,8 @@ def test_etiquette_detectee() -> None:
 
 
 def test_sha_sans_commentaire_de_version_detecte() -> None:
-    texte = _alteree("llm", " # v4.4.0", "")
+    version = shas_depot()["actions/checkout"][1]
+    texte = _alteree("llm", f" {version}", "")
     assert len(controler_actions("ci.yml", texte)) == 1
 
 
