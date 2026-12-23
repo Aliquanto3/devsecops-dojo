@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from devsecops_dojo import terminal, wsfs
+from devsecops_dojo import gitio, terminal, wsfs
 from devsecops_dojo.config import Settings
 from devsecops_dojo.engine import (
     INTENTS,
@@ -453,6 +453,33 @@ def test_sans_instantane_0_l_espace_est_reconstruit_et_compare_a_la_reference(ma
         )["fingerprints"]["llm/reprise.A"]
     )
     assert box.run_json()["epoch"] == box.engine.epoch
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("key", ["push-pull.B", "rebase.B"])
+def test_un_setup_avec_fetch_se_reconstruit_quel_que_soit_git(
+    key: str, tmp_path: Path, git_path: Path
+) -> None:
+    # Dès git 2.48, `git fetch` crée `refs/remotes/origin/HEAD` : sans réglage, l'empreinte
+    # dépendait du git du poste et la reconstruction était refusée avec un git plus ancien.
+    restart.register_intents()
+    settings = Settings(data_dir=tmp_path / "data")
+    loaded = load_scenario(settings.scenarios_path() / f"{key}.yaml", settings)
+    manager = WorkspaceManager(settings, git_path=git_path, watch=False)
+    try:
+        events: list[Envelope] = []
+        manager.events(f"llm.{key}").attach(None, events.append)
+        engine, setup = manager.create(loaded, "llm")
+        setup.result(WAIT)
+        git = Git.for_workspace(git_path, engine.layout.root, settings)
+        wsfs.remove_tree(engine.layout.snapshots / "0")
+        start = len(events)
+        engine.submit(build_operation(engine, "restart", {})).result(WAIT)
+        assert _of(events[start:], Kind.APP_ERROR) == []
+        git.internal("fetch", "origin", cwd=engine.layout.repo)  # celui de l'apprenant, ensuite
+        assert "refs/remotes/origin/HEAD" not in dict(gitio.refs(git, engine.layout.repo))
+    finally:
+        manager.close()
 
 
 @pytest.mark.slow

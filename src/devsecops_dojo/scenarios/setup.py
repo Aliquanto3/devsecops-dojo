@@ -45,6 +45,9 @@ def run_setup(
     git.internal(*init, "--bare", layout.origin.name, cwd=layout.root)
     git.internal(*init, layout.repo.name, cwd=layout.root)
     git.internal("remote", "add", "origin", ORIGIN_URL, cwd=layout.repo)
+    # Dès git 2.48, `fetch` crée `refs/remotes/origin/HEAD` : jamais ici, pour que l'espace et son
+    # empreinte (AD-18) soient les mêmes avec tout git accepté (un git plus ancien ignore la clé).
+    git.internal("config", "remote.origin.followRemoteHEAD", "never", cwd=layout.repo)
     github_sim.init(layout)
     ctx = SetupContext(layout=layout, git=git)
     if exercise_root is not None:
