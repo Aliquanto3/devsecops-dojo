@@ -1,14 +1,6 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    # Les gabarits d'exercice reprennent les SHA de la CI du dépôt (tests/test_template_pinning.py) :
-    # ils sont suivis avec elle, dans une seule PR.
-    directories:
-      - "/"
-      - "/content/exercise/*/.github/workflows"
+    directory: "/"
     schedule:
       interval: "weekly"
-    groups:
-      actions:
-        patterns:
-          - "*"
