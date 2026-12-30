@@ -26,6 +26,15 @@ from pathlib import Path
 #   ["npm", "run", "lint"],
 COMMANDES: list[list[str]] = [
     ["uv", "run", "ruff", "check", "."],
+    [
+        "uv",
+        "run",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "tests/test_architecture.py",
+        "tests/test_offline_rules.py",
+    ],
 ]
 MAX_LIGNES_PAR_COMMANDE = 40
 
