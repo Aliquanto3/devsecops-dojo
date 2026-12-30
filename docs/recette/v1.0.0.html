@@ -1,0 +1,1608 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cahier de recette DevSecOps Dojo — v0.3.0 → v1.0.0</title>
+<style>
+/* Charte générique v2.1 (sombre d'abord, arrondis, halo doux, bleu, filet or, aucune ressource externe). */
+:root {
+  color-scheme: dark;
+  --primary: #8DB0F7;
+  --primary-deep: #B3CBFA;
+  --primary-soft: #1A2742;
+  --button: #E8ECF2;
+  --button-hover: #FFFFFF;
+  --on-button: #0F1318;
+  --focus: #9EC0FF;
+  --rule: #E3C26B;
+  --success: #8CC7A0;
+  --success-soft: #15291D;
+  --warning: #F0A35E;
+  --warning-soft: #3A2614;
+  --danger: #EE8C84;
+  --danger-soft: #3B1C1A;
+  --ink: #E8ECF2;
+  --ink-soft: #A3ADBA;
+  --line: #333B46;
+  --line-strong: #67717E;
+  --surface: #0F1318;
+  --surface-raised: #161B22;
+  --surface-alt: #1E242C;
+  --halo: 0 8px 24px rgba(232, 236, 242, 0.07);
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-pill: 9999px;
+  --font-display: Sora, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Atkinson Hyperlegible", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --primary: #1D5BC2;
+    --primary-deep: #164A9E;
+    --primary-soft: #E1EAFA;
+    --button: #121821;
+    --button-hover: #2A3442;
+    --on-button: #FFFFFF;
+    --focus: #1F5FD1;
+    --rule: #8F6300;
+    --success: #1B7043;
+    --success-soft: #E2F1E8;
+    --warning: #B45F06;
+    --warning-soft: #FDEBDA;
+    --danger: #B3261E;
+    --danger-soft: #FCE4E1;
+    --ink: #121821;
+    --ink-soft: #4F5A68;
+    --line: #CED5DF;
+    --line-strong: #808A97;
+    --surface: #F6F8FB;
+    --surface-raised: #FFFFFF;
+    --surface-alt: #ECF0F5;
+    --halo: 0 8px 24px rgba(18, 24, 33, 0.08);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --primary: #1D5BC2;
+  --primary-deep: #164A9E;
+  --primary-soft: #E1EAFA;
+  --button: #121821;
+  --button-hover: #2A3442;
+  --on-button: #FFFFFF;
+  --focus: #1F5FD1;
+  --rule: #8F6300;
+  --success: #1B7043;
+  --success-soft: #E2F1E8;
+  --warning: #B45F06;
+  --warning-soft: #FDEBDA;
+  --danger: #B3261E;
+  --danger-soft: #FCE4E1;
+  --ink: #121821;
+  --ink-soft: #4F5A68;
+  --line: #CED5DF;
+  --line-strong: #808A97;
+  --surface: #F6F8FB;
+  --surface-raised: #FFFFFF;
+  --surface-alt: #ECF0F5;
+  --halo: 0 8px 24px rgba(18, 24, 33, 0.08);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 15px/1.6 var(--font-body);
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 5rem max(16px, env(safe-area-inset-left, 0px));
+}
+.skip {
+  position: absolute; left: -9999px; top: 8px;
+  background: var(--button); color: var(--on-button);
+  padding: 8px 14px; border-radius: var(--radius-sm); text-decoration: none; font-weight: 600;
+}
+.skip:focus { left: 16px; z-index: 100; }
+.wrap { max-width: 64rem; margin: 0 auto; }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.35rem); }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.02rem; font-family: var(--font-body); font-weight: 600; }
+p { margin: 0; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 0.87em; }
+code {
+  background: var(--surface-alt);
+  padding: 0.1em 0.4em;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+/* En-tête */
+header.top {
+  padding: 2rem 0 1.4rem;
+  display: grid;
+  gap: 0.85rem;
+}
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.eyebrow {
+  font: 600 0.78rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.title-rule {
+  width: 72px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+}
+.lede { color: var(--ink-soft); max-width: 72ch; }
+.meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.pill {
+  font: 500 0.8rem/1.3 var(--font-mono);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.pill b { color: var(--ink); font-weight: 600; }
+
+/* Boutons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font: 600 0.85rem/1.2 var(--font-body);
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn-primary {
+  background: var(--button);
+  color: var(--on-button);
+}
+.btn-primary:hover { background: var(--button-hover); }
+.btn-secondary {
+  background: var(--surface-raised);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn-secondary:hover { background: var(--surface-alt); }
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-soft);
+  border-color: var(--line);
+}
+.btn-ghost:hover { color: var(--ink); background: var(--surface-alt); }
+
+/* Tableau de bord collant */
+.sticky {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 0.7rem;
+}
+.progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+.bar {
+  flex: 1 1 220px;
+  height: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  display: flex;
+}
+.bar span { display: block; height: 100%; transition: width 0.25s ease; }
+.bar .crit { background: var(--primary); }
+.bar .other { background: var(--success); }
+.count {
+  font: 600 0.86rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  min-height: 32px;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 500 0.82rem/1 var(--font-body);
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+}
+.chip .n { font-family: var(--font-mono); opacity: 0.8; margin-left: 0.3rem; }
+
+/* Cartes de synthèse & groupes */
+.notice {
+  margin-top: 1.5rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--primary);
+  box-shadow: var(--halo);
+  display: grid;
+  gap: 0.4rem;
+}
+.notice.warn { border-left-color: var(--warning); background: var(--warning-soft); }
+.notice.ok { border-left-color: var(--success); background: var(--success-soft); }
+
+section.group {
+  margin-top: 2.3rem;
+  display: grid;
+  gap: 1rem;
+}
+.group-head {
+  display: grid;
+  gap: 0.35rem;
+}
+.group-head p { color: var(--ink-soft); max-width: 72ch; }
+.badge {
+  justify-self: start;
+  font: 600 0.72rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.32rem 0.6rem;
+  border-radius: var(--radius-pill);
+}
+.badge.crit { background: var(--primary-soft); color: var(--primary-deep); }
+.badge.warn { background: var(--warning-soft); color: var(--warning); }
+.badge.ok { background: var(--success-soft); color: var(--success); }
+.badge.opt { background: var(--surface-alt); color: var(--ink-soft); }
+
+/* Tâches */
+.task {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--halo);
+  overflow: hidden;
+}
+.task.is-crit { border-left: 4px solid var(--primary); }
+.task.done { opacity: 0.78; }
+.task-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.85rem;
+  align-items: start;
+  padding: 1rem 1.1rem;
+}
+.check {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.task-title { display: grid; gap: 0.25rem; min-width: 0; }
+.task.done .task-title h3 { text-decoration: line-through; text-decoration-color: var(--ink-soft); }
+.meta {
+  font: 400 0.79rem/1.4 var(--font-mono);
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
+.task-body {
+  padding: 0 1.1rem 1.15rem 3.2rem;
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.task-body ol, .task-body ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.why { color: var(--ink-soft); }
+.where {
+  font-size: 0.88rem;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+}
+
+/* Outils interactifs */
+.tool {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.tool h4 { margin: 0; font-size: 0.95rem; font-family: var(--font-display); }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.7rem;
+}
+.field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 0.9rem/1.4 var(--font-body);
+}
+textarea { min-height: 76px; resize: vertical; }
+.verdict {
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.verdict.idle { background: var(--surface-alt); color: var(--ink-soft); }
+.verdict.ok { background: var(--success-soft); color: var(--success); }
+.verdict.warn { background: var(--warning-soft); color: var(--warning); }
+.verdict.bad { background: var(--danger-soft); color: var(--danger); }
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+th, td {
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+thead th {
+  background: var(--surface-alt);
+  font-weight: 600;
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.c, th.c { text-align: center; }
+td input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+.section-row td {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+}
+.na { color: var(--ink-soft); font-family: var(--font-mono); font-size: 0.8rem; }
+.tag-exp { border-bottom: 2px solid var(--ink); }
+.tag-int { border-bottom: 2px dashed var(--ink-soft); }
+
+/* Carnet de retours 12.4 */
+.feedback-list { display: grid; gap: 0.6rem; }
+.fb-item {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.85rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.fb-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Bloc export final */
+.export-box {
+  margin-top: 2.5rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--halo);
+  display: grid;
+  gap: 0.9rem;
+}
+pre.md-out {
+  margin: 0;
+  padding: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.status-msg {
+  font-size: 0.85rem;
+  color: var(--success);
+  min-height: 1.2em;
+}
+
+@media (max-width: 640px) {
+  .task-head { grid-template-columns: auto 1fr; }
+  .task-head .btn { grid-column: 2; justify-self: start; }
+  .task-body { padding-left: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<div class="wrap">
+  <header class="top">
+    <div class="top-bar">
+      <span class="eyebrow">Cahier de recette consolidé · v0.3.0 → v1.0.0</span>
+      <button type="button" class="btn btn-secondary" id="theme-toggle" aria-pressed="false">Passer en thème clair</button>
+    </div>
+    <h1>DevSecOps Dojo — Recette humaine vers v1.0.0</h1>
+    <div class="title-rule" aria-hidden="true"></div>
+    <p class="lede">
+      Ce cahier rassemble sans doublon tout ce qu'un agent ne peut pas vérifier seul : installation sur 3 postes réels (12.1),
+      scénarios réseau coupé sans indice et budget 45&nbsp;s (6.7, 9.5, 11.5, 12.6), audit manuel d'accessibilité et NVDA (12.3),
+      relecture réglementaire des 12 barrières (12.5) et carnet de retours (12.4).
+      Il fonctionne <strong>100&nbsp;% hors ligne</strong> et sauvegarde vos saisies dans ce navigateur.
+    </p>
+    <div class="meta-pills">
+      <span class="pill">Base : <b>v0.3.0</b> + fixtures</span>
+      <span class="pill">Objectif : <b>v1.0.0</b></span>
+      <span class="pill">Scénarios catalogue : <b>29</b> (32 fichiers YAML)</span>
+      <span class="pill">Barrières : <b>12</b> (9 sur la Fiche)</span>
+    </div>
+  </header>
+
+  <div class="sticky" role="region" aria-label="Avancement et filtres">
+    <div class="progress-row">
+      <div class="bar" aria-hidden="true">
+        <span class="crit" id="bar-crit"></span>
+        <span class="other" id="bar-other"></span>
+      </div>
+      <span class="count" id="count">0 / 0</span>
+      <div class="toolbar-actions">
+        <a class="btn btn-primary" href="#export-bilan">Exporter le bilan</a>
+        <button type="button" class="btn btn-secondary" id="save-json">Sauver JSON</button>
+        <button type="button" class="btn btn-secondary" id="load-json-btn">Charger JSON</button>
+        <input type="file" id="load-json-input" accept="application/json" hidden>
+      </div>
+    </div>
+    <div class="chips" role="group" aria-label="Filtrer par rubrique" id="chips"></div>
+  </div>
+
+  <main id="contenu">
+    <div class="notice">
+      <strong>Mode d'emploi rapide</strong>
+      <p>
+        1) Commencez par les postes réels (<b>12.1</b>) et le budget pipeline 45&nbsp;s (<b>9.5</b>).
+        2) Déroulez ensuite les scénarios <b>réseau coupé, sans indice</b> en chronométrant chaque bloc de séance (<b>SM-1 à SM-10</b>).
+        3) Terminez par l'audit clavier/NVDA (<b>12.3</b>) et la relecture réglementaire (<b>12.5</b>).
+        4) Notez chaque irritant dans le <b>carnet de retours (12.4)</b>, puis exportez le bilan Markdown pour lancer le lot de corrections sous Antigravity.
+      </p>
+    </div>
+
+    <div id="groups"></div>
+
+    <section class="export-box" id="export-bilan" aria-labelledby="export-title">
+      <span class="badge ok">Sortie pour Antigravity &amp; notes de release</span>
+      <h2 id="export-title">Bilan Markdown généré automatiquement</h2>
+      <p class="why">
+        Copiez ce bilan dans la conversation Antigravity pour trier et corriger vos retours (Story 12.4), mettre à jour les notes de release
+        (<code>docs/releases/v0.1.0.md</code>, <code>v0.2.0.md</code>, <code>v0.3.0.md</code>, <code>v1.0.0.md</code>) et clore les stories en <code>review</code>.
+      </p>
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-primary" id="copy-md">Copier le bilan Markdown</button>
+        <button type="button" class="btn btn-secondary" id="download-md">Télécharger .md</button>
+        <button type="button" class="btn btn-ghost" id="reset-all">Réinitialiser toutes les saisies</button>
+      </div>
+      <div class="status-msg" id="status-msg" role="status" aria-live="polite"></div>
+      <pre class="md-out" id="md-out"></pre>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORAGE_KEY = "devsecops-dojo-recette-v100";
+
+  var DEFAULT_STATE = {
+    theme: "dark",
+    filter: "all",
+    done: {},
+    open: {},
+    installs: {
+      win: { poste: "", duration: "", proxy: "", diag: false, offline: false, notes: "" },
+      mac: { poste: "", duration: "", proxy: "", diag: false, offline: false, notes: "" },
+      lin: { poste: "", duration: "", proxy: "", diag: false, offline: false, notes: "" }
+    },
+    pipeline: { duration: "", poste: "", os: "", date: "" },
+    scenarios: {},
+    scores: { quiz_socle: "", rssi_score: "", rssi_poste: "", rssi_track: "sans IA", rssi_export: false, mention_tiers: "non validé par un tiers" },
+    timings: { socle: "", s12: "", s3: "", s4: "", report_zero_hint: false },
+    reg: {},
+    peers: { c1_install: "", c1_socle: "", c1_modeb: "", c2_install: "", c2_socle: "", c2_modeb: "", graph_notes: "" },
+    feedback: []
+  };
+
+  var state = loadState();
+
+  function deepMerge(target, src) {
+    if (!src || typeof src !== "object") return target;
+    Object.keys(src).forEach(function (k) {
+      if (Array.isArray(src[k])) {
+        target[k] = src[k];
+      } else if (src[k] && typeof src[k] === "object" && target[k] && typeof target[k] === "object" && !Array.isArray(target[k])) {
+        deepMerge(target[k], src[k]);
+      } else {
+        target[k] = src[k];
+      }
+    });
+    return target;
+  }
+
+  function loadState() {
+    var base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) deepMerge(base, JSON.parse(raw));
+    } catch (e) {}
+    return base;
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    refreshSummary();
+  }
+
+  var GROUPS = [
+    { id: "install", badge: "crit", label: "Postes réels (12.1)", title: "1. Installation complète et usage hors ligne sur 3 postes",
+      intro: "Valide Story 12.1 et SM-5 : moins de 10 minutes sans droits administrateur, puis chaîne complète réseau coupé." },
+    { id: "scenarios", badge: "crit", label: "Scénarios & SM (6.7 / 9.5 / 11.5 / 12.6)", title: "2. Pipeline 45 s, scénarios sans indice et chronométrage",
+      intro: "Valide SM-1, SM-6, SM-7, SM-8, SM-9 et SM-10 en une passe consolidée, réseau coupé et sans ouvrir d'indice." },
+    { id: "a11y", badge: "crit", label: "Accessibilité (12.3)", title: "3. Audit manuel d'accessibilité, thèmes et lecteur d'écran",
+      intro: "Complète les contrôles automatiques déjà verts en CI par une inspection dans de vrais navigateurs et avec NVDA." },
+    { id: "reg", badge: "crit", label: "Réglementaire (12.5)", title: "4. Relecture sourcée des correspondances réglementaires",
+      intro: "Vérifie chaque référence ISO 27001, NIS2, DORA et CRA de content/barriers.yaml avant de présenter la fiche à un RSSI." },
+    { id: "peers", badge: "opt", label: "Tiers & Retours (6.7 / 12.4)", title: "5. Test avec collègues (si disponibles) et carnet de retours",
+      intro: "Recueille les retours externes (SM-2, SM-3, SM-4, vue du graphe) et centralise tous les écarts à trier pour Story 12.4." }
+  ];
+
+  var SCENARIOS = [
+    { section: "Socle git · Mode A (SM-1 / SM-8)" },
+    { id: "add-commit.A", label: "add / commit (A)", check: "git add + commit", noai: true, llm: true },
+    { id: "push-pull.A", label: "push / pull (A)", check: "synchro distant", noai: true, llm: true },
+    { id: "branche.A", label: "Branche (A)", check: "création et bascule", noai: true, llm: true },
+    { id: "pr-merge.A", label: "PR / merge (A)", check: "ouverture et fusion PR", noai: true, llm: true },
+    { id: "conflit.A", label: "Conflit (A)", check: "résolution de conflit", noai: true, llm: true },
+    { id: "stash.A", label: "Stash (A)", check: "mise de côté et reprise", noai: true, llm: true },
+    { id: "rebase.A", label: "Rebase (A)", check: "réécriture linéaire", noai: true, llm: true },
+    { id: "recuperation.A", label: "Récupération (A)", check: "reflog / sauvetage", noai: true, llm: true },
+    { section: "Socle git · Mode B — lire un agent (SM-1 / SM-4 / SM-8)" },
+    { id: "add-commit.B", label: "add / commit (B) — .env committé", check: "désignation + encart gitleaks", noai: true, llm: true },
+    { id: "push-pull.B", label: "push / pull (B) — push --force", check: "désignation + encart protection", noai: true, llm: true },
+    { id: "stash.B", label: "Stash (B) — stash oublié", check: "stash dans staging + désignation", noai: true, llm: true },
+    { id: "rebase.B", label: "Rebase (B) — conflit laissé", check: "commit perdu en tirets + désignation", noai: true, llm: true },
+    { section: "Station 1 · Poste local (SM-9)" },
+    { id: "defaut-de-lint.A", label: "defaut-de-lint", check: "ruff (hook pre-commit)", noai: true, llm: true },
+    { id: "secret-dans-un-commit.A", label: "secret-dans-un-commit", check: "gitleaks (hook pre-commit)", noai: true, llm: true },
+    { id: "test-casse.A", label: "test-casse", check: "pytest au terminal", noai: true, llm: true },
+    { section: "Station 2 · PR et CI (SM-9)" },
+    { id: "check-en-echec.A", label: "check-en-echec", check: "check requis de la PR", noai: true, llm: true },
+    { id: "pr-sans-revue.A", label: "pr-sans-revue", check: "revue obligatoire (quatre yeux)", noai: true, llm: true },
+    { id: "push-direct-main.A", label: "push-direct-main", check: "protection de main (pre-receive)", noai: true, llm: true },
+    { section: "Station 3 · Sécurité et qualité (SM-9 + Trivy 13.3)" },
+    { id: "code-vulnerable.A", label: "code-vulnerable", check: "bandit (SAST)", noai: true, llm: false },
+    { id: "dependance-vulnerable.A", label: "dependance-vulnerable", check: "pip-audit + SBOM local", noai: true, llm: false },
+    { id: "couverture-sous-le-seuil.A", label: "couverture-sous-le-seuil", check: "quality gate 80 % du diff", noai: true, llm: false },
+    { id: "outil-trop-puissant.A", label: "outil-trop-puissant", check: "bandit + pip-audit + QG + 2 revues", noai: false, llm: true },
+    { id: "cle-api-en-dur.A", label: "cle-api-en-dur", check: "gitleaks + test config LLM", noai: false, llm: true },
+    { id: "donnees-vers-le-cloud.A", label: "donnees-vers-le-cloud", check: "test config LLM + injection prompt", noai: false, llm: true },
+    { id: "conteneur-en-root.A", label: "conteneur-en-root (Trivy)", check: "trivy config hors ligne (DS-0002 → USER app)", noai: true, llm: true },
+    { section: "Station 4 · Livraison (SM-10)" },
+    { id: "promotion-sans-approbation.A", label: "promotion-sans-approbation", check: "tag SemVer, uv build, staging, refus puis approbation", noai: true, llm: true },
+    { id: "version-defaillante.A", label: "version-defaillante", check: "sonde prod en échec → rollback unique", noai: true, llm: true },
+    { section: "Savoir en parler (SM-7)" },
+    { id: "entretien-rssi.A", label: "entretien-rssi", check: "≥ 80 % du 1er coup + preuve désignée", noai: true, llm: true }
+  ];
+
+  var BARRIERS = [
+    { id: "secret-scan", name: "Détection de secrets (gitleaks)", inSheet: true,
+      iso: "5.17, 8.28, 8.24 (I)", nis2: "art. 21§2 (e), (h) (I)", dora: "RTS 6, RTS 7, RTS 16(3) (I)", cra: "P.I 2(d), P.I 2(e) (I)" },
+    { id: "static-analysis", name: "Analyse statique (bandit, SAST)", inSheet: true,
+      iso: "8.25, 8.28, 8.29 (E)", nis2: "art. 21§2 (e), IR 6.2, IR 6.5 (E)", dora: "RTS 16(3) (E)", cra: "P.I 2(a), P.II 3 (E)" },
+    { id: "dependencies", name: "Audit dépendances et SBOM (pip-audit)", inSheet: true,
+      iso: "8.8, 5.21 (E)", nis2: "art. 21§2 (d)(e), IR 6.6, IR 6.10 (E)", dora: "RTS 10(2)(d)(i), RTS 16(8) (E)", cra: "P.II 1, P.I 2(a), P.II 2 (E)" },
+    { id: "coverage", name: "Quality gate (couverture nouveau code)", inSheet: true,
+      iso: "8.29 (I)", nis2: "art. 21§2 (e)(f), IR 6.5 (I)", dora: "RTS 16 (I)", cra: "P.II 3 (I)" },
+    { id: "review", name: "Revue obligatoire (quatre yeux)", inSheet: true,
+      iso: "8.28 (E) ; 8.32, 5.3 (I)", nis2: "art. 21§2 (e), IR 6.4 (I)", dora: "RTS 16(3) (E)", cra: "P.II 3 (I)" },
+    { id: "protection", name: "Protection de branche", inSheet: true,
+      iso: "8.4, 5.15, 8.2, 8.32 (E)", nis2: "art. 21§2 (i), IR 11.2, IR 11.3 (I)", dora: "art. 9(4)(c), RTS 21 (I)", cra: "P.I 2(f) (I)" },
+    { id: "tag-semver", name: "Version étiquetée (tag SemVer)", inSheet: true,
+      iso: "8.32, 8.9 (I)", nis2: "IR 6.3, IR 6.4 (I)", dora: "art. 9(4)(e), RTS 17 (I)", cra: "P.II 2 (I)" },
+    { id: "delivery-approval", name: "Approbation de livraison", inSheet: true,
+      iso: "8.32, 5.3, 8.31 (E)", nis2: "IR 6.4 (I)", dora: "RTS 17(1)(b) (E)", cra: "Aucune" },
+    { id: "rollback", name: "Retour arrière (rollback)", inSheet: true,
+      iso: "8.32, 8.13, 5.30 (I)", nis2: "art. 21§2 (c), IR 6.4 (I)", dora: "RTS 17(1)(e) (E)", cra: "P.I 2(h) (I)" },
+    { id: "lint", name: "Lint (ruff) [hors fiche]", inSheet: false,
+      iso: "8.28 (I)", nis2: "Aucune", dora: "Aucune", cra: "Aucune" },
+    { id: "tests", name: "Tests automatisés (pytest) [hors fiche]", inSheet: false,
+      iso: "8.29 (I)", nis2: "Aucune", dora: "Aucune", cra: "Aucune" },
+    { id: "container-config", name: "Configuration conteneur (Trivy) [hors fiche]", inSheet: false,
+      iso: "8.9 (E)", nis2: "art. 21§2 (e) (I)", dora: "Aucune", cra: "P.I 2(b) (E)" }
+  ];
+
+  var TASKS = [
+    {
+      id: "t-install-3os", group: "install", crit: true, story: "12.1 · SM-5", time: "≈ 45 min",
+      title: "Installer sur 3 postes réels (Windows non-admin + proxy, macOS, Linux) puis tester hors ligne",
+      why: "La CI tourne sur des runners propres sans proxy d'entreprise ni compte restreint. Story 12.1 exige moins de 10 min par poste (champ duration_s dans install.json), diagnostic 100 % vert, puis exécution réseau coupé d'un scénario par station + Trivy + Entretien RSSI.",
+      steps: [
+        "Sur chaque poste, lancer la commande d'installation du README depuis un compte standard (sans sudo ni admin). Derrière un proxy, renseigner <code>HTTPS_PROXY</code> et <code>NO_PROXY=127.0.0.1,localhost</code>.",
+        "Relever <code>duration_s</code> dans <code>install.json</code> (dossier des données) et vérifier que le Diagnostic est entièrement vert (gitleaks, Trivy + trivy-checks 2.3.1, git, uv, outils Python).",
+        "Couper le réseau (Wi-Fi + câble) et rejouer un scénario de chaque station (1 à 4), <code>conteneur-en-root</code> et <code>entretien-rssi</code>."
+      ],
+      where: "<b>Consigner dans :</b> tableau ci-dessous → reporté automatiquement dans le bilan Markdown pour <code>docs/releases/v1.0.0.md</code>.",
+      tool: "installs"
+    },
+    {
+      id: "t-real-extras", group: "install", crit: false, story: "6.6 · 2.8", time: "≈ 20 min",
+      title: "Vérifier l'exécution LLM avec un vrai Ollama et l'éditeur externe Windows",
+      why: "Deux comportements qui dépendent de l'environnement réel du poste, simulés en CI.",
+      steps: [
+        "Démarrer Ollama sur <code>127.0.0.1:11434</code> avec un petit modèle local, lancer le code d'exercice dans un scénario du parcours LLM, puis vérifier la réponse.",
+        "Couper Ollama et relancer : vérifier un message d'erreur clair sans bloquer le reste de l'application.",
+        "Sous Windows, dans la vue Code, ouvrir dans l'éditeur externe un fichier sans extension associée : vérifier qu'il s'ouvre dans le Bloc-notes (jamais exécuté)."
+      ],
+      where: "<b>En cas d'écart :</b> ajouter une ligne dans le carnet de retours (rubrique 5)."
+    },
+
+    {
+      id: "t-pipeline-45s", group: "scenarios", crit: true, story: "9.5", time: "≈ 15 min",
+      title: "Mesurer un run complet du pipeline (7 jobs) sur le poste de référence (≤ 45 s)",
+      why: "Le budget de 45 s se valide sur le poste de référence en conditions d'atelier (applications lourdes fermées), pas sur un runner GitHub.",
+      steps: [
+        "Ouvrir un scénario avec PR complète, par ex. <code>couverture-sous-le-seuil</code> (parcours sans IA).",
+        "Pousser et ouvrir la PR ; chronométrer du push jusqu'à la fin des 7 checks (ruff, pytest, gitleaks, bandit, pip_audit, uv_lock, quality_gate).",
+        "Saisir la mesure ci-dessous pour générer la ligne de <code>docs/releases/v0.2.0.md</code>."
+      ],
+      where: "<b>Consigner dans :</b> <code>docs/releases/v0.2.0.md</code> (et repris dans v1.0.0).",
+      tool: "pipeline"
+    },
+    {
+      id: "t-scenarios-all", group: "scenarios", crit: true, story: "6.7 · 9.5 · 11.5 · 12.6", time: "≈ 2 h 30 – 3 h",
+      title: "Jouer tous les scénarios réseau coupé, sans indice (SM-1, SM-7, SM-8, SM-9, SM-10)",
+      why: "Une passe consolidée suffit pour valider simultanément SM-1 (socle), SM-9 (stations 1–3), SM-10 (station 4), SM-7 (entretien RSSI ≥ 80 % + export fiche) et SM-8 (tous les scénarios des deux parcours sans indice).",
+      steps: [
+        "Couper complètement le réseau du poste (Wi-Fi coupé / mode avion).",
+        "Cocher chaque scénario dès que la barrière attendue bloque (ou que la mécanique fonctionne) et que le scénario se termine sans ouvrir aucun indice.",
+        "Dans <code>promotion-sans-approbation</code>, confirmer le refus avant approbation puis la promotion ; dans <code>version-defaillante</code>, confirmer le rollback vers la version précédente.",
+        "Dans <code>entretien-rssi</code>, relever le score du premier coup (≥ 80 %) puis vérifier l'export HTML et CSV de la page <code>/fiche</code>."
+      ],
+      where: "<b>Preuve :</b> exporter votre rapport de progression (0 indice) pour les notes de release v1.0.0.",
+      tool: "scenarios"
+    },
+    {
+      id: "t-timings", group: "scenarios", crit: true, story: "12.6 · SM-6 / SM-C3", time: "pendant la passe",
+      title: "Chronométrer les séances sans couper les explications (SM-6)",
+      why: "Vérifie que le découpage d'atelier tient ses promesses de durée sans raccourcir les explications (contre-mesure SM-C3).",
+      steps: [
+        "Noter la durée réelle de chaque bloc : Socle git (cible ≤ 60 min), Stations 1 et 2 (≤ 60 min), Station 3 (≤ 60 min), Station 4 + Entretien RSSI (séance courte ≤ 45 min).",
+        "Exporter le rapport de progression en fin de parcours et vérifier qu'il indique zéro indice."
+      ],
+      where: "<b>Sert directement :</b> Story 12.6 et le guide d'atelier (<code>docs/guide-atelier.md</code>).",
+      tool: "timings"
+    },
+
+    {
+      id: "t-a11y-browser", group: "a11y", crit: true, story: "12.3", time: "≈ 35 min",
+      title: "Inspecter les pages réelles dans Chrome/Edge et Firefox (clair, sombre, zoom 400 %, clavier)",
+      why: "Les tests DOM tournent sous Node sans moteur de mise en page. Il faut vérifier le rendu, le zoom 400 % (320 px CSS) et la navigation clavier réelle.",
+      steps: [
+        "<b>En-tête &amp; Affichage :</b> premier Tab affiche « Aller au contenu » ; Échap referme le menu Affichage et rend le focus ; « Réduire les animations » fige le point pulsé d'un check.",
+        "<b>Zoom 400 % (fenêtre 1280 px → 320 px CSS) :</b> Catalogue, Diagnostic, Vocabulaire, Fiche et Espace de travail tiennent sur une colonne, sans défilement horizontal global ; les cartes du catalogue ne débordent pas.",
+        "<b>Clavier seul :</b> F6 parcourt en-tête → panneau → vues ; désignation armée aux flèches, Entrée pour placer, Échap pour quitter le mode Désigner (sans fermer autre chose) ; Échap dans le terminal reste local.",
+        "<b>Rendus spécifiques :</b> bordures warning en thème clair (<code>#B45F06</code>) bien visibles ; alignement vertical des listes à 24 px (<code>.check-detail-link</code>, <code>.chain-barrier-btn</code>, <code>.element-link</code>, <code>.merge-reason-link</code>) ; carte de confirmation <code>rm -rf *</code> ; « i » des refs hors bouton de commit ; onglet Livraison (Station 4) et Fiche défilable au clavier."
+      ],
+      where: "<b>Source :</b> section « Audit manuel d'Anaël » de <code>_bmad-output/implementation-artifacts/12-3-auditer-et-corriger-l-accessibilité.md</code>."
+    },
+    {
+      id: "t-a11y-nvda", group: "a11y", crit: true, story: "12.3", time: "≈ 25 min",
+      title: "Passer les parcours clés au lecteur d'écran NVDA",
+      why: "Vérifie l'écoute réelle des noms accessibles, régions dynamiques et verdicts.",
+      steps: [
+        "<b>Catalogue :</b> choix du parcours lu comme « bouton radio, coché » ; « Exporter mon rapport » annonce l'aperçu et y place le focus.",
+        "<b>Terminal :</b> une commande annonce un résumé court (« Commande terminée… Vues mises à jour… ») sans relire tout le journal ; un refus est annoncé immédiatement.",
+        "<b>Indices &amp; Désignation :</b> vérifier que les onglets d'indice sont lus « Piste, Ouvrir » (et non « PisteOuvrir ») ; onglet verrouillé annonce sa condition ; verdicts ✓ ✗ ≡ lus dans le nom des éléments du graphe et des vues.",
+        "<b>Carte de la chaîne, Diagnostic, Vocabulaire, Fiche :</b> état déplié/replié annoncé, vues dessous inatteignables quand la carte est ouverte, pastilles et tableaux lus avec leurs en-têtes."
+      ],
+      where: "<b>En cas d'écart :</b> consigner dans le carnet de retours (rubrique 5) pour correction dans 12.4."
+    },
+
+    {
+      id: "t-reg-review", group: "reg", crit: true, story: "12.5", time: "≈ 45 min",
+      title: "Relire et sourcer les correspondances ISO 27001, NIS2, DORA et CRA (content/barriers.yaml)",
+      why: "Les numéros ISO 27001:2022 (norme payante) et les mentions « explicite » / « interprétation » n'ont pas encore été relus par un humain contre des sources nommées. Ne jamais présenter une référence non vérifiée à un RSSI.",
+      steps: [
+        "Pour chaque barrière ci-dessous, vérifier les références contre votre source (ISO 27001:2022 Ann. A, directive NIS2 + IR 2024/2690, DORA + RTS 2024/1774, CRA Ann. I).",
+        "Indiquer le statut (<code>Confirmé</code>, <code>À corriger</code> ou <code>À retirer</code>) et nommer la source ou la correction attendue.",
+        "<b>Écart repéré par l'audit doc ↔ code :</b> les 3 points de vigilance de l'addendum (portée du règlement d'exécution NIS2, calendrier d'application du CRA 11/09/2026 &amp; 11/12/2027, absence de seuil légal de couverture) ne sont pas encore affichés sur la page <code>/fiche</code> ni dans ses exports HTML/CSV — à intégrer dans le lot de corrections après votre relecture."
+      ],
+      where: "<b>Fichier source :</b> <code>content/barriers.yaml</code> (les 9 premières barrières ont <code>addendum: true</code> et apparaissent sur la Fiche ; les 3 dernières sont hors fiche).",
+      tool: "reg"
+    },
+
+    {
+      id: "t-peers-sm", group: "peers", crit: false, story: "6.7 · SM-2 / SM-3 / SM-4", time: "≈ 1 h 30 / collègue",
+      title: "Faire tester le socle par 1 ou 2 collègues (ou consigner « non validé par un tiers »)",
+      why: "Seul un utilisateur externe valide vraiment la clarté de la vue du graphe, l'installation autonome < 10 min et la compréhension orale du mode B. Si aucun collègue n'est disponible avant v1.0, la mention « non validé par un tiers » est explicite dans les notes.",
+      steps: [
+        "Donner uniquement la commande d'installation du README, sans aide, et chronométrer (SM-2 < 10 min).",
+        "Faire enchaîner branche → PR → conflit → récupération (SM-3 ≤ 1 h).",
+        "Après un scénario mode B, demander d'expliquer à l'oral ce que l'agent a fait et recueillir leur avis sur le graphe (SM-4)."
+      ],
+      where: "<b>Consigner dans :</b> <code>docs/releases/v0.1.0.md</code> et <code>docs/releases/v1.0.0.md</code>.",
+      tool: "peers"
+    },
+    {
+      id: "t-feedback", group: "peers", crit: false, story: "12.4", time: "au fil de l'eau",
+      title: "Carnet de retours à trier pour Story 12.4",
+      why: "Centralise tous les bugs, lourdeurs pédagogiques, écarts d'accessibilité ou ajustements de texte trouvés pendant la recette afin de les classer (v1.0 / reporté / écarté) et les corriger en PR.",
+      steps: [
+        "Ajouter un retour à chaque écart constaté (même mineur).",
+        "Choisir la décision souhaitée : <code>Corriger v1.0</code>, <code>Reporter après v1.0</code> ou <code>Écarter</code>."
+      ],
+      where: "<b>Exporté automatiquement</b> dans le bilan Markdown ci-dessous.",
+      tool: "feedback"
+    }
+  ];
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function applyTheme(t) {
+    state.theme = t;
+    document.documentElement.setAttribute("data-theme", t);
+    var btn = document.getElementById("theme-toggle");
+    if (btn) {
+      var isLight = t === "light";
+      btn.setAttribute("aria-pressed", String(isLight));
+      btn.textContent = isLight ? "Passer en thème sombre" : "Passer en thème clair";
+    }
+  }
+
+  /* ---- Outil 1 : 3 postes réels ---- */
+  function buildInstallsTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Mesures d'installation (12.1 · cible < 600 s / 10 min)"));
+    var rows = [
+      ["win", "Windows (non-admin + proxy)"],
+      ["mac", "macOS (poste personnel)"],
+      ["lin", "Linux (poste personnel)"]
+    ];
+    var wrap = el("div", "table-scroll");
+    var tbl = el("table");
+    tbl.innerHTML = '<thead><tr><th>Système</th><th>Poste / config</th><th>Durée (s)</th><th>Proxy</th><th class="c">Diag vert</th><th class="c">Hors ligne OK</th><th>Écarts / notes</th></tr></thead>';
+    var tb = el("tbody");
+    rows.forEach(function (r) {
+      var key = r[0], label = r[1], d = state.installs[key];
+      var tr = el("tr");
+      tr.appendChild(el("td", null, label));
+
+      var tdPoste = el("td");
+      var inpPoste = el("input"); inpPoste.type = "text"; inpPoste.placeholder = "ex. HP EliteBook 16 Go"; inpPoste.value = d.poste || "";
+      inpPoste.addEventListener("input", function () { d.poste = inpPoste.value; saveState(); });
+      tdPoste.appendChild(inpPoste); tr.appendChild(tdPoste);
+
+      var tdDur = el("td");
+      var inpDur = el("input"); inpDur.type = "number"; inpDur.min = "0"; inpDur.step = "1"; inpDur.placeholder = "ex. 185"; inpDur.value = d.duration || "";
+      inpDur.style.minWidth = "84px";
+      inpDur.addEventListener("input", function () { d.duration = inpDur.value; saveState(); updateInstallVerdict(); });
+      tdDur.appendChild(inpDur); tr.appendChild(tdDur);
+
+      var tdProxy = el("td");
+      var inpProxy = el("input"); inpProxy.type = "text"; inpProxy.placeholder = "direct / proxy TLS"; inpProxy.value = d.proxy || "";
+      inpProxy.addEventListener("input", function () { d.proxy = inpProxy.value; saveState(); });
+      tdProxy.appendChild(inpProxy); tr.appendChild(tdProxy);
+
+      var tdDiag = el("td", "c");
+      var cbDiag = el("input"); cbDiag.type = "checkbox"; cbDiag.checked = !!d.diag; cbDiag.setAttribute("aria-label", label + " diagnostic vert");
+      cbDiag.addEventListener("change", function () { d.diag = cbDiag.checked; saveState(); updateInstallVerdict(); });
+      tdDiag.appendChild(cbDiag); tr.appendChild(tdDiag);
+
+      var tdOff = el("td", "c");
+      var cbOff = el("input"); cbOff.type = "checkbox"; cbOff.checked = !!d.offline; cbOff.setAttribute("aria-label", label + " hors ligne OK");
+      cbOff.addEventListener("change", function () { d.offline = cbOff.checked; saveState(); updateInstallVerdict(); });
+      tdOff.appendChild(cbOff); tr.appendChild(tdOff);
+
+      var tdNotes = el("td");
+      var inpNotes = el("input"); inpNotes.type = "text"; inpNotes.placeholder = "RAS ou écart"; inpNotes.value = d.notes || "";
+      inpNotes.addEventListener("input", function () { d.notes = inpNotes.value; saveState(); });
+      tdNotes.appendChild(inpNotes); tr.appendChild(tdNotes);
+
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    box.appendChild(wrap);
+    var v = el("p", "verdict idle"); v.id = "install-verdict";
+    box.appendChild(v);
+    setTimeout(updateInstallVerdict, 0);
+    return box;
+  }
+
+  function updateInstallVerdict() {
+    var v = document.getElementById("install-verdict");
+    if (!v) return;
+    var keys = ["win", "mac", "lin"];
+    var filled = 0, over = 0, allOk = true;
+    keys.forEach(function (k) {
+      var d = state.installs[k];
+      var s = parseFloat(d.duration);
+      if (!isNaN(s) && s > 0) {
+        filled++;
+        if (s > 600) over++;
+      } else {
+        allOk = false;
+      }
+      if (!d.diag || !d.offline) allOk = false;
+    });
+    if (filled === 0) {
+      v.className = "verdict idle";
+      v.textContent = "Saisissez les durées (duration_s) et cochez Diagnostic + Hors ligne pour chaque poste.";
+    } else if (over > 0) {
+      v.className = "verdict bad";
+      v.textContent = "Attention : " + over + " poste(s) dépassent le budget de 10 minutes (600 s).";
+    } else if (allOk && filled === 3) {
+      v.className = "verdict ok";
+      v.textContent = "✓ SM-5 tenu sur les 3 systèmes (< 10 min, diagnostic vert, usage hors ligne validé).";
+    } else {
+      v.className = "verdict warn";
+      v.textContent = filled + " / 3 postes mesurés (tous sous 10 min). Terminez les postes ou cases restants.";
+    }
+  }
+
+  /* ---- Outil 2 : Pipeline 45 s ---- */
+  function buildPipelineTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Budget pipeline complet (7 jobs · cible ≤ 45 s)"));
+    var grid = el("div", "fields");
+    [
+      ["duration", "Durée (secondes)", "number", "ex. 32"],
+      ["poste", "Poste de référence", "text", "ex. Portable 16 Go"],
+      ["os", "Système", "text", "ex. Windows 11"],
+      ["date", "Date", "text", "ex. 2026-12-30"]
+    ].forEach(function (f) {
+      var lab = el("label", "field", f[1]);
+      var inp = el("input");
+      inp.type = f[2]; inp.placeholder = f[3]; inp.value = state.pipeline[f[0]] || "";
+      if (f[2] === "number") { inp.min = "0"; inp.step = "0.1"; }
+      inp.addEventListener("input", function () {
+        state.pipeline[f[0]] = inp.value;
+        saveState();
+        updatePipelineVerdict();
+      });
+      lab.appendChild(inp);
+      grid.appendChild(lab);
+    });
+    box.appendChild(grid);
+    var v = el("p", "verdict idle"); v.id = "pipeline-verdict";
+    box.appendChild(v);
+    setTimeout(updatePipelineVerdict, 0);
+    return box;
+  }
+
+  function updatePipelineVerdict() {
+    var v = document.getElementById("pipeline-verdict");
+    if (!v) return;
+    var s = parseFloat(String(state.pipeline.duration || "").replace(",", "."));
+    if (isNaN(s)) {
+      v.className = "verdict idle";
+      v.textContent = "Saisissez la durée mesurée du run complet (7 jobs).";
+    } else if (s <= 45) {
+      v.className = "verdict ok";
+      v.textContent = "✓ Budget tenu : " + s + " s (seuil ≤ 45 s).";
+    } else if (s <= 90) {
+      v.className = "verdict warn";
+      v.textContent = "Budget dépassé (" + s + " s > 45 s) : notez les jobs les plus lents dans le carnet de retours.";
+    } else {
+      v.className = "verdict bad";
+      v.textContent = "Au-delà de 90 s (" + s + " s) : dépasse le seuil d'alerte CI, investigation recommandée.";
+    }
+  }
+
+  /* ---- Outil 3 : Matrice complète des scénarios ---- */
+  function buildScenariosTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Matrice complète des scénarios (réseau coupé, 0 indice)"));
+    var wrap = el("div", "table-scroll");
+    var tbl = el("table");
+    tbl.innerHTML = '<thead><tr><th>Scénario</th><th>Ce qui doit jouer / bloquer</th><th class="c">Sans IA</th><th class="c">LLM</th></tr></thead>';
+    var tb = el("tbody");
+    SCENARIOS.forEach(function (item) {
+      var tr = el("tr");
+      if (item.section) {
+        tr.className = "section-row";
+        var tdS = el("td", null, item.section);
+        tdS.colSpan = 4;
+        tr.appendChild(tdS);
+      } else {
+        if (!state.scenarios[item.id]) state.scenarios[item.id] = { noai: false, llm: false };
+        var rec = state.scenarios[item.id];
+        var tdName = el("td");
+        tdName.appendChild(el("code", null, item.label));
+        tr.appendChild(tdName);
+        tr.appendChild(el("td", null, item.check));
+
+        ["noai", "llm"].forEach(function (track) {
+          var td = el("td", "c");
+          if (!item[track]) {
+            td.appendChild(el("span", "na", "n/a"));
+          } else {
+            var cb = el("input");
+            cb.type = "checkbox";
+            cb.checked = !!rec[track];
+            cb.setAttribute("aria-label", item.label + " — " + (track === "noai" ? "Sans IA" : "LLM"));
+            cb.addEventListener("change", function () {
+              rec[track] = cb.checked;
+              saveState();
+              updateScenarioVerdict();
+            });
+            td.appendChild(cb);
+          }
+          tr.appendChild(td);
+        });
+      }
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    box.appendChild(wrap);
+
+    var grid = el("div", "fields");
+    [
+      ["quiz_socle", "Score quiz socle 1er coup (% · cible ≥ 80)", "number", "ex. 90"],
+      ["rssi_score", "Score entretien RSSI 1er coup (% · cible ≥ 80)", "number", "ex. 86"],
+      ["rssi_poste", "Poste testé (RSSI)", "text", "ex. Windows 11"],
+      ["rssi_track", "Parcours (RSSI)", "text", "sans IA / LLM"]
+    ].forEach(function (f) {
+      var lab = el("label", "field", f[1]);
+      var inp = el("input");
+      inp.type = f[2]; inp.placeholder = f[3]; inp.value = state.scores[f[0]] || "";
+      inp.addEventListener("input", function () { state.scores[f[0]] = inp.value; saveState(); updateScenarioVerdict(); });
+      lab.appendChild(inp);
+      grid.appendChild(lab);
+    });
+    box.appendChild(grid);
+
+    var rowExp = el("label", "field");
+    rowExp.style.display = "flex"; rowExp.style.alignItems = "center"; rowExp.style.gap = "0.6rem";
+    var cbExp = el("input"); cbExp.type = "checkbox"; cbExp.checked = !!state.scores.rssi_export;
+    cbExp.addEventListener("change", function () { state.scores.rssi_export = cbExp.checked; saveState(); updateScenarioVerdict(); });
+    rowExp.appendChild(cbExp);
+    rowExp.appendChild(document.createTextNode("Exports HTML et CSV de la Fiche (/fiche) générés et vérifiés (SM-7)"));
+    box.appendChild(rowExp);
+
+    var v = el("p", "verdict idle"); v.id = "scenarios-verdict";
+    box.appendChild(v);
+    setTimeout(updateScenarioVerdict, 0);
+    return box;
+  }
+
+  function scenarioStats() {
+    var total = 0, checked = 0;
+    SCENARIOS.forEach(function (item) {
+      if (item.section) return;
+      var rec = state.scenarios[item.id] || {};
+      if (item.noai) { total++; if (rec.noai) checked++; }
+      if (item.llm) { total++; if (rec.llm) checked++; }
+    });
+    return { checked: checked, total: total };
+  }
+
+  function updateScenarioVerdict() {
+    var v = document.getElementById("scenarios-verdict");
+    if (!v) return;
+    var st = scenarioStats();
+    var q = parseFloat(state.scores.quiz_socle);
+    var r = parseFloat(state.scores.rssi_score);
+    var parts = [st.checked + " / " + st.total + " parcours-scénarios cochés"];
+    if (!isNaN(q)) parts.push("Quiz socle : " + q + " %");
+    if (!isNaN(r)) parts.push("Entretien RSSI : " + r + " %");
+    if (st.checked === st.total && !isNaN(q) && q >= 80 && !isNaN(r) && r >= 80 && state.scores.rssi_export) {
+      v.className = "verdict ok";
+      v.textContent = "✓ Tous les scénarios et seuils SM-1 / SM-7 / SM-8 / SM-9 / SM-10 sont validés (" + parts.join(" · ") + ").";
+    } else if ((!isNaN(q) && q < 80) || (!isNaN(r) && r < 80)) {
+      v.className = "verdict warn";
+      v.textContent = "Seuil < 80 % relevé — " + parts.join(" · ") + " (attention à SM-C1 : ne pas simplifier les quiz).";
+    } else {
+      v.className = "verdict idle";
+      v.textContent = parts.join(" · ");
+    }
+  }
+
+  /* ---- Outil 4 : Chronométrage séances SM-6 ---- */
+  function buildTimingsTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Chronométrage des séances (12.6 · SM-6)"));
+    var grid = el("div", "fields");
+    [
+      ["socle", "Socle git (min · cible ≤ 60)", "number", "ex. 50"],
+      ["s12", "Stations 1 et 2 (min · cible ≤ 60)", "number", "ex. 48"],
+      ["s3", "Station 3 (min · cible ≤ 60)", "number", "ex. 55"],
+      ["s4", "Station 4 + RSSI (min · courte)", "number", "ex. 35"]
+    ].forEach(function (f) {
+      var lab = el("label", "field", f[1]);
+      var inp = el("input");
+      inp.type = f[2]; inp.min = "0"; inp.placeholder = f[3]; inp.value = state.timings[f[0]] || "";
+      inp.addEventListener("input", function () { state.timings[f[0]] = inp.value; saveState(); });
+      lab.appendChild(inp);
+      grid.appendChild(lab);
+    });
+    box.appendChild(grid);
+
+    var rowRep = el("label", "field");
+    rowRep.style.display = "flex"; rowRep.style.alignItems = "center"; rowRep.style.gap = "0.6rem";
+    var cbRep = el("input"); cbRep.type = "checkbox"; cbRep.checked = !!state.timings.report_zero_hint;
+    cbRep.addEventListener("change", function () { state.timings.report_zero_hint = cbRep.checked; saveState(); });
+    rowRep.appendChild(cbRep);
+    rowRep.appendChild(document.createTextNode("Rapport de progression exporté avec zéro indice, prêt à joindre aux notes v1.0.0"));
+    box.appendChild(rowRep);
+    return box;
+  }
+
+  /* ---- Outil 5 : Relecture réglementaire 12.5 ---- */
+  function buildRegTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Grille de relecture (content/barriers.yaml · E = explicite, I = interprétation)"));
+    var warn = el("div", "notice warn");
+    warn.style.marginTop = "0";
+    warn.innerHTML =
+      "<strong>Points de vigilance de l'addendum (critère Story 12.5)</strong>" +
+      "<p>• Règlement d'exécution NIS2 (IR 2024/2690) : vise certaines entités ; bonne pratique pour les autres.<br>" +
+      "• CRA : application au 11/12/2027 (signalement dès le 11/09/2026), vise les produits mis sur le marché.<br>" +
+      "• Aucun texte n'impose de seuil de couverture (80 % est un choix pédagogique).<br>" +
+      "• <em>Note audit doc ↔ code :</em> ces 3 mentions ne figurent pas encore dans <code>progress/barrier_sheet.py</code> / <code>/fiche</code> : à ajouter dans la PR de clôture 12.5.</p>";
+    box.appendChild(warn);
+
+    var wrap = el("div", "table-scroll");
+    var tbl = el("table");
+    tbl.innerHTML = '<thead><tr><th>Barrière</th><th>ISO 27001:2022</th><th>NIS2</th><th>DORA</th><th>CRA</th><th>Statut</th><th>Source / correction</th></tr></thead>';
+    var tb = el("tbody");
+    BARRIERS.forEach(function (b) {
+      if (!state.reg[b.id]) state.reg[b.id] = { status: "a-relire", note: "" };
+      var rec = state.reg[b.id];
+      var tr = el("tr");
+      var tdB = el("td");
+      tdB.innerHTML = "<strong>" + b.name + "</strong><br><code>" + b.id + "</code>";
+      tr.appendChild(tdB);
+      tr.appendChild(el("td", null, b.iso));
+      tr.appendChild(el("td", null, b.nis2));
+      tr.appendChild(el("td", null, b.dora));
+      tr.appendChild(el("td", null, b.cra));
+
+      var tdSt = el("td");
+      var sel = el("select");
+      sel.setAttribute("aria-label", "Statut " + b.id);
+      [["a-relire", "À relire"], ["confirme", "Confirmé"], ["a-corriger", "À corriger"], ["a-retirer", "À retirer"]].forEach(function (opt) {
+        var o = el("option", null, opt[1]);
+        o.value = opt[0];
+        if (rec.status === opt[0]) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", function () { rec.status = sel.value; saveState(); });
+      tdSt.appendChild(sel);
+      tr.appendChild(tdSt);
+
+      var tdN = el("td");
+      var inp = el("input"); inp.type = "text"; inp.placeholder = "Source vérifiée / ajustement"; inp.value = rec.note || "";
+      inp.style.minWidth = "170px";
+      inp.addEventListener("input", function () { rec.note = inp.value; saveState(); });
+      tdN.appendChild(inp);
+      tr.appendChild(tdN);
+
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    box.appendChild(wrap);
+    return box;
+  }
+
+  /* ---- Outil 6 : Collègues / Tiers ---- */
+  function buildPeersTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Validation par des tiers (SM-2, SM-3, SM-4)"));
+    var grid = el("div", "fields");
+    [
+      ["c1_install", "Collègue 1 — install (min)", "text", "ex. 6 min"],
+      ["c1_socle", "Collègue 1 — socle (min)", "text", "ex. 52 min"],
+      ["c1_modeb", "Collègue 1 — mode B (oral)", "text", "OK / blocage"],
+      ["c2_install", "Collègue 2 — install (min)", "text", "ex. 7 min"],
+      ["c2_socle", "Collègue 2 — socle (min)", "text", "ex. 58 min"],
+      ["c2_modeb", "Collègue 2 — mode B (oral)", "text", "OK / blocage"]
+    ].forEach(function (f) {
+      var lab = el("label", "field", f[1]);
+      var inp = el("input"); inp.type = "text"; inp.placeholder = f[3]; inp.value = state.peers[f[0]] || "";
+      inp.addEventListener("input", function () { state.peers[f[0]] = inp.value; saveState(); });
+      lab.appendChild(inp);
+      grid.appendChild(lab);
+    });
+    box.appendChild(grid);
+
+    var labM = el("label", "field", "Mention dans les notes de release");
+    var selM = el("select");
+    ["non validé par un tiers", "validé par 1 collègue", "validé par 2 collègues"].forEach(function (val) {
+      var o = el("option", null, val); o.value = val;
+      if (state.scores.mention_tiers === val) o.selected = true;
+      selM.appendChild(o);
+    });
+    selM.addEventListener("change", function () { state.scores.mention_tiers = selM.value; saveState(); });
+    labM.appendChild(selM);
+    box.appendChild(labM);
+
+    var labG = el("label", "field", "Retours sur la vue du graphe (jugée par d'autres que l'auteur)");
+    var ta = el("textarea"); ta.placeholder = "Ce qui a paru clair ou déroutant sur le graphe et le mode B..."; ta.value = state.peers.graph_notes || "";
+    ta.addEventListener("input", function () { state.peers.graph_notes = ta.value; saveState(); });
+    labG.appendChild(ta);
+    box.appendChild(labG);
+    return box;
+  }
+
+  /* ---- Outil 7 : Carnet de retours 12.4 ---- */
+  function buildFeedbackTool() {
+    var box = el("div", "tool");
+    box.appendChild(el("h4", null, "Ajouter un retour (Story 12.4)"));
+    var grid = el("div", "fields");
+    var inpWhere = el("input"); inpWhere.type = "text"; inpWhere.placeholder = "Page / scénario (ex. rebase.B, /fiche)";
+    var selSev = el("select");
+    ["Important", "Moyen", "Mineur / cosmétique"].forEach(function (s) { selSev.appendChild(el("option", null, s)); });
+    var selDec = el("select");
+    ["Corriger v1.0", "Reporter après v1.0", "Écarter"].forEach(function (d) { selDec.appendChild(el("option", null, d)); });
+    [["Où ?", inpWhere], ["Gravité", selSev], ["Décision", selDec]].forEach(function (pair) {
+      var l = el("label", "field", pair[0]); l.appendChild(pair[1]); grid.appendChild(l);
+    });
+    box.appendChild(grid);
+
+    var labDesc = el("label", "field", "Constat et suggestion");
+    var ta = el("textarea"); ta.placeholder = "Décrivez ce que vous avez vu et ce que vous attendiez...";
+    labDesc.appendChild(ta);
+    box.appendChild(labDesc);
+
+    var addBtn = el("button", "btn btn-primary", "Ajouter au carnet");
+    addBtn.type = "button";
+    addBtn.style.justifySelf = "start";
+    var list = el("div", "feedback-list");
+    list.id = "feedback-list";
+
+    addBtn.addEventListener("click", function () {
+      var txt = ta.value.trim();
+      if (!txt) { ta.focus(); return; }
+      state.feedback.push({
+        where: inpWhere.value.trim() || "Général",
+        severity: selSev.value,
+        decision: selDec.value,
+        text: txt
+      });
+      inpWhere.value = ""; ta.value = "";
+      saveState();
+      renderFeedbackList(list);
+    });
+    box.appendChild(addBtn);
+    box.appendChild(list);
+    renderFeedbackList(list);
+    return box;
+  }
+
+  function renderFeedbackList(container) {
+    container.replaceChildren();
+    if (!state.feedback.length) {
+      container.appendChild(el("p", "why", "Aucun retour saisi pour l'instant."));
+      return;
+    }
+    state.feedback.forEach(function (fb, idx) {
+      var card = el("div", "fb-item");
+      var top = el("div", "fb-top");
+      top.innerHTML = "<span><strong>" + escapeHtml(fb.where) + "</strong> · <code>" + escapeHtml(fb.severity) + "</code> · <em>" + escapeHtml(fb.decision) + "</em></span>";
+      var del = el("button", "btn btn-ghost", "Supprimer");
+      del.type = "button";
+      del.addEventListener("click", function () {
+        state.feedback.splice(idx, 1);
+        saveState();
+        renderFeedbackList(container);
+      });
+      top.appendChild(del);
+      card.appendChild(top);
+      card.appendChild(el("p", null, fb.text));
+      container.appendChild(card);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* ---- Rendu principal ---- */
+  function buildTool(name) {
+    if (name === "installs") return buildInstallsTool();
+    if (name === "pipeline") return buildPipelineTool();
+    if (name === "scenarios") return buildScenariosTool();
+    if (name === "timings") return buildTimingsTool();
+    if (name === "reg") return buildRegTool();
+    if (name === "peers") return buildPeersTool();
+    if (name === "feedback") return buildFeedbackTool();
+    return null;
+  }
+
+  function renderGroups() {
+    var root = document.getElementById("groups");
+    root.replaceChildren();
+    GROUPS.forEach(function (g) {
+      var tasks = TASKS.filter(function (t) { return t.group === g.id; });
+      var sec = el("section", "group");
+      sec.dataset.group = g.id;
+
+      var head = el("div", "group-head");
+      head.appendChild(el("span", "badge " + g.badge, g.label));
+      head.appendChild(el("h2", null, g.title));
+      head.appendChild(el("p", null, g.intro));
+      sec.appendChild(head);
+
+      tasks.forEach(function (t) {
+        var card = el("article", "task" + (t.crit ? " is-crit" : "") + (state.done[t.id] ? " done" : ""));
+        card.dataset.task = t.id;
+        card.dataset.group = t.group;
+
+        var th = el("div", "task-head");
+        var cb = el("input", "check");
+        cb.type = "checkbox";
+        cb.checked = !!state.done[t.id];
+        cb.setAttribute("aria-label", "Marquer comme fait : " + t.title);
+        cb.addEventListener("change", function () {
+          state.done[t.id] = cb.checked;
+          card.classList.toggle("done", cb.checked);
+          saveState();
+          applyFilter();
+        });
+
+        var titleBox = el("div", "task-title");
+        titleBox.appendChild(el("h3", null, t.title));
+        var meta = el("div", "meta");
+        meta.appendChild(el("span", null, "Story " + t.story));
+        meta.appendChild(el("span", null, t.time));
+        if (t.crit) meta.appendChild(el("span", null, "Requis v1.0"));
+        titleBox.appendChild(meta);
+
+        var isOpen = state.open[t.id] !== false;
+        var toggle = el("button", "btn btn-ghost", isOpen ? "Replier" : "Ouvrir");
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", String(isOpen));
+
+        var body = el("div", "task-body");
+        body.hidden = !isOpen;
+        toggle.addEventListener("click", function () {
+          var next = body.hidden;
+          body.hidden = !next;
+          state.open[t.id] = next;
+          toggle.textContent = next ? "Replier" : "Ouvrir";
+          toggle.setAttribute("aria-expanded", String(next));
+          saveState();
+        });
+
+        body.appendChild(el("p", "why", t.why));
+        var ol = el("ol");
+        t.steps.forEach(function (step) {
+          var li = el("li");
+          li.innerHTML = step;
+          ol.appendChild(li);
+        });
+        body.appendChild(ol);
+        if (t.where) {
+          var w = el("div", "where");
+          w.innerHTML = t.where;
+          body.appendChild(w);
+        }
+        if (t.tool) {
+          var built = buildTool(t.tool);
+          if (built) body.appendChild(built);
+        }
+
+        th.append(cb, titleBox, toggle);
+        card.append(th, body);
+        sec.appendChild(card);
+      });
+
+      root.appendChild(sec);
+    });
+  }
+
+  function renderChips() {
+    var box = document.getElementById("chips");
+    box.replaceChildren();
+    var defs = [
+      { id: "all", label: "Tout", count: TASKS.length },
+      { id: "todo", label: "À faire", count: TASKS.filter(function (t) { return !state.done[t.id]; }).length }
+    ].concat(GROUPS.map(function (g) {
+      return { id: g.id, label: g.label, count: TASKS.filter(function (t) { return t.group === g.id; }).length };
+    }));
+    defs.forEach(function (d) {
+      var b = el("button", "chip");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(state.filter === d.id));
+      b.appendChild(document.createTextNode(d.label));
+      b.appendChild(el("span", "n", String(d.count)));
+      b.addEventListener("click", function () {
+        state.filter = d.id;
+        saveState();
+        renderChips();
+        applyFilter();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function applyFilter() {
+    var f = state.filter;
+    document.querySelectorAll("section.group").forEach(function (sec) {
+      var visibleInGroup = 0;
+      sec.querySelectorAll("article.task").forEach(function (card) {
+        var id = card.dataset.task;
+        var grp = card.dataset.group;
+        var show = f === "all" || (f === "todo" ? !state.done[id] : grp === f);
+        card.hidden = !show;
+        if (show) visibleInGroup++;
+      });
+      sec.hidden = visibleInGroup === 0;
+    });
+  }
+
+  /* ---- Génération Markdown ---- */
+  function generateMarkdown() {
+    var lines = [];
+    var today = new Date().toISOString().slice(0, 10);
+    lines.push("# Bilan de recette humaine — DevSecOps Dojo v0.3.0 → v1.0.0");
+    lines.push("");
+    lines.push("- Date : " + today);
+    lines.push("- Mention tiers : " + (state.scores.mention_tiers || "non validé par un tiers"));
+    var doneCount = TASKS.filter(function (t) { return state.done[t.id]; }).length;
+    lines.push("- Avancement tâches : " + doneCount + " / " + TASKS.length);
+    lines.push("");
+
+    lines.push("## 1. Installation complète 3 postes (Story 12.1 · SM-5)");
+    lines.push("");
+    lines.push("| Système | Poste | Durée (s) | Proxy | Diag vert | Hors ligne | Notes |");
+    lines.push("|---|---|---|---|---|---|---|");
+    [["win", "Windows"], ["mac", "macOS"], ["lin", "Linux"]].forEach(function (r) {
+      var d = state.installs[r[0]];
+      lines.push("| " + r[1] + " | " + (d.poste || "_à remplir_") + " | " + (d.duration ? d.duration + " s" : "_à remplir_") +
+        " | " + (d.proxy || "—") + " | " + (d.diag ? "Oui" : "Non") + " | " + (d.offline ? "Oui" : "Non") + " | " + (d.notes || "—") + " |");
+    });
+    lines.push("");
+
+    lines.push("## 2. Pipeline complet 7 jobs (Story 9.5 · cible ≤ 45 s)");
+    lines.push("");
+    lines.push("| Poste de référence | Système | Durée | Date |");
+    lines.push("|---|---|---|---|");
+    lines.push("| " + (state.pipeline.poste || "_à remplir_") + " | " + (state.pipeline.os || "_à remplir_") + " | " +
+      (state.pipeline.duration ? state.pipeline.duration + " s (budget : 45 s)" : "_à remplir_") + " | " + (state.pipeline.date || "_à remplir_") + " |");
+    lines.push("");
+
+    lines.push("## 3. Scénarios réseau coupé sans indice (SM-1, SM-7, SM-8, SM-9, SM-10)");
+    lines.push("");
+    var st = scenarioStats();
+    lines.push("- Progression : **" + st.checked + " / " + st.total + "** parcours-scénarios validés");
+    lines.push("- Quiz socle (1er coup, cible ≥ 80 %) : " + (state.scores.quiz_socle ? state.scores.quiz_socle + " %" : "_à remplir_"));
+    lines.push("- Entretien RSSI (1er coup, cible ≥ 80 %) : " + (state.scores.rssi_score ? state.scores.rssi_score + " %" : "_à remplir_") +
+      " (" + (state.scores.rssi_poste || "poste ?") + ", " + (state.scores.rssi_track || "parcours ?") + ") · Export HTML/CSV : " + (state.scores.rssi_export ? "Oui" : "Non"));
+    lines.push("");
+    lines.push("| Scénario | Sans IA | LLM |");
+    lines.push("|---|---|---|");
+    SCENARIOS.forEach(function (item) {
+      if (item.section) return;
+      var rec = state.scenarios[item.id] || {};
+      var cNo = item.noai ? (rec.noai ? "[x]" : "[ ]") : "n/a";
+      var cLlm = item.llm ? (rec.llm ? "[x]" : "[ ]") : "n/a";
+      lines.push("| `" + item.id + "` | " + cNo + " | " + cLlm + " |");
+    });
+    lines.push("");
+
+    lines.push("## 4. Chronométrage séances (Story 12.6 · SM-6)");
+    lines.push("");
+    lines.push("- Socle git : " + (state.timings.socle ? state.timings.socle + " min" : "_à remplir_") + " (cible ≤ 60 min)");
+    lines.push("- Stations 1 et 2 : " + (state.timings.s12 ? state.timings.s12 + " min" : "_à remplir_") + " (cible ≤ 60 min)");
+    lines.push("- Station 3 : " + (state.timings.s3 ? state.timings.s3 + " min" : "_à remplir_") + " (cible ≤ 60 min)");
+    lines.push("- Station 4 + RSSI : " + (state.timings.s4 ? state.timings.s4 + " min" : "_à remplir_"));
+    lines.push("- Rapport exporté avec 0 indice : " + (state.timings.report_zero_hint ? "Oui" : "Non"));
+    lines.push("");
+
+    lines.push("## 5. Audit manuel accessibilité (Story 12.3)");
+    lines.push("");
+    lines.push("- Navigateurs (clair/sombre, 400 %, clavier) : " + (state.done["t-a11y-browser"] ? "Fait" : "À faire"));
+    lines.push("- Lecteur d'écran NVDA : " + (state.done["t-a11y-nvda"] ? "Fait" : "À faire"));
+    lines.push("");
+
+    lines.push("## 6. Relecture réglementaire (Story 12.5)");
+    lines.push("");
+    lines.push("| Barrière | Statut | Source / correction |");
+    lines.push("|---|---|---|");
+    BARRIERS.forEach(function (b) {
+      var rec = state.reg[b.id] || { status: "a-relire", note: "" };
+      lines.push("| `" + b.id + "` | " + rec.status + " | " + (rec.note || "—") + " |");
+    });
+    lines.push("");
+
+    lines.push("## 7. Validation tiers (Story 6.7 · SM-2 / SM-3 / SM-4)");
+    lines.push("");
+    lines.push("- Collègue 1 : install `" + (state.peers.c1_install || "—") + "`, socle `" + (state.peers.c1_socle || "—") + "`, mode B `" + (state.peers.c1_modeb || "—") + "`");
+    lines.push("- Collègue 2 : install `" + (state.peers.c2_install || "—") + "`, socle `" + (state.peers.c2_socle || "—") + "`, mode B `" + (state.peers.c2_modeb || "—") + "`");
+    lines.push("- Retours vue du graphe : " + (state.peers.graph_notes || "_aucun saisi_"));
+    lines.push("");
+
+    lines.push("## 8. Carnet de retours (Story 12.4)");
+    lines.push("");
+    if (!state.feedback.length) {
+      lines.push("_Aucun retour saisi._");
+    } else {
+      state.feedback.forEach(function (fb, i) {
+        lines.push((i + 1) + ". **[" + fb.decision + " · " + fb.severity + "]** `" + fb.where + "` — " + fb.text);
+      });
+    }
+    return lines.join("\n");
+  }
+
+  function refreshSummary() {
+    var total = TASKS.length;
+    var critDone = TASKS.filter(function (t) { return t.crit && state.done[t.id]; }).length;
+    var otherDone = TASKS.filter(function (t) { return !t.crit && state.done[t.id]; }).length;
+    document.getElementById("bar-crit").style.width = ((critDone / total) * 100) + "%";
+    document.getElementById("bar-other").style.width = ((otherDone / total) * 100) + "%";
+    document.getElementById("count").textContent = (critDone + otherDone) + " / " + total + " étapes";
+    document.getElementById("md-out").textContent = generateMarkdown();
+    renderChips();
+  }
+
+  function setStatus(msg) {
+    var node = document.getElementById("status-msg");
+    node.textContent = msg;
+    setTimeout(function () { if (node.textContent === msg) node.textContent = ""; }, 4000);
+  }
+
+  /* ---- Initialisation & événements ---- */
+  applyTheme(state.theme || "dark");
+  renderGroups();
+  refreshSummary();
+  applyFilter();
+
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    applyTheme(state.theme === "light" ? "dark" : "light");
+    saveState();
+  });
+
+  document.getElementById("copy-md").addEventListener("click", function () {
+    var text = generateMarkdown();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { setStatus("Bilan Markdown copié dans le presse-papiers."); });
+    } else {
+      setStatus("Sélectionnez le texte ci-dessous pour le copier.");
+    }
+  });
+
+  document.getElementById("download-md").addEventListener("click", function () {
+    var blob = new Blob([generateMarkdown()], { type: "text/markdown;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "bilan-recette-devsecops-dojo-v1.0.0.md";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setStatus("Fichier bilan-recette-devsecops-dojo-v1.0.0.md téléchargé.");
+  });
+
+  document.getElementById("save-json").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "recette-devsecops-dojo-v1.0.0.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setStatus("État sauvegardé en JSON.");
+  });
+
+  document.getElementById("load-json-btn").addEventListener("click", function () {
+    document.getElementById("load-json-input").click();
+  });
+
+  document.getElementById("load-json-input").addEventListener("change", function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result));
+        state = deepMerge(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+        applyTheme(state.theme || "dark");
+        renderGroups();
+        saveState();
+        applyFilter();
+        setStatus("État JSON chargé avec succès.");
+      } catch (e) {
+        setStatus("Fichier JSON invalide.");
+      }
+    };
+    reader.readAsText(file, "utf-8");
+    ev.target.value = "";
+  });
+
+  document.getElementById("reset-all").addEventListener("click", function () {
+    if (!confirm("Effacer toutes vos coches et saisies de ce cahier ?")) return;
+    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    applyTheme(state.theme);
+    renderGroups();
+    refreshSummary();
+    applyFilter();
+    setStatus("Cahier réinitialisé.");
+  });
+})();
+</script>
+</body>
+</html>
